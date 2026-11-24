@@ -24,6 +24,8 @@ import * as ChatPark from "./chat-park.mjs";   // FXX (U185): the popped-out cha
 import * as Bar from "./bar.mjs";   // the initiative bar (bar.mjs): hooks and settings are registered below, next to the banners'
 import { t } from "./lang.mjs";
 import { KEY as YZE_KEY } from "../yze.mjs";
+import * as Sides from "./sides.mjs";   // api.sides (version 1): the side of a combatant for other modules (Talking Heads' VS screen)
+import * as Gate from "./spectacle-gate.mjs";   // Talking Heads' VS screen replaces the start banner when it plays (spectacle-gate.mjs)
 
 const MOD = "invincible-plus-ultra";
 const SYSTEM = "invincible";
@@ -122,7 +124,13 @@ function onUpdateCombat(combat, changes) {
     // the bar mounts first (same tick), so the start banner already finds its bottom edge (--icbar-bottom) and lands under it
     if (from === 0 && to >= 1) Bar.syncNow({ loud: true, prefer: combat });
     if (from === to || !ready || !enabled() || !relevant(combat)) return;
-    if (from === 0 && to >= 1) return emit(combat, { kind: "start", round: to, count: combat.combatants?.filter?.((c) => Bar.seen(c)).length ?? 0 });   // sweep S034: only the ones this client may see
+    if (from === 0 && to >= 1) {
+      const ev = { kind: "start", round: to, count: combat.combatants?.filter?.((c) => Bar.seen(c)).length ?? 0 };   // sweep S034: only the ones this client may see
+      const vs = Gate.expected(combat);   // Talking Heads' VS screen for this start: it replaces the banner; no VS after all -> the banner, late
+      if (!vs) return emit(combat, ev);
+      Gate.waitStart(combat, vs.deadlineMs).then((r) => { if (r !== "start" && ready && enabled() && relevant(combat)) emit(combat, ev); });
+      return;
+    }
     if (to === 0 && from > 0) return emit(combat, { kind: "end", rounds: from });
     if (edgesOnly()) return;
     emit(combat, { kind: "round", round: to, back: to < from });
@@ -216,7 +224,7 @@ function onReady() {
     window.addEventListener(ChatPark.MOVED, onResize);   // FXX (U185): the popped-out chat parked, was dragged or closed
     ChatPark.start({ fight: () => Bar.isShowing() });
     const mod = game.modules.get(MOD);
-    if (mod) mod.api = { ...(mod.api ?? {}), combatBanner: { preview, clear: () => Banner.clear(true), stop } };
+    if (mod) mod.api = { ...(mod.api ?? {}), combatBanner: { preview, clear: () => Banner.clear(true), stop }, sides: Sides.api };
     console.log(`${LOG} ready`);
   } catch (e) { console.warn(LOG, "ready failed", e); }
 }
