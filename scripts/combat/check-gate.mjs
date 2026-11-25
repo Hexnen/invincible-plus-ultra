@@ -100,6 +100,25 @@ ck("T2: no release at the old 15 s SAFETY while the queue + VS run", shown === n
 advance(G.safetyMs(12000, exp) - 15000);
 ck("T2: released at the queue-aware cap", shown === G.safetyMs(12000, exp));
 
+// 6b2. Talking Heads 2026-11-25: shows are longer (VS up to 10 s = VS_MAX, intro up to 8 s). Two intros of 8 s ahead (lead
+// 1200: they end at 17.2 s), the VS behind them runs 17.2-27.2 s: the cap must outlast it (the old VS_MAX 4500 released at 25.2 s)
+reset(); busyUntil = 17200; exp = { deadlineMs: 1200 + 2000 + 17200 }; shown = null;
+ck("longer shows: safetyMs covers a 10 s VS behind two 8 s intros", G.VS_MAX === 10000 && G.safetyMs(17200, exp) >= 17200 + G.VS_MAX + G.PAD);
+G.afterSpectacle(C1, () => { shown = now; });
+busyUntil = 1e9;
+advance(17200 + G.VS_MAX + G.PAD);
+ck("longer shows: no release while the 10 s VS still runs", shown === null);
+// the longest queue: QUEUE_MAX 5 live = four 10 s shows ahead after the longest lead (5 s): the VS runs 45-55 s, inside SAFETY_MAX
+reset(); busyUntil = 45000; exp = G.expected(C1) ?? { deadlineMs: Math.min(G.SAFETY_MAX, 5000 + 2000 + 45000) }; shown = null;
+ck("longest queue: the cap (SAFETY_MAX) is past the VS's end", G.safetyMs(45000, exp) === G.SAFETY_MAX && 45000 + G.VS_MAX + G.PAD <= G.SAFETY_MAX);
+G.afterSpectacle(C1, () => { shown = now; });
+busyUntil = 1e9;
+advance(45000); fire({ phase: "start", kind: "vs", id: "vq", combatId: C1.id, endsInMs: G.VS_MAX });
+advance(G.VS_MAX + G.PAD);
+ck("longest queue: not released before the VS ends", shown === null);
+advance(G.SAFETY_MAX);
+ck("longest queue: released by SAFETY_MAX at the latest", shown !== null && shown <= G.SAFETY_MAX);
+
 // 6c. this VS's start re-arms the cap past its end (a long queue started it late), never shortens it
 reset(); busyUntil = 4000; exp = null; shown = null;
 G.afterSpectacle(C1, () => { shown = now; });                // first cap: SAFETY (15 s)

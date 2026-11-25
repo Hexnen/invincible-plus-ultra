@@ -16,8 +16,10 @@ const TH = "moinens-talking-heads";
 export const HOOK = "moinensTalkingHeads.spectacle";
 export const SAFETY = 15000;
 export const PAD = 300;
-/** The longest VS (Talking Heads' LENGTH.vs.max) and the hardest cap of any wait. */
-export const VS_MAX = 4500;
+/** The longest VS (Talking Heads' LENGTH.vs.max: 10 s since TH 2026-11-25, was 4.5 s) and the hardest cap of any wait. The
+ *  longest queue still ends inside SAFETY_MAX: QUEUE_MAX 5 live shows = four ahead of the VS, each at most 10 s (a VS; an
+ *  intro is 8 s), the first after the longest lead (5 s): the VS starts by 45 s and ends by 55 s. */
+export const VS_MAX = 10000;
 export const SAFETY_MAX = 60000;
 /** Pure: how long one wait may last at most. A queue of intros ahead of the VS can outlast a fixed 15 s (four intros of
  *  3 s and the VS behind them run to ~17 s), so: the shows here (busy) or the VS's start deadline (it already counts the
