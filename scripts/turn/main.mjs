@@ -29,7 +29,7 @@ import { t } from "./lang.mjs";
 import { yzeOn, yzeWaiting, yzeMode, actorOf, toggleActionMark } from "../yze.mjs";
 import { pickCombat, groupsFor, waitingOf, actionsOn } from "../party/actions.mjs";
 import { tacticsState } from "../tactics/source.mjs";   // tactical combat: the module's own initiative and action ledger (scripts/tactics/)
-import { afterSpectacle } from "../combat/spectacle-gate.mjs";   // "YOUR TURN" waits for the end of Talking Heads' VS screen
+import { afterSpectacle, uiVolume } from "../combat/spectacle-gate.mjs";   // "YOUR TURN" waits for the end of Talking Heads' VS screen
 
 const MOD = "invincible-plus-ultra";
 const SYSTEM = "invincible";
@@ -107,7 +107,10 @@ function evalTurn(silent = false) {
       if (turnSig(combat) !== sig || !ready || down || !msgOn()) return;
       Msg.show({ title: t("ITN.Msg.Title"), name: c.name, img: portraitOf(c), entry: n > 1 ? t("ITN.Msg.Entry", { k, n }) : "" });
       if (get(KEY.sound)) {
-        try { foundry.audio.AudioHelper.play({ src: "sounds/notify.wav", volume: Number(game.settings.get("core", "globalInterfaceVolume")) || 0.5, autoplay: true, loop: false }, false); } catch { /* no sound */ }
+        try {   // a muted interface (0) stays silent (wave 1 S6)
+          const volume = uiVolume(game.settings.get("core", "globalInterfaceVolume"));
+          if (volume > 0) foundry.audio.AudioHelper.play({ src: "sounds/notify.wav", volume, autoplay: true, loop: false }, false);
+        } catch { /* no sound */ }
       }
     });
   } catch (e) { console.warn(LOG, "message failed", e); }

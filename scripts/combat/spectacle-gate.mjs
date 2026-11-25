@@ -4,8 +4,10 @@
      expected(combat)            -> null | { deadlineMs }   Talking Heads' synchronous "a VS will play here for this combat"
      waitStart(combat, deadline) -> Promise<"start" | "none">  its hook "moinensTalkingHeads.spectacle": phase "start" of this combat's VS,
                                      or "end" first (it will not play here) or the deadline (nobody wrote it: a writer that sleeps)
-     afterSpectacle(combat, fn)  runs fn now when no show plays or is due here; else after the show's end (the "end" hook or endsInMs + 300),
-                                 at most SAFETY ms later.
+     afterSpectacle(combat, fn)  runs fn now when no show plays or is due here; else after the show's end (the "end" hook of THIS combat's VS
+                                 or endsInMs + 300), then asks again (another show may be queued behind it), at most SAFETY ms later.
+                                 Only this combat's VS moves it: an intro or another combat's show starting or ending does not (wave 1 S2).
+     uiVolume(raw)               core's interface volume for a notice sound: a muted 0 stays 0 (no sound), only a bad value is 0.5.
    Why not just ask "is a show running?": the start banner fires in the same updateCombat as Talking Heads' writer reacts, before anything
    is written, so the answer would always be "no". */
 const TH = "moinens-talking-heads";
@@ -37,17 +39,31 @@ export function waitStart(combat, deadlineMs) {
 
 export function afterSpectacle(combat, fn) {
   const a = th();
-  let busy = 0;
-  try { busy = Number(a?.vs?.busyMs?.()) || 0; } catch { busy = 0; }
-  const exp = expected(combat);
-  const plan = gatePlan(busy, exp);
-  if (plan === "now") return void fn();
-  let id = 0, wait = 0, over = false, started = plan === "waitEnd";
-  const go = () => { if (over) return; over = true; clearTimeout(wait); clearTimeout(safety); if (id) Hooks.off(HOOK, id); try { fn(); } catch (e) { console.warn("invincible-plus-ultra | after spectacle", e); } };
-  const safety = setTimeout(go, SAFETY);
-  wait = setTimeout(go, plan === "waitEnd" ? busy + PAD : exp.deadlineMs);
+  const busyNow = () => { try { return Number(a?.vs?.busyMs?.()) || 0; } catch { return 0; } };
+  let startSeen = false;   // this combat's VS started, ended or its deadline passed: do not wait for its start again
+  const planNow = () => { const busy = busyNow(), exp = startSeen ? null : expected(combat); return { busy, exp, plan: gatePlan(busy, exp) }; };
+  const first = planNow();
+  if (first.plan === "now") return void fn();
+  let id = 0, wait = 0, over = false;
+  const run = () => { if (over) return; over = true; clearTimeout(wait); clearTimeout(safety); if (id) Hooks.off(HOOK, id); try { fn(); } catch (e) { console.warn("invincible-plus-ultra | after spectacle", e); } };
+  const arm = ({ busy, exp, plan }) => {
+    clearTimeout(wait);
+    if (plan === "now") return run();
+    if (plan === "waitStart") startSeen = true;   // one wait for the start; after its deadline only "busy" counts
+    wait = setTimeout(step, plan === "waitEnd" ? busy + PAD : exp.deadlineMs);
+  };
+  const step = () => { if (!over) arm(planNow()); };
+  const safety = setTimeout(run, SAFETY);
+  arm(first);
   id = Hooks.on(HOOK, (e) => {
-    if (e?.phase === "start") { started = true; clearTimeout(wait); wait = setTimeout(go, (Number(e.endsInMs) || 0) + PAD); }
-    else if (e?.phase === "end" && (started || e.combatId === combat?.id)) go();
+    if (over || e?.kind !== "vs" || e.combatId !== combat?.id) return;   // an intro or another combat's show: the timers and busyMs decide
+    startSeen = true;
+    if (e.phase === "start") { clearTimeout(wait); wait = setTimeout(step, (Number(e.endsInMs) || 0) + PAD); }
+    else if (e.phase === "end") step();                                  // asks busyMs again: a show queued behind it still holds the notice
   });
+}
+
+export function uiVolume(raw) {
+  const v = typeof raw === "string" && raw.trim() === "" ? NaN : Number(raw ?? NaN);
+  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5;
 }
