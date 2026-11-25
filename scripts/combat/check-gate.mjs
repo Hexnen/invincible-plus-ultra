@@ -126,6 +126,21 @@ fire({ phase: "start", kind: "vs", id: "v", combatId: C1.id, endsInMs: 4000 });
 await Promise.resolve();
 ck("waitStart resolves on this VS's start", r === "start");
 
+// 9. Talking Heads live QA F1: a stale deadline (9.9 h, show times from before a server restart) is capped at SAFETY_MAX; the start
+// banner's waitStart and YOUR TURN never wait longer
+reset(); exp = { deadlineMs: 35613609 };
+ck("F1: expected() caps an absurd deadline", G.expected(C1).deadlineMs === G.SAFETY_MAX);
+exp = { deadlineMs: 3200 };
+ck("F1: a normal deadline passes unchanged", G.expected(C1).deadlineMs === 3200);
+exp = { deadlineMs: 35613609 }; shown = null;
+G.afterSpectacle(C1, () => { shown = now; });
+advance(G.SAFETY_MAX);
+ck("F1: YOUR TURN released by SAFETY_MAX at the latest", shown !== null && shown <= G.SAFETY_MAX);
+reset(); r = null; exp = { deadlineMs: 35613609 };
+G.waitStart(C1, G.expected(C1).deadlineMs).then((v) => { r = v; });
+advance(G.SAFETY_MAX); await Promise.resolve();
+ck("F1: the start banner's wait ends at SAFETY_MAX (\"none\" -> the banner shows)", r === "none");
+
 // S6: volume
 ck("S6: muted 0 stays 0", G.uiVolume(0) === 0 && G.uiVolume("0") === 0);
 ck("S6: a set volume passes", G.uiVolume(0.4) === 0.4 && G.uiVolume(3) === 1);

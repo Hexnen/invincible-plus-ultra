@@ -1,7 +1,8 @@
 /* The VS screen of Moinen's Talking Heads and this module's own start notices (its plan dev/vs-screen-plan.md §3.4, P3/P4): when a VS plays
    for a combat's start, the start banner is NOT shown (both say "the fight begins"), and "YOUR TURN" waits until the VS has ended. The data of
    the fight never waits. Loose and versioned: only when Talking Heads is active with apiVersion >= 2; otherwise everything runs as before.
-     expected(combat)            -> null | { deadlineMs }   Talking Heads' synchronous "a VS will play here for this combat"
+     expected(combat)            -> null | { deadlineMs }   Talking Heads' synchronous "a VS will play here for this combat" (deadline
+                                     capped at SAFETY_MAX: a stale show from before a server restart once made it 9.9 h; TH live QA F1)
      waitStart(combat, deadline) -> Promise<"start" | "none">  its hook "moinensTalkingHeads.spectacle": phase "start" of this combat's VS,
                                      or "end" first (it will not play here) or the deadline (nobody wrote it: a writer that sleeps)
      afterSpectacle(combat, fn)  runs fn now when no show plays or is due here; else after the show's end (the "end" hook of THIS combat's VS
@@ -30,7 +31,9 @@ function th() {
 export function expected(combat) {
   const a = th();
   if (!a || !combat) return null;
-  try { const e = a.vs.expect?.(combat); return e && Number.isFinite(e.deadlineMs) ? e : null; } catch { return null; }
+  // a deadline is never longer than SAFETY_MAX: Talking Heads once returned hours (its show times from before a server restart, its live
+  // QA F1); the start banner would have waited that long for a VS that never comes
+  try { const e = a.vs.expect?.(combat); return e && Number.isFinite(e.deadlineMs) ? { ...e, deadlineMs: Math.min(SAFETY_MAX, Math.max(0, e.deadlineMs)) } : null; } catch { return null; }
 }
 
 /** Pure: what to do for a notice now. busy = ms the show here still runs (or waits); exp = expected(combat). */
