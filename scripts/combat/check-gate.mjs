@@ -1,6 +1,6 @@
 // node scripts/combat/check-gate.mjs -- spectacle-gate.mjs afterSpectacle / waitStart against mocked Hooks, game and a virtual clock:
 // "YOUR TURN" waits only for THIS combat's VS (an intro or another combat's show does not release it), asks again after the VS ends
-// (a show queued behind it), never waits past SAFETY; uiVolume keeps a muted interface silent. Wave 1 review S2 / S6.
+// (a show queued behind it), never waits past safetyMs (wave 2 T2: queue-aware); uiVolume keeps a muted interface silent. Wave 1 review S2 / S6, wave 2 T2 / T4.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -22,6 +22,7 @@ const advance = (ms) => {
   }
   now = end;
 };
+Object.defineProperty(globalThis.performance, "now", { value: () => now, configurable: true, writable: true });
 
 /* Hooks + Talking Heads api */
 const hooks = new Map(); let hid = 0;
@@ -82,11 +83,32 @@ G.afterSpectacle(C1, () => { shown = now; });
 advance(3200);
 ck("deadline passes with nothing busy -> released (no second wait for the start)", shown === 3200);
 
-// 6. SAFETY caps every wait
+// 6. SAFETY_MAX caps every wait (a busy that never ends)
 reset(); busyUntil = 1e9; shown = null;
 G.afterSpectacle(C1, () => { shown = now; });
-advance(G.SAFETY);
-ck("SAFETY caps a busy that never ends", shown === G.SAFETY);
+advance(G.SAFETY_MAX);
+ck("SAFETY_MAX caps a busy that never ends", shown === G.SAFETY_MAX);
+
+// 6b. wave 2 T2: four intros of 3 s queued, then Begin Combat (lead 1200): the VS runs ~13.2-17.2 s; the hooks get lost
+// (a seat that misses them): YOUR TURN must not pop at 15 s over the VS
+reset(); busyUntil = 12000; exp = { deadlineMs: 1200 + 2000 + 12000 }; shown = null;
+ck("T2: safetyMs grows with the queue", G.safetyMs(12000, exp) === 15200 + G.VS_MAX + G.PAD && G.safetyMs(0, null) === G.SAFETY && G.safetyMs(1e9, null) === G.SAFETY_MAX);
+G.afterSpectacle(C1, () => { shown = now; });
+busyUntil = 1e9;                                           // the shows keep "running" here (no end hook, a busy that lies)
+advance(15000);
+ck("T2: no release at the old 15 s SAFETY while the queue + VS run", shown === null);
+advance(G.safetyMs(12000, exp) - 15000);
+ck("T2: released at the queue-aware cap", shown === G.safetyMs(12000, exp));
+
+// 6c. this VS's start re-arms the cap past its end (a long queue started it late), never shortens it
+reset(); busyUntil = 4000; exp = null; shown = null;
+G.afterSpectacle(C1, () => { shown = now; });                // first cap: SAFETY (15 s)
+busyUntil = 1e9;                                           // then the shows here keep "running" (a busy that lies)
+advance(14000); fire({ phase: "start", kind: "vs", id: "v", combatId: C1.id, endsInMs: 4500 });
+advance(4500 + G.PAD);
+ck("T2: the cap re-armed at the VS start does not cut the VS", shown === null);
+advance(G.SAFETY / 5);
+ck("T2: released at the re-armed cap", shown === 14000 + 4500 + G.PAD + G.SAFETY / 5);
 
 // 7. nothing busy, nothing expected -> synchronous
 reset(); shown = null;
@@ -110,6 +132,7 @@ ck("S6: a set volume passes", G.uiVolume(0.4) === 0.4 && G.uiVolume(3) === 1);
 ck("S6: missing / bad -> 0.5", G.uiVolume(undefined) === 0.5 && G.uiVolume(null) === 0.5 && G.uiVolume("x") === 0.5 && G.uiVolume("") === 0.5);
 const turn = readFileSync(fileURLToPath(new URL("../turn/main.mjs", import.meta.url)), "utf8");
 ck("S6: YOUR TURN's sound uses uiVolume and skips a muted 0", /const volume = uiVolume\(game\.settings\.get\("core", "globalInterfaceVolume"\)\);\s*\n\s*if \(volume > 0\) foundry\.audio\.AudioHelper\.play/.test(turn));
+ck("T4: YOUR TURN plays at volume 1 on the interface channel (its gain is the interface volume: no squaring)", /AudioHelper\.play\(\{ src: "sounds\/notify\.wav", volume: 1, channel: "interface"/.test(turn) && !/notify\.wav", volume,/.test(turn));
 ck("S6: no `|| 0.5` volume left in the turn notice", !/globalInterfaceVolume"\)\) \|\| 0\.5/.test(turn));
 
 console.log(`check-gate: ${n} checks, ${f} failed`);

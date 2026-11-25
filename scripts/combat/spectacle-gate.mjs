@@ -5,7 +5,8 @@
      waitStart(combat, deadline) -> Promise<"start" | "none">  its hook "moinensTalkingHeads.spectacle": phase "start" of this combat's VS,
                                      or "end" first (it will not play here) or the deadline (nobody wrote it: a writer that sleeps)
      afterSpectacle(combat, fn)  runs fn now when no show plays or is due here; else after the show's end (the "end" hook of THIS combat's VS
-                                 or endsInMs + 300), then asks again (another show may be queued behind it), at most SAFETY ms later.
+                                 or endsInMs + 300), then asks again (another show may be queued behind it), at most safetyMs() later:
+                                 SAFETY, or longer when shows are queued ahead of the VS (wave 2 T2), re-armed at this VS's start.
                                  Only this combat's VS moves it: an intro or another combat's show starting or ending does not (wave 1 S2).
      uiVolume(raw)               core's interface volume for a notice sound: a muted 0 stays 0 (no sound), only a bad value is 0.5.
    Why not just ask "is a show running?": the start banner fires in the same updateCombat as Talking Heads' writer reacts, before anything
@@ -14,6 +15,13 @@ const TH = "moinens-talking-heads";
 export const HOOK = "moinensTalkingHeads.spectacle";
 export const SAFETY = 15000;
 export const PAD = 300;
+/** The longest VS (Talking Heads' LENGTH.vs.max) and the hardest cap of any wait. */
+export const VS_MAX = 4500;
+export const SAFETY_MAX = 60000;
+/** Pure: how long one wait may last at most. A queue of intros ahead of the VS can outlast a fixed 15 s (four intros of
+ *  3 s and the VS behind them run to ~17 s), so: the shows here (busy) or the VS's start deadline (it already counts the
+ *  queue), plus a whole VS and the pad; never less than SAFETY, never more than SAFETY_MAX (wave 2 T2). */
+export const safetyMs = (busy, exp) => Math.min(SAFETY_MAX, Math.max(SAFETY, Math.max(Number(busy) || 0, Number(exp?.deadlineMs) || 0) + VS_MAX + PAD));
 
 function th() {
   try { const m = game.modules.get(TH); const a = m?.active ? m.api : null; return a && Number(a.apiVersion) >= 2 && a.vs ? a : null; } catch { return null; }
@@ -44,7 +52,11 @@ export function afterSpectacle(combat, fn) {
   const planNow = () => { const busy = busyNow(), exp = startSeen ? null : expected(combat); return { busy, exp, plan: gatePlan(busy, exp) }; };
   const first = planNow();
   if (first.plan === "now") return void fn();
-  let id = 0, wait = 0, over = false;
+  let id = 0, wait = 0, over = false, safety = 0;
+  const t0 = performance.now();
+  // the safety timer: its first length from the queue at the turn change; re-armed (never shortened) at this VS's start
+  let safetyAt = t0 + safetyMs(first.busy, first.exp);
+  const armSafety = (at) => { safetyAt = Math.min(t0 + SAFETY_MAX, Math.max(safetyAt, at)); clearTimeout(safety); safety = setTimeout(run, Math.max(0, safetyAt - performance.now())); };
   const run = () => { if (over) return; over = true; clearTimeout(wait); clearTimeout(safety); if (id) Hooks.off(HOOK, id); try { fn(); } catch (e) { console.warn("invincible-plus-ultra | after spectacle", e); } };
   const arm = ({ busy, exp, plan }) => {
     clearTimeout(wait);
@@ -53,12 +65,12 @@ export function afterSpectacle(combat, fn) {
     wait = setTimeout(step, plan === "waitEnd" ? busy + PAD : exp.deadlineMs);
   };
   const step = () => { if (!over) arm(planNow()); };
-  const safety = setTimeout(run, SAFETY);
+  armSafety(safetyAt);
   arm(first);
   id = Hooks.on(HOOK, (e) => {
     if (over || e?.kind !== "vs" || e.combatId !== combat?.id) return;   // an intro or another combat's show: the timers and busyMs decide
     startSeen = true;
-    if (e.phase === "start") { clearTimeout(wait); wait = setTimeout(step, (Number(e.endsInMs) || 0) + PAD); }
+    if (e.phase === "start") { clearTimeout(wait); wait = setTimeout(step, (Number(e.endsInMs) || 0) + PAD); armSafety(performance.now() + (Number(e.endsInMs) || 0) + PAD + SAFETY / 5); }
     else if (e.phase === "end") step();                                  // asks busyMs again: a show queued behind it still holds the notice
   });
 }

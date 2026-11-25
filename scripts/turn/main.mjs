@@ -107,9 +107,9 @@ function evalTurn(silent = false) {
       if (turnSig(combat) !== sig || !ready || down || !msgOn()) return;
       Msg.show({ title: t("ITN.Msg.Title"), name: c.name, img: portraitOf(c), entry: n > 1 ? t("ITN.Msg.Entry", { k, n }) : "" });
       if (get(KEY.sound)) {
-        try {   // a muted interface (0) stays silent (wave 1 S6)
+        try {   // a muted interface (0) stays silent (wave 1 S6); volume 1 on the interface channel, whose gain IS that volume (wave 2 T4)
           const volume = uiVolume(game.settings.get("core", "globalInterfaceVolume"));
-          if (volume > 0) foundry.audio.AudioHelper.play({ src: "sounds/notify.wav", volume, autoplay: true, loop: false }, false);
+          if (volume > 0) foundry.audio.AudioHelper.play({ src: "sounds/notify.wav", volume: 1, channel: "interface", autoplay: true, loop: false }, false);
         } catch { /* no sound */ }
       }
     });
