@@ -186,7 +186,7 @@ async function settle(T) {
   ok(before.text.startsWith(EN["ITAC.Someone"]), `D5 premise: without the record the line says somebody (${before.text})`);
   ok(after.text.startsWith("The Mauler Twins A") && after.text.includes("Kid Omni-Man"), `D5: the news line names the Mauler (${after.text})`);
   const M = readFileSync(new URL("./main.mjs", import.meta.url), "utf8"), U = readFileSync(new URL("./ui/main.mjs", import.meta.url), "utf8");
-  ok(/!V\.concealed\(cb, cb\.token\) \? V\.leftNameAdd\(c\.flags\?\.\[MOD\]\?\.leftNames/.test(M), "D5: the GM writes down a combatant not hidden from the players as it is deleted");
+  ok(/!V\.concealed\(cb, cb\.token\)\) Store\.leaveWrite\(c, "leftNames", \(now\) => V\.leftNameAdd\(now, cb\.id/.test(M), "D5: the GM writes down a combatant not hidden from the players as it is deleted");
   ok(/left: \(id\) => \{ try \{ if \(combat\.combatants\.get\(id\)\) return null;[^\n]*\n[^\n]*"unseen"\)\) return null;\n\s*return leftName\(combat\.flags\?\.\[Store\.MOD\]\?\.leftNames, id, combat\.flags\?\.\[Store\.MOD\]\?\.hidLeft/.test(U), "D5: the surfaces read it, never for one that left hidden or unseen");
 }
 

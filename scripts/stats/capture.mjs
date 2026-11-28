@@ -96,8 +96,10 @@ function closeRec(rec, combat, state) {
     const st = state?.statuses?.[cid] ?? [];
     const out = OUTS.find((s) => st.some((x) => x?.id === s)) ?? (cb?.defeated ? "dead" : null) ?? facts?.[cid] ?? null;
     pc[cid] = { ...p, ...(out ? { out } : {}), ...(cb ? (hiddenNow(combat, cb, state) ? { hid: 1 } : { hid: 0 }) : {}) };
-    if (!pc[cid].hid) delete pc[cid].hid;
-    if (!out) delete pc[cid].out;
+    /* the store MERGES a record into the saved one key by key (store.flush): a key left out keeps its saved value, so a hid / out that has
+       to go is written as hid:0 / out:null (every reader only tests them for truth) */
+    if (!pc[cid].hid && !("hid" in p)) delete pc[cid].hid;
+    if (!out) { if (p.out) pc[cid].out = null; else delete pc[cid].out; }
   }
   return { ...rec, pc, t1: Date.now() };
 }

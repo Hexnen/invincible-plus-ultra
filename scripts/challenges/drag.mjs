@@ -132,9 +132,25 @@ async function confirmAndLink(src, base) {
   const live = src.actor.toObject();   // source data of the synthetic actor = base + the token's delta, no derived values
   Camera.hush(4000);                   // the numbers jump to the token's values: not a cinematic moment
   const mine = live.flags?.["invincible-plus-ultra"];   // this module's flags (the time unit) travel with the numbers
+  await keepSiblings(src, base);
   await base.update({ name: live.name, img: live.img, system: foundry.utils.deepClone(live.system), ...(mine ? { flags: { "invincible-plus-ultra": foundry.utils.deepClone(mine) } } : {}) });
   await src.update({ actorLink: true });
   return true;
+}
+
+/* the OTHER unlinked tokens of this world actor read every field their delta leaves out from it: their current name / image / system (and this
+   module's flags) go into their own delta first, so copying the source's values into the world actor does not change them */
+async function keepSiblings(src, base) {
+  for (const scene of game.scenes) {
+    const ups = [];
+    for (const tok of scene.tokens) {
+      if (tok === src || (tok.id === src.id && scene.id === src.parent?.id)) continue;
+      if (tok.actorLink || tok.actorId !== base.id || !tok.actor) continue;
+      const cur = tok.actor.toObject(), own = cur.flags?.["invincible-plus-ultra"];
+      ups.push({ _id: tok.id, delta: { name: cur.name, img: cur.img, system: foundry.utils.deepClone(cur.system), ...(own ? { flags: { "invincible-plus-ultra": foundry.utils.deepClone(own) } } : {}) } });
+    }
+    if (ups.length) await scene.updateEmbeddedDocuments("Token", ups);
+  }
 }
 
 /* Ctrl: a new world actor holding the source's current state */

@@ -17,6 +17,7 @@ import * as Src from "./source.mjs";
 import { t as say, EN, PL } from "./lang.mjs";
 import { MTable } from "./check-kit-map.mjs";
 import { readFileSync } from "node:fs";
+import * as Store from "./store.mjs";
 
 const code = (env) => env?.error?.code ?? (env?.ok ? "ok" : "?");
 const t = (k, p, fb) => say(k, p, fb === undefined ? k : fb);
@@ -58,6 +59,18 @@ const car = (o = {}) => ({ kind: "vehicle", npc: true, health: 8, vehicle: { typ
   eq((V.leftHidden ?? (() => null))(T.state, null, (id) => !!T.c[id]), [], "D204: one who is back in the Combat is read from its own switch, not the record");
 }
 const hla = (...a) => (typeof V.hidLeftAdd === "function" ? V.hidLeftAdd(...a) : "missing");
+/* bughunt (main.mjs preDeleteCombatant): a batch delete runs the hook once per combatant before any Combat update is back; each write must
+   build on the list this client has already sent (Store.leaveWrite), or the last write keeps one id only */
+{
+  const MODID = "invincible-plus-ultra", sent = [];
+  const fake = { id: "Cx", flags: { [MODID]: {} }, update(d) { sent.push(JSON.parse(JSON.stringify(d))); return new Promise((r) => setTimeout(() => { Object.assign(fake.flags[MODID], { hidLeft: d[`flags.${MODID}.hidLeft`] ?? fake.flags[MODID].hidLeft, leftNames: d[`flags.${MODID}.leftNames`] ?? fake.flags[MODID].leftNames }); r(); }, 5)); } };
+  for (const id of ["a", "b", "c"]) Store.leaveWrite(fake, "hidLeft", (now) => V.hidLeftAdd(now, id));
+  for (const [id, n] of [["x", "Xena"], ["y", "Yuri"]]) Store.leaveWrite(fake, "leftNames", (now) => V.leftNameAdd(now, id, n));
+  await new Promise((r) => setTimeout(r, 40));
+  eq([fake.flags[MODID].hidLeft, (fake.flags[MODID].leftNames ?? []).map((x) => x.id)], [["a", "b", "c"], ["x", "y"]], "bughunt: three hidden and two seen combatants deleted at once are all written down");
+  Store.leaveWrite(fake, "hidLeft", (now) => V.hidLeftAdd(now, "a"));
+  eq(sent.length, 5, "bughunt: one already written down sends nothing");
+}
 /* a hidden combatant the GM deletes mid-fight: the Combat's own list (engine.mjs noteHiddenLeave, preDeleteCombatant) */
 {
   eq([hla(null, "N9"), hla(["N9"], "N9"), hla(["a"], "")], [["N9"], null, null], "D204: the list of who left hidden grows by one id, once");
@@ -66,7 +79,7 @@ const hla = (...a) => (typeof V.hidLeftAdd === "function" ? V.hidLeftAdd(...a) :
   const E = src("./engine.mjs"), M = src("./main.mjs");
   ok(/const metaOf = \(combat, state = Store\.stateOf\(combat\)\) => \(\{ hidden: \[\.\.\.combat\.combatants[^\n]*V\.leftHidden\(state, combat\.flags\?\.\[MOD\]\?\.hidLeft/.test(E), "D204: the runtime's meta adds who left hidden (the end record and the Combat's list)");
   ok(/const meta = metaOf\(combat, state \?\? Store\.stateOf\(combat\)\)/.test(E) && /V\.viewFor\(state, viewer\(user, c\), metaOf\(c, state\)\)/.test(E), "D204: the events and the view read the meta of the state they carry");
-  ok(/Hooks\.on\("preDeleteCombatant", \(cb\) => \{ try \{ const c = cb\?\.parent, list = c && game\.user\?\.isGM && Store\.stateOf\(c\) && V\.concealed\(cb, cb\.token\) \? V\.hidLeftAdd\(c\.flags\?\.\[MOD\]\?\.hidLeft, cb\.id\) : null; if \(list\) c\.update\(\{ \[`flags\.\$\{MOD\}\.hidLeft`\]: list \}/.test(M), "D204: a hidden combatant is written down before it is deleted");
+  ok(/Hooks\.on\("preDeleteCombatant", \(cb\) => \{ try \{ const c = cb\?\.parent; if \(c && game\.user\?\.isGM && Store\.stateOf\(c\) && V\.concealed\(cb, cb\.token\)\) Store\.leaveWrite\(c, "hidLeft", \(now\) => V\.hidLeftAdd\(now, cb\.id\)\)/.test(M), "D204: a hidden combatant is written down before it is deleted");
   ok(/names\[cb\.id\] \?\? \(Store\.isStaff\(game\.user\) \? cb\.name : t\("ITAC\.Someone"\)\)/.test(E), "hunt: a name asked for an id the player may not know reads \"someone\", never the combatant's own name");
 }
 

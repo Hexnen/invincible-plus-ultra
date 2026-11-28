@@ -34,6 +34,7 @@ const MAX_ROUNDS_JUMP = 100;
 
 const counted = new Map();   // `${combatId}:${round}:${tokenId}` -> { combatId, round, tid, applied: null | true | false } (one per TOKEN: Year Zero duplicates of one token charge once)
 const tokenOf = (c) => c?.tokenId ?? c?.token?.id ?? c?.id;
+const persisting = new Map();   // combat id -> persist() calls still queued: until they land the flag is older than the Map, so hydrate must not trust it
 let started = false, chain = Promise.resolve();
 
 const enabled = () => { try { return game.settings.get(MOD, COMBAT_KEY) !== false; } catch { return true; } };
@@ -76,6 +77,7 @@ const posCmp = (r1, t1, r2, t2) => (r1 - r2) || (t1 - t2);
 
 /* an empty Map for this combat (reload, new active GM) is refilled from the flag written alongside the charges */
 function hydrate(combat) {
+  if (persisting.get(combat.id)) return;                                              // a refund emptied the Map, its flag write is still on the way
   for (const rec of counted.values()) if (rec.combatId === combat.id) return;
   let saved = null;
   try { saved = combat.getFlag?.(MOD, KEYS_FLAG); } catch { /* no flag */ }
@@ -87,6 +89,7 @@ function hydrate(combat) {
 
 /* queued after the ticks (so applied is known): write the keys whose charge really happened */
 function persist(combat) {
+  persisting.set(combat.id, (persisting.get(combat.id) ?? 0) + 1);
   chain = chain.then(async () => {
     try {
       if (!game.user.isActiveGM) return;
@@ -96,6 +99,7 @@ function persist(combat) {
       if (JSON.stringify(old ?? []) === JSON.stringify(now)) return;
       await combat.setFlag(MOD, KEYS_FLAG, now);
     } catch (e) { console.warn(LOG, "persist failed", e); }
+    finally { const n = (persisting.get(combat.id) ?? 1) - 1; if (n > 0) persisting.set(combat.id, n); else persisting.delete(combat.id); }
   }).catch((e) => console.warn(LOG, e));
 }
 

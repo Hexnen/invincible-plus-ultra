@@ -116,6 +116,19 @@ export async function write(combat, state, log = undefined) {
   await combat.update(data, { ...UPDATE_OPT, direction: 1 });
 }
 
+/* hidLeft / leftNames (main.mjs preDeleteCombatant): several combatants leave within one round trip (a batch delete runs the hook once each before
+   any Combat update is back), so each list is built on the newest one this client has SENT, not on the flag, which is stale until that write
+   lands. Every write carries the whole list and is sent at once (it still goes out before the deletion), so the last one to land holds them all. */
+const leaving = new Map();     // `${combat id}|${flag key}` -> { list } (dropped once the newest write is back)
+export function leaveWrite(c, key, add) {
+  const k = `${c.id}|${key}`, b = leaving.get(k);
+  const list = add(b ? b.list : c.flags?.[MOD]?.[key]);
+  if (!list) return;
+  const rec = { list };
+  leaving.set(k, rec);
+  c.update({ [`flags.${MOD}.${key}`]: list }, { ...UPDATE_OPT }).catch(() => {}).finally(() => { if (leaving.get(k) === rec) leaving.delete(k); });
+}
+
 /** Single execution when several tabs of the executor receive the same request or see the same roll message: the flag `tactics.claim`
     holds "<key>|<tabId>". A tab writes its claim only when no claim for that key is visible, waits SETTLE_MS and goes on only if the
     claim it reads back is its own. A tab that comes later sees the earlier claim and yields. -> true: this tab runs it */

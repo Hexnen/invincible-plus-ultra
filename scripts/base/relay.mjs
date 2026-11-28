@@ -89,7 +89,20 @@ const HANDLERS = {
     if (S.linkOf(a) === e.id && S.isVouched(e, a)) return { already: true };
     if (S.isStaff(sender) || S.canEdit(e, sender)) { await S.link(a, e); return { linked: true }; }
     if (Join.pending({ userId: sender.id }).length >= Join.MAX_PENDING_PER_USER) throw new S.BaseError("rate");
-    const { again } = await Join.post({ actor: a, team: e, user: sender });
+    // Several clients of the active GM user (two browser tabs) all run this: as in createTeam a random delay lets one tab post first and the others find
+    // its card (Join.post returns a waiting card of the same hero + base); two tabs posting within one round trip keep, after a short settle, only the
+    // OLDEST card and each deletes its own when it lost.
+    await new Promise((res) => setTimeout(res, Math.random() * 350));
+    const { message, again } = await Join.post({ actor: a, team: e, user: sender });
+    if (!again && message?.id) {
+      await new Promise((res) => setTimeout(res, 450));
+      const order = (m) => [Number(Join.flagOf(m)?.at) || 0, String(m.id)];
+      const rivals = Join.pending({ actorId: a.id, teamId: e.id }).sort((x, y) => { const [ax, ix] = order(x), [ay, iy] = order(y); return (ax - ay) || (ix < iy ? -1 : ix > iy ? 1 : 0); });
+      if (rivals.length > 1 && rivals[0].id !== message.id && game.messages.get(message.id)) {
+        await game.messages.get(message.id)?.delete().catch(() => null);
+        return { requested: true, again: true };
+      }
+    }
     return { requested: true, again };
   },
   /** args { actorId }. A player without the right to create cards asks the GM to make one for a hero they own; the GM gets a notification + the hook. */
@@ -170,12 +183,16 @@ function send(op, args) {
   if (sock) return sock.executeAsGM("ipbRelay", op, args, PROTO, modVersion()).catch(() => ({ ok: false, code: "relay" }));
   return new Promise((resolve) => {
     const id = `${game.user.id}:${TAB}:${++seq}`;
+    const nonce = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);   // a reply must carry the nonce only the GM and this tab saw
+    const gmId = game.users.activeGM?.id;
     let staleTimer = 0;
     const done = (env) => { clearTimeout(timer); clearTimeout(staleTimer); pending.delete(id); resolve(env); };
     const timer = setTimeout(() => done({ ok: false, code: "relay" }), TIMEOUT);
     // a "stale" answer is only final when no better one arrives within a moment (a newer GM tab may answer too)
-    pending.set(id, (env) => { if (env?.code === "stale" && !env.ok) { staleTimer ||= setTimeout(() => done(env), 900); } else done(env); });
-    game.socket.emit(CHANNEL, { k: "req", id, op, args, userId: game.user.id, proto: PROTO, mod: modVersion() });
+    pending.set(id, { nonce, fn: (env) => { if (env?.code === "stale" && !env.ok) { staleTimer ||= setTimeout(() => done(env), 900); } else done(env); } });
+    // as the session relay (S4-08): the request goes to the GM user only, not to every player
+    const msg = { k: "req", id, n: nonce, op, args, userId: game.user.id, proto: PROTO, mod: modVersion() };
+    try { if (gmId) game.socket.emit(CHANNEL, msg, { recipients: [gmId] }); else game.socket.emit(CHANNEL, msg); } catch { done({ ok: false, code: "relay" }); }
   });
 }
 
@@ -200,9 +217,13 @@ export function start() {
       const real = typeof senderId === "string" && game.users.has(senderId) ? senderId : null;
       const who = real ?? msg.userId;
       const env = await run(msg.op, msg.args, who, { proto: msg.proto, mod: msg.mod, trusted: !!real });
-      game.socket.emit(CHANNEL, { k: "res", id: msg.id, to: who, env });
+      if (!who || !game.users.has(who)) return;
+      const res = { k: "res", id: msg.id, n: msg.n, to: who, env };
+      try { game.socket.emit(CHANNEL, res, { recipients: [who] }); } catch { game.socket.emit(CHANNEL, res); }
     } else if (msg.k === "res" && msg.to === game.user.id) {
-      pending.get(msg.id)?.(msg.env);
+      if (game.users.get(senderId)?.isGM !== true) return;                     // only a GM user can answer: a player's forged reply is dropped
+      const p = pending.get(msg.id);
+      if (p && typeof msg.n === "string" && msg.n === p.nonce) p.fn(msg.env);
     }
   });
 }
