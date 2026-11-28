@@ -58,7 +58,7 @@ export function note(id, user, report) {
   if (!r) return false;
   let m = store.get(id);
   if (!m) { m = new Map(); store.set(id, m); if (store.size > MAX_IDS) store.delete(store.keys().next().value); }
-  if (m.has(user)) return false;
+  if (m.has(user) && !(m.get(user).none && !r.none)) return false;   // hunt-r3: one report per user, but a real list replaces a "none" (that user's hidden second tab answered first)
   m.set(user, r);
   for (const fn of waiters.get(id) ?? []) fn();
   return true;

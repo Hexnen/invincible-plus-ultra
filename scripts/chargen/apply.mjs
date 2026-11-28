@@ -82,6 +82,7 @@ async function undoBase(actor, run) {
     const base = B.cardById(run.baseId);
     if (base && run.added?.length && B.canEdit(base)) for (const id of run.added) { try { await B.upgrades.remove(base, id); } catch (err) { console.warn(`${MODULE_ID} | chargen: could not remove upgrade ${id}`, err); } }
     if (run.linked && B.find(actor)?.id === run.baseId) await B.unlink(actor);
+    if (run.requested && B.find(actor)?.id !== run.baseId) await actor.setFlag(MODULE_ID, "joinWithdrawn", { teamId: run.baseId, at: Date.now() });   // hunt-r3: the join REQUEST this run sent is withdrawn (base/store.mjs approveJoin refuses it)
     if (run.created && base) {
       if (B.isStaff() && B.members(base, { all: true }).length === 0) await B.remove(base);
       else notes.push(msg("Warn", "BaseKept", { team: base.name }));
@@ -464,7 +465,7 @@ async function applyLocked(actor, state, { confirmed = false, onStage: onStageRa
       return { ...base, errors: [e], warnings, created: [], deleted: [], rolledBack: true, message: e.message };
     } catch (rb) {
       console.error(`${MODULE_ID} | chargen rollback failed`, rb);
-      memory.set(actor.uuid, snap);
+      snap.rollbackFailed = true; memory.set(actor.uuid, snap);
       const e = msg("Err", "RollbackFailed", { stage, error: reason, rollback: String(rb?.message ?? rb).replace(/[\s.]+$/, ""), actor: actor.name });
       return { ...base, errors: [e], warnings, rolledBack: false, message: e.message };
     }
@@ -522,10 +523,16 @@ function fromFlag(flag) {
   if (flag.after && typeof flag.after === "object") out.after = { ...flag.after, fields: flatPaths(flag.after.fields) };
   return out;
 }
+/* hunt-r3: the hero's marker flags.<mod>.chargen.runId (written by every apply, dropped / reset by undo) decides which snapshot is current. This client's memory
+   counts only for the run the hero still carries (or, after a failed rollback, while the hero still carries the run before it); otherwise it is stale
+   (another client undid it or applied a newer run) and is forgotten. Run ids, never client clocks. */
 const snapOf = (actor) => {
   if (!actor) return null;
-  const mem = memory.get(actor.uuid) ?? null, flag = fromFlag(getp(actor._source, `flags.${MODULE_ID}.chargenBackup`) ?? null);
-  if (mem && flag && (Number(flag.at) || 0) > (Number(mem.at) || 0)) return flag;   // another client applied later: the shared flag is newer than this client's memory
+  const cur = getp(actor._source, `flags.${MODULE_ID}.chargen.runId`) ?? null;
+  let mem = memory.get(actor.uuid) ?? null;
+  if (mem && !(mem.runId === cur || (mem.rollbackFailed && cur === (mem.prevChargen?.runId ?? null)))) { memory.delete(actor.uuid); mem = null; }
+  const flag = fromFlag(getp(actor._source, `flags.${MODULE_ID}.chargenBackup`) ?? null);
+  if (mem && flag && flag.runId !== mem.runId && flag.runId === cur) return flag;
   return mem ?? flag;
 };
 
@@ -552,7 +559,7 @@ export function undoStatus(actor) {
     for (const it of actor.items) if (WIPE_TYPES.includes(it.type) && !known.has(it.id)) drift.itemsAdded.push(it.name);
   }
   const n = drift.fields.length + drift.itemsEdited.length + drift.itemsMissing.length + drift.itemsAdded.length;
-  return { available: true, at: snap.at, age, drift, clean: !!aft && n === 0, unknown: !aft, changes: n };
+  return { available: true, runId: snap.runId ?? null, at: snap.at, age, drift, clean: !!aft && n === 0, unknown: !aft, changes: n };
 }
 
 export function hasUndo(actor) { return undoStatus(actor).available === true; }
@@ -563,7 +570,7 @@ export function undo(actor, opts = {}) {
     return { ok: false, busy: true, errors: [e], message: e.message };
   });
 }
-async function undoLocked(actor, { confirmDrift = false } = {}) {
+async function undoLocked(actor, { confirmDrift = false, expect = null } = {}) {
   const st = undoStatus(actor);
   const snap = st.available ? snapOf(actor) : null;
   if (!snap) {
@@ -573,6 +580,11 @@ async function undoLocked(actor, { confirmDrift = false } = {}) {
   }
   if (!actor.isOwner) { const e = msg("Err", "NotOwner", { actor: actor.name }); return { ok: false, errors: [e], message: e.message }; }
   if (!mayUse()) { const e = msg("Err", "NotAllowed"); return { ok: false, errors: [e], message: e.message }; }
+  /* hunt-r3: `expect` = { runId, drift } of the status the user was shown: another run, or drift beyond what was confirmed, asks again */
+  if (expect && (expect.runId !== (st.runId ?? null) || JSON.stringify(expect.drift ?? null) !== JSON.stringify(st.drift ?? null))) {
+    const e = msg("Err", "UndoChanged", { actor: actor.name });
+    return { ok: false, needsConfirm: true, status: st, errors: [e], message: e.message };
+  }
   if (!st.clean && confirmDrift !== true) {   // the hero changed after the run (or the backup predates this check): never overwrite that silently
     const e = msg("Err", "UndoStale", { actor: actor.name, count: st.changes });
     return { ok: false, needsConfirm: true, status: st, errors: [e], message: e.message };

@@ -71,7 +71,9 @@ export async function migrateSettings(MOD, sk, log) {
   try {
     const MARK = `${MOD}.splashMigrated`;
     if (game.user?.isGM && window.localStorage?.getItem(MARK) !== 'true') {
-      for (const k of CLIENT_KEYS) copy(k, readClient);
+      /* hunt-r3: only the GM who migrates the WORLD (the first one) brings his old browser values; a later co-GM's stale personal values must not
+         overwrite the table's options (a value reset to default looks "never set") */
+      if (!game.settings.get(MOD, 'splashMigratedWorld')) for (const k of CLIENT_KEYS) copy(k, readClient);
       await Promise.all(pending.splice(0));
       window.localStorage?.setItem(MARK, 'true');
     }

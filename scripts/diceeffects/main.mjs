@@ -156,6 +156,11 @@ let pollTimer = 0, pollUntil = 0;
 let armedPushed = false;          // the roll that armed the watcher is a PUSHED Year Zero roll (DSN then throws only the re-rolled dice)
 const handled = new WeakSet();
 const pending = new Set();        // { mesh, kind, timer, fired }
+/* hunt-r3: diceSoNiceRollStart fires when a roll ARRIVES (DSN then queues its throw), not when it plays: a second user's roll announced while the first
+   still rolls must not clear the first one's marks or swap its push flag. Each announcement is queued here in DSN's order and taken when a new throw
+   actually starts playing (a new first mesh in throwEngine.diceList while rolling) */
+const armQueue = [];              // { pushed, skip }
+let curFirst = null, curSkip = false;
 
 function eligible(mesh) {
   if (!mesh || handled.has(mesh)) return null;
@@ -200,9 +205,18 @@ function tick() {
     const box = game.dice3d?.box, te = box?.throwEngine;
     if (!te || !active()) return stopPoll();
     if (te.rolling) {
+      const first = te.diceList?.[0] ?? null;
+      if (first && first !== curFirst) {              // a new throw started playing: the previous marks go now (DSN clears the old dice itself)
+        curFirst = first;
+        for (const fx of pending) clearTimeout(fx.timer);
+        pending.clear();
+        clearAll(false);
+        const e = armQueue.shift();
+        armedPushed = !!e?.pushed; curSkip = !!e?.skip;
+      }
       for (const mesh of te.diceList) {
         if (!mesh.sim?.stepPositions) continue;     // simulation data not attached yet: next tick
-        const kind = eligible(mesh);
+        const kind = curSkip ? null : eligible(mesh);
         handled.add(mesh);
         if (!kind) continue;
         const fx = { mesh, kind, timer: 0, fired: false };
@@ -212,6 +226,8 @@ function tick() {
       pollSawRolling = true;
     } else if (pollSawRolling || performance.now() > pollUntil) {
       for (const fx of [...pending]) fire(fx, box);   // playback ended: anything still waiting appears now
+      if (pollSawRolling && armQueue.length) { pollSawRolling = false; pollUntil = performance.now() + 20000; return; }   // hunt-r3: more throws announced: keep watching
+      if (!pollSawRolling) armQueue.length = 0;       // nothing played within the wait: the announcements are stale
       return stopPoll();
     }
   } catch (e) { once(e); stopPoll(); }
@@ -233,11 +249,8 @@ function isPushed(roll) {
 function onRollStart(messageId, context) {
   try {
     if (!active()) return;
-    clearAll(false);                                  // a new throw: the previous marks go (DSN clears the old dice itself)
-    for (const fx of pending) clearTimeout(fx.timer);
-    pending.clear();
-    if (context?.blind || context?.roll?.ghost || context?.roll?.secret) return;
-    armedPushed = isPushed(context?.roll);
+    armQueue.push({ pushed: isPushed(context?.roll), skip: !!(context?.blind || context?.roll?.ghost || context?.roll?.secret) });   // hunt-r3: taken when its throw plays (tick)
+    if (armQueue.length > 20) armQueue.shift();
     startPoll();
   } catch (e) { once(e); }
 }
@@ -261,6 +274,7 @@ export function stop() {
   stopPoll();
   for (const fx of pending) clearTimeout(fx.timer);
   pending.clear();
+  armQueue.length = 0; curFirst = null;
   clearAll(true);
   layer?.remove(); layer = null;
   started = false;

@@ -57,7 +57,10 @@ const here = dirname(fileURLToPath(import.meta.url));
   const w = Share.wait("p-d", ["u1"], 300, { now: () => t, sleep: () => new Promise(() => {}) });
   Share.note("p-d", "u1", rep([]));
   ok(await w === true, "P10 wait() ends as the last list comes in");
-  for (const id of ["p-a", "p-b", "p-c", "p-d"]) Share.forget(id);
+  Share.note("p-e", "u1", { v: Share.VERSION, none: true });
+  ok(Share.note("p-e", "u1", rep([[10, 10, 300, 60]])) === true && Share.heard("p-e").get("u1")?.none !== true, "hunt-r3: a real list replaces the 'none' of the same user's hidden tab");
+  ok(Share.note("p-e", "u1", { v: Share.VERSION, none: true }) === false && Share.heard("p-e").get("u1")?.none !== true, "hunt-r3: a 'none' never replaces a real list");
+  for (const id of ["p-a", "p-b", "p-c", "p-d", "p-e"]) Share.forget(id);
   ok(Share.unionFor("p-a", 1600, 900) === null, "P11 forget()");
 }
 

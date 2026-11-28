@@ -186,7 +186,7 @@ export async function exec(user, combatRef, req, meta = {}) {
     if (!combat) return bad("gone");
     if (r.op === "start") r = { ...r, mode: S.MODES.includes(r.mode) ? r.mode : startMode(), opts: { ...startOpts(), ...(r.opts && typeof r.opts === "object" ? r.opts : {}) }, fight: S.makeFight(Date.now(), Math.random()), ...(Store.crewKept(combat) ? { crew: Store.crewKept(combat) } : {}) };      /* FXP (D161): the seats kept by a stop */      // H3-1: the fight's tag is the executor's, never the asker's
     const rid = meta.rid ?? R.makeRid(user.id, `l${++ctr}${Math.random().toString(36).slice(2, 6)}`);
-    return await run(combat.id, { t: "req", user: { id: user.id, staff }, rid, req: r }, { claimKey: meta.via === "relay" && r.op !== "preview" ? `q:${rid}` : null, low: !staff });      // a preview only reads: no claim, no write of the combat per question
+    return await run(combat.id, { t: "req", user: { id: user.id, staff }, rid, req: r }, { claimKey: meta.claim ?? (meta.via === "relay" && r.op !== "preview" ? `q:${rid}` : null), low: !staff });      // hunt-r3: meta.claim = a key every tab of this GM computes alike (the roster run)      // a preview only reads: no claim, no write of the combat per question
   } catch (err) {
     console.warn(`${MOD} | tactics request failed`, err);
     return bad("internal", { msg: String(err?.message ?? err).slice(0, 80) });
@@ -250,7 +250,7 @@ export function scheduleRoster(combat) {
     clearTimeout(rosterTimers.get(combat.id));
     rosterTimers.set(combat.id, setTimeout(() => {
       rosterTimers.delete(combat.id);
-      if (Store.iAmExecutor() && Store.stateOf(Store.combatOf(combat.id))) exec(game.user, combat.id, { op: "roster" }, { via: "local" });
+      if (Store.iAmExecutor() && Store.stateOf(Store.combatOf(combat.id))) exec(game.user, combat.id, { op: "roster" }, { via: "local", claim: `roster:${combat.id}:${Store.stateOf(Store.combatOf(combat.id))?.rev ?? 0}` });      // hunt-r3: every tab of the GM sets this timer: one runs the roster (claim by the state's revision), the others yield
     }, 60));
   } catch (e) { console.warn(`${MOD} | tactics roster`, e); }
 }

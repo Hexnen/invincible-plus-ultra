@@ -145,7 +145,8 @@ function onReady() {
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => Stage.refreshArea(), 120); });
   Hooks.on('collapseSidebar', () => { setTimeout(() => Stage.refreshArea(), 60); setTimeout(() => Stage.refreshArea(), 500); });
   /* FXLD2 (ADVD2 8): each seat says when its dice stopped (beat.mjs); the module's own socket channel, a message kind of its own */
-  try { game.socket?.on?.(CHANNEL, (msg) => { if (msg?.k === BEAT_K && typeof msg.id === 'string' && typeof msg.u === 'string') Beat.note(msg.id, msg.u, Number(msg.at), Number(msg.x) || 0, msg.p2 === true); else if (msg?.k === SHARE_K) Share.note(msg.id, msg.u, msg.r); }); } catch (e) { /* no socket: each seat starts on its own dice */ }
+  /* hunt-r3: a report speaks only for its sender (the server's sender id), never for another user */
+  try { game.socket?.on?.(CHANNEL, (msg, senderId) => { if (typeof senderId === 'string' && msg?.u !== senderId) return; if (msg?.k === BEAT_K && typeof msg.id === 'string' && typeof msg.u === 'string') Beat.note(msg.id, msg.u, Number(msg.at), Number(msg.x) || 0, msg.p2 === true, msg.h === true); else if (msg?.k === SHARE_K) Share.note(msg.id, msg.u, msg.r); }); } catch (e) { /* no socket: each seat starts on its own dice */ }
   Clock.start();   // SYNC: the table's clock (the first pings now, so the first roll already has it)
   const api = { preview, resetState, clear: Stage.clearAll, impacts: Stage.impactLog };
   const mod = game.modules.get(MOD);
@@ -434,11 +435,12 @@ function settled(message) {
     shareSeat(message);   // SPLASHSEAT: its list first
     p = (document.visibilityState === 'hidden' ? Promise.resolve() : waitDice(message)).then(() => {   // SYNC: a background tab reports at once
       const at = serverNow(), plays = playsHere(message), x = plays ? diceExtra() : 0, p2 = plays && phaseTwo(message);
-      Beat.note(message.id, game.user.id, at, x, p2);
-      try { game.socket?.emit?.(CHANNEL, { k: BEAT_K, id: message.id, u: game.user.id, at, x, p2 }); } catch (e) { /* no socket */ }
+      Beat.note(message.id, game.user.id, at, x, p2, hidden);
+      try { game.socket?.emit?.(CHANNEL, { k: BEAT_K, id: message.id, u: game.user.id, at, x, p2, ...(hidden ? { h: true } : {}) }); } catch (e) { /* no socket */ }
       return at;
     });
     settledAt.set(message.id, p);
+    const hidden = document.visibilityState === 'hidden';   // hunt-r3: a background tab's report is marked, so a visible tab of the same user replaces it (beat.mjs); read by the .then above, which runs later
     if (settledAt.size > 200) settledAt.delete(settledAt.keys().next().value);
   }
   return p;
@@ -450,8 +452,8 @@ function settled(message) {
 function shareSeat(message) {
   try {
     const id = message.id, me = game.user.id;
-    if (Share.has(id, me)) return;
     const shows = playsHere(message) && document.visibilityState !== 'hidden' && Stage.lettersOn();
+    if (Share.has(id, me) && !(shows && Share.heard(id).get(me)?.none)) return;   // hunt-r3: a hidden tab of this user said "none" first: this tab's real list replaces it
     const r = shows ? Stage.seatReport() : { v: Share.VERSION, none: true };
     if (!Share.note(id, me, r)) return;
     game.socket?.emit?.(CHANNEL, { k: SHARE_K, id, u: me, r: Share.heard(id).get(me) });

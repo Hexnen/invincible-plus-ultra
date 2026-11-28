@@ -145,7 +145,7 @@ export function makeClass(Base) {
     async endCombat() {
       try {
         const s = tacticsState(this);
-        if (s && s.phase !== "sceneEnd" && s.mode !== "off" && Store.iAmExecutor() && endSceneAsk) {
+        if (s && s.phase !== "sceneEnd" && s.mode !== "off" && Store.isStaff(game.user) && endSceneAsk) {      // hunt-r3: any staff (the dialog reads the plan and asks the executor through the relay)
           /* U17: the end of the scene is the ONE question of ending a fight (recover, end without, cancel): its answer ends the
              fight, Foundry's own "End combat?" is not asked on top of it (it left a fight with tactics already off when cancelled) */
           if ((await endSceneAsk(this)) === "cancel") return this;

@@ -291,6 +291,10 @@ function heldOff(actorId) {
 }
 /** The log of the actor is about to be deleted (this client's remove(), or another GM's deleteLog seen by its `deleting` mark). */
 export function holdLog(actorId) { forget(actorId); S.held.set(actorId, Date.now()); }
+/* hunt-r3: the actor ids THIS tab's own remove() (maint.mjs) is deleting right now. A user id names the user, not the tab: another tab of the same GM
+   deleting a log must be handled like another GM's deletion (hold on the mark, forget + rebaseline on the delete) */
+const ownDeletes = new Set();
+export async function ownDelete(actorId, fn) { ownDeletes.add(actorId); try { return await fn(); } finally { ownDeletes.delete(actorId); } }
 /** After the log of a LIVE actor was deleted from the maintenance window: forget its snapshot and start a fresh log (journal, `log.start` stamped now, snapshot). */
 export async function rebaseline(actorId) {
   if (!S.on) return false;
@@ -316,7 +320,7 @@ const onDeleteLogJournal = guard("deleteJournal", (j, options, userId) => {
   const lg = j?.flags?.[MOD]?.log;
   if (lg?.kind !== "actor") return;
   const held = S.held.delete(lg.actorId);                         // FXY: the deletion this client held the log for is over
-  if (userId && userId === game.user?.id) return;                 // FXY: our own remove() (maint.mjs) starts the fresh log itself
+  if (ownDeletes.has(lg.actorId)) return;                         // FXY: our own remove() (maint.mjs) starts the fresh log itself (hunt-r3: this tab's, not this user's)
   if (!held && !S.states.has(lg.actorId)) return;
   forget(lg.actorId);
   if (game.actors.get(lg.actorId)) rebaseline(lg.actorId).catch((err) => console.warn(`${LOG} rebaseline after log delete failed`, err));
@@ -325,7 +329,7 @@ const onDeleteLogJournal = guard("deleteJournal", (j, options, userId) => {
 const onFlagLogJournal = guard("updateJournal", (j, changes, options, userId) => {
   const lg = j?.flags?.[MOD]?.log;
   // only a new mark (a timestamp) counts: clearing the mark arrives in v14 as a ForcedDeletion operator object, which is truthy too
-  if (lg?.kind !== "actor" || typeof changes?.flags?.[MOD]?.log?.deleting !== "number" || (userId && userId === game.user?.id)) return;
+  if (lg?.kind !== "actor" || typeof changes?.flags?.[MOD]?.log?.deleting !== "number" || ownDeletes.has(lg.actorId)) return;
   holdLog(lg.actorId);
 });
 

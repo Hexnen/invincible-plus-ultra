@@ -122,7 +122,7 @@ function onUpdateCombat(combat, changes) {
     known.set(combat.id, to);
     if (!combat.scene) { if (relevant(combat)) heard.add(combat.id); else heard.delete(combat.id); }
     // the bar mounts first (same tick), so the start banner already finds its bottom edge (--icbar-bottom) and lands under it
-    if (from === 0 && to >= 1) Bar.syncNow({ loud: true, prefer: combat });
+    if (from === 0 && to >= 1) { Bar.syncNow({ loud: true, prefer: combat }); groupStarts(combat, true); }   // ANSH: the start refresh runs here (every client, groupStarts keeps it to the active GM); combatStart fires only on the clicking client
     if (from === to || !ready || !enabled() || !relevant(combat)) return;
     if (from === 0 && to >= 1) {
       const ev = { kind: "start", round: to, count: combat.combatants?.filter?.((c) => Bar.seen(c)).length ?? 0 };   // sweep S034: only the ones this client may see
@@ -188,7 +188,6 @@ function registerBarHooks() {
   on("hoverToken", (token, hovered) => Bar.echo(token, hovered));
   for (const hk of ["changeSidebarTab", "renderChatLog", "closeChatLog"]) on(hk, () => { Bar.relayout(false); setTimeout(() => Bar.relayout(false), 300); });      // FXR (U185): also the chat popped out or back in
   on("createCombatant", (cb) => groupStarts(cb?.parent));      // ANSH (A8C-2)
-  on("combatStart", (combat) => groupStarts(combat, true));
 }
 
 /* ANSH (A8C-2, the user 2026-11-12: the bar of a minion group shows how many stand against how many stood at the start, "4/6"): the

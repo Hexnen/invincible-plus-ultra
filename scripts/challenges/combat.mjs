@@ -35,6 +35,8 @@ const MAX_ROUNDS_JUMP = 100;
 const counted = new Map();   // `${combatId}:${round}:${tokenId}` -> { combatId, round, tid, applied: null | true | false } (one per TOKEN: Year Zero duplicates of one token charge once)
 const tokenOf = (c) => c?.tokenId ?? c?.token?.id ?? c?.id;
 const persisting = new Map();   // combat id -> persist() calls still queued: until they land the flag is older than the Map, so hydrate must not trust it
+const known = new Map();        // combat id -> the flag (JSON) as this client last read or wrote it: a different flag means another GM charged / refunded meanwhile
+const flagJson = (combat) => { let v = null; try { v = combat.getFlag?.(MOD, KEYS_FLAG); } catch { /* no flag */ } return JSON.stringify(Array.isArray(v) ? v : []); };
 let started = false, chain = Promise.resolve();
 
 const enabled = () => { try { return game.settings.get(MOD, COMBAT_KEY) !== false; } catch { return true; } };
@@ -75,10 +77,16 @@ function tick(actor, delta, rec) {
 
 const posCmp = (r1, t1, r2, t2) => (r1 - r2) || (t1 - t2);
 
-/* an empty Map for this combat (reload, new active GM) is refilled from the flag written alongside the charges */
+/* an empty Map for this combat (reload, new active GM) is refilled from the flag written alongside the charges; so is a Map whose flag another
+   GM rewrote while this client was not the active GM (its entries are stale: dropped and reloaded) */
 function hydrate(combat) {
   if (persisting.get(combat.id)) return;                                              // a refund emptied the Map, its flag write is still on the way
-  for (const rec of counted.values()) if (rec.combatId === combat.id) return;
+  const js = flagJson(combat);
+  let has = false;
+  for (const rec of counted.values()) if (rec.combatId === combat.id) { has = true; break; }
+  if (has && known.get(combat.id) === js) return;
+  if (has) for (const [k, r] of counted) if (r.combatId === combat.id) counted.delete(k);
+  known.set(combat.id, js);
   let saved = null;
   try { saved = combat.getFlag?.(MOD, KEYS_FLAG); } catch { /* no flag */ }
   for (const r of Array.isArray(saved) ? saved : []) {
@@ -96,8 +104,9 @@ function persist(combat) {
       const now = [...counted.values()].filter((r) => r.combatId === combat.id && r.applied === true).map((r) => ({ round: r.round, tid: r.tid }));
       let old = null;
       try { old = combat.getFlag?.(MOD, KEYS_FLAG); } catch { /* none */ }
-      if (JSON.stringify(old ?? []) === JSON.stringify(now)) return;
+      if (JSON.stringify(old ?? []) === JSON.stringify(now)) { known.set(combat.id, JSON.stringify(now)); return; }
       await combat.setFlag(MOD, KEYS_FLAG, now);
+      known.set(combat.id, JSON.stringify(now));
     } catch (e) { console.warn(LOG, "persist failed", e); }
     finally { const n = (persisting.get(combat.id) ?? 1) - 1; if (n > 0) persisting.set(combat.id, n); else persisting.delete(combat.id); }
   }).catch((e) => console.warn(LOG, e));
@@ -151,6 +160,6 @@ export function start() {
   started = true;
   try {
     Hooks.on("updateCombat", (combat, changes, options) => { try { onUpdateCombat(combat, changes, options); } catch (e) { console.warn(LOG, e); } });
-    Hooks.on("deleteCombat", (c) => { try { for (const [k, r] of counted) if (r.combatId === c.id) counted.delete(k); } catch { /* ignore */ } });
+    Hooks.on("deleteCombat", (c) => { try { for (const [k, r] of counted) if (r.combatId === c.id) counted.delete(k); known.delete(c.id); } catch { /* ignore */ } });
   } catch (e) { console.warn(LOG, "start failed", e); }
 }

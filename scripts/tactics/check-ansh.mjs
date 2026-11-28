@@ -144,7 +144,7 @@ const dock = (T, uid, owns) => { const view = pview(T, uid, owns); return UM.doc
   ok(/markReq: ctx\.staff \?/.test(src("desk-pure.mjs")), "CU8: the dock's marks are the GM's alone (a player's slot has no mark request)");
   const bar = src("../combat/bar.mjs"), main = src("../combat/main.mjs"), css = src("../../styles/combat.css");
   ok(/hp\.start = num\(c\.flags\?\.\[MOD\]\?\.groupStart\)/.test(bar) && /frac: n \/ top/.test(bar) && /Math\.max\(1, spec\.top \?\? spec\.count\)/.test(bar), "A8C-2: a minion group shows how many of the starting number still stand");
-  ok(/on\("combatStart", \(combat\) => groupStarts\(combat, true\)\)/.test(main) && /on\("createCombatant"/.test(main), "A8C-2: the starting number is written when the group joins and when the fight starts");
+  ok(/if \(from === 0 && to >= 1\) \{ Bar\.syncNow\(\{ loud: true, prefer: combat \}\); groupStarts\(combat, true\); \}/.test(main) && !/on\("combatStart"/.test(main) && /on\("createCombatant"/.test(main), "A8C-2: the starting number is written when the group joins and when the fight starts");
   const ml = src("../combat/lang.mjs");
   ok(/"ICB\.Bar\.MembersOf": "\{n\} of \{max\} standing"/.test(ml) && /"ICB\.Bar\.MembersOf": "Stoi: \{n\} z \{max\}"/.test(ml), "A8C-2: its spoken words, EN and PL");
   ok(/const PEEK_MS = 140;/.test(bar) && /peekSoon\(tile \?\? null\)/.test(bar) && /function peekHide/.test(bar) && /\.icbar-peek \{/.test(css) && /prefers-reduced-motion[\s\S]*icbar-peek/.test(css), "X6: a tile under the pointer is shown whole above the bar after a short delay");

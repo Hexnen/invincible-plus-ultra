@@ -264,4 +264,12 @@ async function seatPlay(e, { origin, late = 0, fx = 1, reduced = false, layer = 
   ok(!/Math\.max\(performance\.now\(\) \+ 1, tHit - contact\)/.test(t), "S6: a word a little behind still strikes on the table's instant (its entrance may start in the past)");
 }
 
+{ /* hunt-r3: one report per user id, but a visible tab's stop replaces the instant report of the same user's hidden tab (never the other way) */
+  const B = await freshBeat();
+  B.note("H", "u1", 100, 0, false, true); B.note("H", "u1", 900, 0, false, false); B.note("H", "u1", 50, 0, false, true);
+  eq(B.heard("H").get("u1")?.at, 900, "hunt-r3: a hidden tab's early stop gives way to the visible tab's real stop");
+  B.note("V", "u1", 300); B.note("V", "u1", 700);
+  eq(B.heard("V").get("u1")?.at, 300, "hunt-r3: the first visible report of a user still stands");
+}
+
 done("check-sync");

@@ -68,6 +68,6 @@ export async function confirmUndo(actor) {
   const parts = undoDialogParts(actor, st);
   const ok = await confirmDialog({ ...parts, icon: "fa-solid fa-rotate-left", danger: true });
   if (!ok) return { asked: true, ok: false, declined: true };
-  const res = await api.undo(actor, { confirmDrift: !st.clean });
+  const res = await api.undo(actor, { confirmDrift: !st.clean, expect: { runId: st.runId ?? null, drift: st.drift ?? null } });   // hunt-r3: bound to the run and drift shown
   return { asked: true, ...res };
 }

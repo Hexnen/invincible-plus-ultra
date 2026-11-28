@@ -364,6 +364,7 @@ export async function approveJoin({ actorId, teamId, userId }, { by = game.user 
   const u = game.users.get(String(userId ?? ""));
   if (!a || a.type !== "superhero" || !e || !u) throw new BaseError("notFound", { id: String(actorId ?? "") });
   if (!a.testUserPermission(u, "OWNER")) throw new BaseError("noPermission");
+  if (a.flags?.[MODULE_ID]?.joinWithdrawn?.teamId === e.id) throw new BaseError("withdrawn");      // hunt-r3: the chargen run that asked was undone (chargen/apply.mjs undoBase)
   return link(a, e, { user: by });
 }
 async function afterLinkChange(...ids) {

@@ -22,11 +22,14 @@ function keysFor(keys, nSrc) { const sources = []; for (let i = 0; i < nSrc; i++
 const ks = keysFor(["s2"], 2);
 ok(new Set(ks).size === 2, "no duplicate source keys: " + ks);
 
-// S018: snapOf prefers the newer snapshot (source text + model)
+// S018 -> hunt-r3: snapOf picks by the hero's current run id (flags.chargen.runId), never by client clocks (source text + model)
 const ap = rd("apply.mjs");
-ok(/Number\(flag\.at\) \|\| 0\) > \(Number\(mem\.at\) \|\| 0\)/.test(ap), "snapOf compares at (source text)");
-const pick = (mem, flag) => (mem && flag && (Number(flag.at) || 0) > (Number(mem.at) || 0) ? flag : mem ?? flag);
-ok(pick({ at: 1 }, { at: 2 }).at === 2, "newer flag wins");
-ok(pick({ at: 3 }, { at: 2 }).at === 3 && pick(null, { at: 2 }).at === 2 && pick({ at: 1 }, null).at === 1, "memory/only-one cases");
+ok(/const cur = getp\(actor\._source, `flags\.\$\{MODULE_ID\}\.chargen\.runId`\)/.test(ap) && !/Number\(flag\.at\) \|\| 0\) > \(Number\(mem\.at\)/.test(ap), "snapOf compares run ids, not at (source text)");
+const pick = (cur, mem, flag) => { if (mem && !(mem.runId === cur || (mem.rollbackFailed && cur === (mem.prevChargen?.runId ?? null)))) mem = null; if (mem && flag && flag.runId !== mem.runId && flag.runId === cur) return flag; return mem ?? flag; };
+ok(pick("R2", { runId: "R1" }, { runId: "R2" }).runId === "R2", "the flag of the hero's current run wins over a stale memory");
+ok(pick(null, { runId: "R1" }, null) === null, "memory of a run another client undid is dropped");
+ok(pick("R2", { runId: "R1" }, null) === null, "memory of an older run with no flag for the newer one offers no undo");
+ok(pick("R1", { runId: "R1" }, { runId: "R1", x: 1 }).x === undefined && pick("R1", null, { runId: "R1" }).runId === "R1", "memory/only-one cases");
+ok(pick("R0", { runId: "R1", rollbackFailed: true, prevChargen: { runId: "R0" } }, null).runId === "R1", "a failed rollback's memory stays while the hero carries the run before it");
 console.log(`sweep c5: ${n} checks, ${bad} failed`);
 process.exit(bad ? 1 : 0);

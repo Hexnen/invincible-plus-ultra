@@ -119,6 +119,8 @@ const sides = (aid) => (aid.startsWith("A_N") ? "n" : "h");
   const r1 = P.factOfRoll({ id: "m2", actorId: "A1", userId: "p1", time: 5000, mode: "public", flavor: "Fighting", roll: { successCount: 1, baneCount: 1, pushCount: 1, dice: [6, 1, 3], attackDamage: 2 } });
   eq(P.pushParent([r0], r1, [r0.id]), r0.id, "C: a pushed roll replaces the roll it re-threw");
   eq(P.pushParent([r0], { ...r1, u: "p2" }, []), null, "C: never another user's roll");
+  eq(P.pushParent([r0], r1, [], (id) => id === r0.id), null, "hunt-r3: a roll whose chat card still exists is never the parent of a push");
+  eq(P.pushParent([r0], r1, [], () => false), r0.id, "hunt-r3: a roll whose card is gone still is");
   const s = P.tally([r1], {}).get("A1").l;
   eq([s.rolls, s.sixes, s.pushes, s.attacks, s.hits, s.ones], [1, 1, 1, 1, 1, 1], "C: the pushed roll counts once, with its push; a loose attack with a six is a hit");
   const g = P.factOfRoll({ id: "m3", actorId: "A1", userId: "p1", time: 1, mode: "gm", roll: { successCount: 2, dice: [6, 6] } });

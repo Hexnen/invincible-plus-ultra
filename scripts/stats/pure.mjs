@@ -337,10 +337,11 @@ export function idsToDrop(facts, drop) {
   return [];
 }
 /** which loose roll a pushed roll replaces: the newest loose roll of the same actor and user with one push fewer, within ten minutes,
-    preferring the message that was just deleted (the system deletes the card it pushes). -> fact id | null */
-export function pushParent(facts, roll, deleted = []) {
+    preferring the message that was just deleted (the system deletes the card it pushes). hunt-r3: `exists(id)` -> true when the chat card behind
+    a fact is still there; a push always deletes the card it re-throws, so such a fact is never the parent. -> fact id | null */
+export function pushParent(facts, roll, deleted = [], exists = null) {
   if (!roll || !(pos(roll.p) > 0)) return null;
-  const cands = facts.filter((x) => x.k === "roll" && x.m === "l" && x.a === roll.a && (x.u ?? null) === (roll.u ?? null) && pos(x.p) === pos(roll.p) - 1 && roll.t - x.t >= 0 && roll.t - x.t < 600000 && x.id !== roll.id);
+  const cands = facts.filter((x) => x.k === "roll" && x.m === "l" && x.a === roll.a && (x.u ?? null) === (roll.u ?? null) && pos(x.p) === pos(roll.p) - 1 && roll.t - x.t >= 0 && roll.t - x.t < 600000 && x.id !== roll.id && !(typeof exists === "function" && exists(x.id)));
   const del = cands.filter((x) => deleted.includes(x.id));
   const pick = (del.length ? del : cands).sort((a, b) => b.t - a.t)[0];
   return pick?.id ?? null;

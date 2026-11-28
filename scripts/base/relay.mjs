@@ -89,6 +89,7 @@ const HANDLERS = {
     if (S.linkOf(a) === e.id && S.isVouched(e, a)) return { already: true };
     if (S.isStaff(sender) || S.canEdit(e, sender)) { await S.link(a, e); return { linked: true }; }
     if (Join.pending({ userId: sender.id }).length >= Join.MAX_PENDING_PER_USER) throw new S.BaseError("rate");
+    if (a.flags?.[S.MODULE_ID]?.joinWithdrawn) await a.unsetFlag(S.MODULE_ID, "joinWithdrawn").catch(() => null);      // hunt-r3: a new request lifts an undone generation's withdrawal
     // Several clients of the active GM user (two browser tabs) all run this: as in createTeam a random delay lets one tab post first and the others find
     // its card (Join.post returns a waiting card of the same hero + base); two tabs posting within one round trip keep, after a short settle, only the
     // OLDEST card and each deletes its own when it lost.

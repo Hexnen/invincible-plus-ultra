@@ -162,6 +162,7 @@ export class ChargenApp extends ApplicationV2 {
     this.#applying = !!flag;
     if (this.#root) this.#root.dataset.applying = flag ? "true" : "false";
     this.#paintStepper(true); this.#paintFooter();
+    if (!flag && this.#surprise && this.#phase === "ready") { this.#surprise = false; Promise.resolve().then(() => this.surprise()).catch((e) => console.warn(`${MOD} | chargen surprise`, e)); }   // hunt-r3: a "Surprise me" that came during the write runs now
   }
   get applying() { return this.#applying; }
 
@@ -248,7 +249,7 @@ export class ChargenApp extends ApplicationV2 {
 
   /** phase 6 "Surprise me": no questions, roll a hero with the remembered rank / settings and land on the roll board */
   async surprise() {
-    if (this.#phase !== "ready") { this.#surprise = true; return; }
+    if (this.#phase !== "ready" || this.#applying) { this.#surprise = true; return; }   // hunt-r3: never swap the state under a running apply()
     await STEPS.start.rollFor(this.#ctx("start"), { surprise: true });
   }
 
@@ -434,6 +435,7 @@ export class ChargenApp extends ApplicationV2 {
 
   /** swap the whole state (roll a hero, import a hero, restore a draft) */
   replaceState(next, { visitAll = false, go = null } = {}) {
+    if (this.#applying) return;   // hunt-r3: apply() is writing THIS state; a late roll / import must not replace it (and then be marked applied)
     this.#hist = S.pushHistory(this.#hist, next);
     this.#lastCoalesce = null;
     if (visitAll) for (const id of STEP_IDS) this.#visited.add(id);

@@ -118,6 +118,8 @@ function onUpdateCombat(combat, changes) {
     else if (typeof raw === "string" && raw) { const s = Store_state(combat); if (s) lastState.set(combat.id, s); }
   } catch (e) { console.warn(LOG, e); }
 }
+/* hunt-r3: preDeleteCombat runs only on the deleting client; a Combat another (non-writer) GM deletes reaches the writer as deleteCombat only. The same
+   close runs there (a no-op when preDeleteCombat already closed the records) */
 function onPreDeleteCombat(combat) { try { endFights(combat, Store_state(combat) ?? lastState.get(combat.id) ?? null); lastState.delete(combat.id); } catch (e) { console.warn(LOG, e); } }
 
 /* ------------------------------------------------------------------ loose */
@@ -162,7 +164,8 @@ function takeMessage(message) {
   if (!got) return;
   if (got.roll && got.roll.p > 0) {
     const now = Date.now(), recent = deleted.filter((d) => now - d.at < 60000).map((d) => d.id);
-    const parent = P.pushParent([...Store.all().facts, ...pendingRolls], got.roll, recent);
+    const live = new Set((game.messages?.contents ?? []).map((m) => P.safe(`m_${m.id}`)));      // hunt-r3: a roll whose card is still in the chat was not re-thrown
+    const parent = P.pushParent([...Store.all().facts, ...pendingRolls], got.roll, recent, (id) => live.has(id));
     if (parent) Store.drop([parent]);
   }
   for (const x of got.facts) if (x.k === "roll" && x.m === "l") { pendingRolls.push(x); if (pendingRolls.length > 30) pendingRolls.shift(); }
@@ -198,6 +201,7 @@ export function start({ stateOf = null } = {}) {
   Hooks.on(HOOK, onPub);
   Hooks.on("updateCombat", onUpdateCombat);
   Hooks.on("preDeleteCombat", onPreDeleteCombat);
+  Hooks.on("deleteCombat", onPreDeleteCombat);
   Hooks.on("createChatMessage", onCreateMessage);
   Hooks.on("deleteChatMessage", onDeleteMessage);
 }

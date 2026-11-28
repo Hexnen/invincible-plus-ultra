@@ -18,11 +18,12 @@ export const SLACK = 300;    // SYNC: after the bound, the reports still on thei
 const reports = new Map();   // message id -> Map(user id -> { at: server ms when that seat's dice stopped, x })
 const waiters = new Map();   // message id -> [fn] (a report arrived)
 
-export function note(id, user, at, x = 0, p2 = false) {
+export function note(id, user, at, x = 0, p2 = false, hidden = false) {
   if (!id || !user || !Number.isFinite(at)) return;
   let m = reports.get(id);
   if (!m) { m = new Map(); reports.set(id, m); if (reports.size > 200) reports.delete(reports.keys().next().value); }
-  if (!m.has(user)) m.set(user, { at, x: Number.isFinite(x) && x > 0 ? Math.min(2000, x) : 0, p2: p2 === true });
+  /* hunt-r3: one report per user (tabs share the user id), but a visible tab's real stop replaces the instant report of a hidden tab of the same user */
+  if (!m.has(user) || (m.get(user)?.h && hidden !== true)) m.set(user, { at, x: Number.isFinite(x) && x > 0 ? Math.min(2000, x) : 0, p2: p2 === true, ...(hidden === true ? { h: true } : {}) });
   for (const fn of waiters.get(id) ?? []) fn();
 }
 const atOf = (v) => (typeof v === "number" ? v : v?.at);

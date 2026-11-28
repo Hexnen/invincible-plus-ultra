@@ -248,7 +248,7 @@ async function doApply(ctx) {
       return;
     }
     // B6 (phase 9): the word only counts for the plan the user was SHOWN; apply() re-plans and refuses (planChanged) when it would delete / overwrite more than that
-    const shown = d.plan;
+    const shown = d.plan, written = ctx.state;   // hunt-r3: the state apply() writes; a swap meanwhile must not be marked applied
     writing = true;
     const res = await ctx.busy(ctx.apply.apply(ctx.actor, ctx.state, {
       confirmed: !!shown.destructive && typedOk(d),
@@ -263,7 +263,7 @@ async function doApply(ctx) {
       return;
     }
     d.result = res; d.undone = null; d.undoError = ""; d.shared = false; d.shareError = ""; d.rollError = ""; d.codeMsg = "";
-    if (res.ok) { ctx.app.markApplied(); d.share = shareData(ctx.state, ctx.actor); }
+    if (res.ok) { if (ctx.state === written) ctx.app.markApplied(); d.share = shareData(written, ctx.actor); }
   } catch (err) {
     console.error("invincible-plus-ultra | chargen apply failed", err);
     d.result = { ok: false, unknown: writing, errors: [{ key: "x", message: err?.message ?? String(err) }], warnings: [] };

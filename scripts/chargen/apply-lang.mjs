@@ -34,6 +34,7 @@ export const EN = {
   "IPCA.Err.NoRelay": "Creating or joining a team base needs the socketlib module (it carries your request to the GM) and it is not active. Choose \"Text only\" in the Team step or ask the GM. Nothing was changed.",
   "IPCA.Err.Busy": "Another generation or undo is writing to {actor} right now ({user}). Wait for it to finish and try again. Nothing was changed.",
   "IPCA.Err.PlanChanged": "{actor} changed since you looked at the review (items or fields that would be replaced are not the ones you were shown). Nothing was written; check the review again.",
+  "IPCA.Err.UndoChanged": "{actor} changed while the undo question was open (a newer generation or further edits). Nothing was changed; ask for the undo again.",
   "IPCA.Err.UndoStale": "{actor} has changed since the generation (changes: {count}). Undo would overwrite those changes. Confirm explicitly after reading the list. Nothing was changed.",
   "IPCA.Err.UndoExpired": "The undo offer for {actor} has expired (it lasts 24 hours). Nothing was changed.",
   "IPCA.Warn.BaseRequested": "Joining the team base \"{team}\" needs the GM's approval: a join request was sent. The hero is not a member until the GM approves it."
@@ -74,6 +75,7 @@ export const PL = {
   "IPCA.Err.NoRelay": "Tworzenie bazy drużyny lub dołączanie do niej wymaga modułu socketlib (przenosi prośbę do MG), a nie jest aktywny. W kroku Drużyna wybierz „Tylko tekst” albo poproś MG. Nic nie zostało zmienione.",
   "IPCA.Err.Busy": "Inne generowanie lub cofanie właśnie zapisuje dane postaci {actor} ({user}). Poczekaj na koniec i spróbuj ponownie. Nic nie zostało zmienione.",
   "IPCA.Err.PlanChanged": "Postać {actor} zmieniła się od chwili, gdy oglądałeś podsumowanie (zastępowane przedmioty lub pola nie są tymi, które pokazano). Nic nie zapisano; sprawdź podsumowanie jeszcze raz.",
+  "IPCA.Err.UndoChanged": "Postać {actor} zmieniła się, gdy pytanie o cofnięcie było otwarte (nowsze generowanie lub kolejne zmiany). Nic nie zostało zmienione; poproś o cofnięcie jeszcze raz.",
   "IPCA.Err.UndoStale": "Postać {actor} zmieniła się od czasu generowania (zmian: {count}). Cofnięcie nadpisałoby te zmiany. Potwierdź wprost po przeczytaniu listy. Nic nie zostało zmienione.",
   "IPCA.Err.UndoExpired": "Możliwość cofnięcia dla postaci {actor} wygasła (trwa 24 godziny). Nic nie zostało zmienione.",
   "IPCA.Warn.BaseRequested": "Dołączenie do bazy drużyny „{team}” wymaga zgody MG: wysłano prośbę o dołączenie. Bohater nie jest członkiem, dopóki MG jej nie zatwierdzi."

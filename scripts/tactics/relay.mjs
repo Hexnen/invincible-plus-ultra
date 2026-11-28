@@ -56,7 +56,9 @@ async function onRequest(msg, senderId) {
     if (a.to) try { game.socket.emit(CHANNEL, R.makeWorking({ id: msg.id, n: msg.n, to: a.to }), { recipients: [a.to] }); } catch { /* the requester waits the short time */ }      // S081
     try { env = await Engine.exec(game.users.get(a.user.id), msg.combat, a.req, { rid: a.rid, via: "relay" }); } catch { env = R.bad("internal"); } finally { gate.release(a.user.id, a.user.staff, R.isRead(a.req)); }
   }
-  if (!a.to || !env) return env ?? null;
+  /* hunt-r3: a duplicate (another tab of this GM won the claim, or already ran this request id) is not answered: the tab that ran it answers;
+     an early "dup" would settle the asker's request with nothing and drop the real envelope (a refusal, a prompt). The working timer covers a lost winner. */
+  if (!a.to || !env || env.dup) return env ?? null;
   const res = { k: R.KIND.res, id: msg.id, n: msg.n, to: a.to, env: R.wireEnv(env) };
   try { game.socket.emit(CHANNEL, res, { recipients: [a.to] }); } catch { /* the requester times out */ }
   return res.env;
@@ -77,7 +79,23 @@ function onRoll(msg, senderId) {
   const req = { ...msg.req, label: rollTitle(msg.req.key, typeof msg.req.labelSrc === "string" ? msg.req.labelSrc.slice(0, 80) : msg.req.label) };      // D105: titled in the ROLLER's language
   /* ANSC (UXB-7 / U10-9): a roll asked while the 3D dice of another roll still roll on this client (the injury of the one that roll
      put down) is thrown when they have landed: its own dice and card would tell the result first (ui/dicegate.mjs; at once without 3D dice) */
-  Gate.after(() => Sys.rollNow(req, (s) => t(`ITAC.mod.${String(s).split(":")[0]}`, {}, String(s)), { force: again }).catch((err) => { console.warn(`${MOD} | tactics: roll dialog`, err); ui.notifications?.warn(t("ITAC.warn.rollDialog")); }));
+  /* hunt-r3: a user at the table in two tabs or on two devices gets this request in each: one throw only. Tabs of one browser share a
+     short lock; a hidden tab (a phone in the pocket) waits a moment and throws only when no other client of this user has answered */
+  const lockKey = `${msg.req.combat ?? ""}|${msg.req.rid}|${again ? msg.again : 0}`;
+  const go = () => { if (tabLock(lockKey)) Gate.after(() => Sys.rollNow(req, (s) => t(`ITAC.mod.${String(s).split(":")[0]}`, {}, String(s)), { force: again }).catch((err) => { console.warn(`${MOD} | tactics: roll dialog`, err); ui.notifications?.warn(t("ITAC.warn.rollDialog")); })); };
+  if (globalThis.document?.visibilityState !== "hidden") return go();
+  setTimeout(() => { try { if (!RW.answered((game.messages?.contents ?? []).slice(-200), msg.req, [game.user.id], Sys.tacticsOf)) go(); } catch (err) { console.warn(`${MOD} | tactics: roll`, err); } }, HIDDEN_WAIT);
+}
+const HIDDEN_WAIT = 1500, LOCK_KEY = `${MOD}.tcroll`;
+/* -> true: this tab may throw the roll `k`; false: another tab of this browser took it within the last minute */
+function tabLock(k) {
+  try {
+    const now = Date.now(), held = JSON.parse(window.localStorage.getItem(LOCK_KEY) || "{}");
+    for (const [x, at] of Object.entries(held)) if (!(now - Number(at) < 60000)) delete held[x];
+    if (held[k]) return false;
+    held[k] = now; window.localStorage.setItem(LOCK_KEY, JSON.stringify(held));
+    return true;
+  } catch { return true; }
 }
 function onMessage(msg, senderId) {
   try {
