@@ -10,7 +10,7 @@
               TokenDocument#actor is the world actor (documents/token.mjs get actor), the old delta stays in the source but is ignored.
      Ctrl   = NEW instance. A new world Actor is created from the source's CURRENT data (token.actor.toObject()) and a linked token is placed for it.
    Placement mirrors TokenLayer#_onDropActorData (layers/tokens.mjs): Token._getDropActorPosition with snap = !shiftKey, hidden = GM && altKey. */
-import { t } from "./lang.mjs";
+import { t, DEFAULT_UNIT } from "./lang.mjs";
 import * as Camera from "./camera.mjs";
 
 export const TYPE = "ichChallenge";
@@ -132,7 +132,7 @@ async function confirmAndLink(src, base) {
   const live = src.actor.toObject();   // source data of the synthetic actor = base + the token's delta, no derived values
   Camera.hush(4000);                   // the numbers jump to the token's values: not a cinematic moment
   const mine = live.flags?.["invincible-plus-ultra"];   // this module's flags (the time unit) travel with the numbers
-  await keepSiblings(src, base);
+  await keepSiblings(src, base, mine);
   await base.update({ name: live.name, img: live.img, system: foundry.utils.deepClone(live.system), ...(mine ? { flags: { "invincible-plus-ultra": foundry.utils.deepClone(mine) } } : {}) });
   await src.update({ actorLink: true });
   return true;
@@ -140,17 +140,25 @@ async function confirmAndLink(src, base) {
 
 /* the OTHER unlinked tokens of this world actor read every field their delta leaves out from it: their current name / image / system (and this
    module's flags) go into their own delta first, so copying the source's values into the world actor does not change them */
-async function keepSiblings(src, base) {
+async function keepSiblings(src, base, mine) {
   for (const scene of game.scenes) {
     const ups = [];
     for (const tok of scene.tokens) {
       if (tok === src || (tok.id === src.id && scene.id === src.parent?.id)) continue;
       if (tok.actorLink || tok.actorId !== base.id || !tok.actor) continue;
-      const cur = tok.actor.toObject(), own = cur.flags?.["invincible-plus-ultra"];
-      ups.push({ _id: tok.id, delta: { name: cur.name, img: cur.img, system: foundry.utils.deepClone(cur.system), ...(own ? { flags: { "invincible-plus-ultra": foundry.utils.deepClone(own) } } : {}) } });
+      const cur = tok.actor.toObject(), own = siblingFlags(cur.flags?.["invincible-plus-ultra"], mine);
+      ups.push({ _id: tok.id, delta: { name: cur.name, img: cur.img, system: foundry.utils.deepClone(cur.system), ...(own ? { flags: { "invincible-plus-ultra": own } } : {}) } });
     }
     if (ups.length) await scene.updateEmbeddedDocuments("Token", ups);
   }
+}
+
+/* a sibling's module flags to pin in its delta: its own values, plus every key the source is about to write into the world actor that the sibling
+   lacks, pinned to what the sibling reads today (the default time unit, null = unset) */
+export function siblingFlags(own, mine) {
+  const out = own ? foundry.utils.deepClone(own) : {};
+  for (const k of Object.keys(mine ?? {})) if (!(k in out)) out[k] = k === "timeUnit" ? DEFAULT_UNIT : null;
+  return Object.keys(out).length ? out : null;
 }
 
 /* Ctrl: a new world actor holding the source's current state */

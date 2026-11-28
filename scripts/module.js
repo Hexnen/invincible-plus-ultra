@@ -1191,9 +1191,13 @@ async function undoEntry(entry, T) {
     HEALTH_SEEN.delete(actor.uuid); HEALTH_SEEN.delete(`id:${actor.id}`);   // this rise is not a hit: it must never explain a later Damage Taken card
   }
   if (actor) {
+    /* the item ids come from the attack card, which its author may edit: only an item created together with the GM's Damage Taken card
+       (server times, within one apply window) is this hit's item, never an older power or injury a forged id points at */
+    const at = Number(game.messages.get(entry.damageMsgId)?._stats?.createdTime);
+    const fresh = (item) => { const c = Number(item?._stats?.createdTime); return Number.isFinite(at) && Number.isFinite(c) && Math.abs(c - at) <= APPLY_WINDOW_MS; };
     const ids = [];
-    if (entry.conditionItemId && actor.items.has(entry.conditionItemId)) ids.push(entry.conditionItemId);
-    if (entry.injuryItemId && actor.items.get(entry.injuryItemId)?.type === "criticalInjury") ids.push(entry.injuryItemId);
+    if (entry.conditionItemId && fresh(actor.items.get(entry.conditionItemId))) ids.push(entry.conditionItemId);
+    if (entry.injuryItemId && actor.items.get(entry.injuryItemId)?.type === "criticalInjury" && fresh(actor.items.get(entry.injuryItemId))) ids.push(entry.injuryItemId);
     if (ids.length) await actor.deleteEmbeddedDocuments("Item", ids);
   }
   return { name, restore, now };

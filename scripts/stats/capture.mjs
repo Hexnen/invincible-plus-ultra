@@ -175,7 +175,7 @@ function onDeleteMessage(message, options) {
     if (!Store.isWriter() || options?.deleteAll) return;                                       // clearing the chat takes no statistic back
     if (message.rolls?.length) { deleted.push({ id: P.safe(`m_${message.id}`), at: Date.now() }); while (deleted.length > 30) deleted.shift(); }
     if (!isDamageCard(message)) return;
-    const dmg = message.flags?.[MOD]?.dmg ?? {}, actor = game.actors.get(worldActorId(message.speaker?.actor) ?? "");
+    const dmg = message.flags?.[MOD]?.dmg ?? {}, actor = message.speakerActor ?? game.actors.get(worldActorId(message.speaker?.actor) ?? "");   // the token's own actor for an unlinked token
     const hp = Number(actor?.system?.derived?.health?.value);
     /* the undo of the card puts Health back first and deletes the card after: Health at the "from" of the card = the hit was taken back.
        A card the GM deletes by hand (Health still lowered) stays a statistic */

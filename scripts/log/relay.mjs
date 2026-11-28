@@ -107,7 +107,8 @@ function send(op, args) {
     const id = `${game.user.id}:${++seq}:${Math.random().toString(36).slice(2, 6)}`;
     const timer = setTimeout(() => { pending.delete(id); resolve({ ok: false, code: "relay" }); }, TIMEOUT);
     pending.set(id, (env) => { clearTimeout(timer); resolve(env); });
-    game.socket.emit(CHANNEL, { k: "ilreq", id, op, args, userId: game.user.id });
+    const msg = { k: "ilreq", id, op, args, userId: game.user.id }, gmId = game.users.activeGM?.id;   // only the scribe (the active GM) reads it: players never get the args
+    try { if (gmId) game.socket.emit(CHANNEL, msg, { recipients: [gmId] }); else game.socket.emit(CHANNEL, msg); } catch { pending.delete(id); clearTimeout(timer); resolve({ ok: false, code: "relay" }); }
   });
 }
 /** Perform op: locally when this client is the scribe, otherwise through the relay. Resolves to the result or rejects with LogError. */
@@ -185,6 +186,7 @@ export function start() {
       const env = await run(msg.op, msg.args, who, { trusted: !!real, via: "relay" });
       try { game.socket.emit(CHANNEL, { k: "ilres", id: msg.id, to: who, env }, { recipients: [who] }); } catch { game.socket.emit(CHANNEL, { k: "ilres", id: msg.id, to: who, env }); }
     } else if (msg.k === "ilres" && msg.to === game.user.id) {
+      if (game.users.get(senderId)?.isGM !== true) return;                     // only a GM (the scribe) answers: a player's forged reply is dropped
       pending.get(msg.id)?.(msg.env);
       pending.delete(msg.id);
     }
