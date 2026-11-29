@@ -296,7 +296,7 @@ const UI = [
   ["Redact", "Redact", "Zredaguj"],
   ["RedactAsk", "Remove the content of this entry? A marker stays.", "Usunąć treść tego wpisu? Zostanie znacznik."],
   ["RedactYes", "Yes, remove the content", "Tak, usuń treść"],
-  ["RedactFailed", "Only the GM client that records the log can redact. Reload this window if it just changed.", "Redagować może tylko klient MG, który zapisuje dziennik. Odśwież to okno, jeśli właśnie się zmienił."],
+  ["RedactFailed", "The entry could not be redacted. The GM client that records the log must be connected.", "Nie udało się zredagować wpisu. Klient MG, który zapisuje dziennik, musi być połączony."],
   ["GmOnly", "GM only", "Tylko MG"],
   ["GmOnlyTip", "Only the GM sees this entry. This is a display rule of the interface, not encryption.", "Ten wpis widzi tylko MG. To reguła wyświetlania w interfejsie, nie szyfrowanie."],
   ["Approx", "Approximate", "Przybliżone"],

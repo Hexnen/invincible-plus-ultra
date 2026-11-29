@@ -314,6 +314,19 @@ function liveFrame() {
   } catch { return { sceneRect: [0, 0, 1, 1], bgColor: [0, 0, 0] }; }
 }
 
+/* hunt-r5: "Random" is picked from data every seat has at the same moment (the active scene's id and its last change, which the activation
+   itself writes), not from Math.random on each client: the whole table sees the panels come from the same side (SAMEPIC). -> 0..2 | null */
+function sharedSide() {
+  try {
+    const sc = game.scenes?.active ?? canvas?.scene;
+    if (!sc?.id) return null;
+    const key = `${sc.id}|${sc._stats?.modifiedTime ?? ""}`;
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+    return (h >>> 0) % 3;
+  } catch { return null; }
+}
+
 /* ---------- the filter class (built lazily: needs canvas.rendering.filters) ---------- */
 function makeFilterClass() {
   const Base = foundry.canvas.rendering.filters.TextureTransitionFilter;
@@ -329,7 +342,7 @@ function makeFilterClass() {
     set type(name) {   // core assigns the registry's filterType here: the id of the variant
       this.#name = name in LABELS ? name : "slashRight";
       this.uniforms.style = styleOf(this.#name);
-      this.uniforms.variant = this.#name in VARIANT ? VARIANT[this.#name] : Math.floor(Math.random() * 3);
+      this.uniforms.variant = this.#name in VARIANT ? VARIANT[this.#name] : (previewMode ? null : sharedSide()) ?? Math.floor(Math.random() * 3);   // hunt-r5: Random picks the same side on every seat
       this.uniforms.calm = calmHere(get(KEY.calm)) ? 1 : 0;
       this.uniforms.preview = previewMode ? 1 : 0;
       Object.assign(this.uniforms, liveFrame());

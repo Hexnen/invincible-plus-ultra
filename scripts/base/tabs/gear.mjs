@@ -22,6 +22,7 @@ const drafts = new Map();                  // team id -> { name, max } of the ne
 const openBoxes = new Set();               // "<team>:<box>" of <details> the user opened
 const undoRec = new Map();                 // team id -> { text, patch, timer }
 const pendingQty = new Map();              // crate id -> the quantity we already sent (fast repeated clicks)
+const pendingTrk = new Map();              // "<team>:<tracker id>" -> the value we already sent (fast repeated +/- clicks)
 const busy = new Set();
 const UNDO_MS = 10000;
 let ownDrag = null;                        // { team } while a crate row of that team is being dragged (a drop on its own tab is ignored)
@@ -558,9 +559,16 @@ async function trkStep(root, tid, delta) {
   const ctx = CTX.get(root);
   const r = ctx?.B.trackers[tid];
   if (!ctx || !r) return;
-  const next = Math.max(0, r.max !== null ? Math.min(r.max, r.value + delta) : r.value + delta);
-  if (next === r.value) { warn(ctx, ctx.t(delta > 0 ? "IPB.Gr.TrackAtMax" : "IPB.Gr.TrackAtZero", { name: r.name })); return; }
-  await trkSet(root, tid, { value: next }, "IPB.Gr.TrackSet");
+  /* hunt-r5: a quick second click lands before the card repaints: it builds on the value already sent (as bumpQty does), not on the painted one */
+  /* ... and with nothing in flight it builds on the card as the document holds it now (a write that has landed repaints only ~180 ms later) */
+  let live = null;
+  try { live = ctx.api?.get?.(ctx.team.id)?.trackers?.[tid]?.value ?? null; } catch { live = null; }
+  const key = `${ctx.team.id}:${tid}`, base = pendingTrk.get(key) ?? (Number.isFinite(live) ? live : r.value);
+  const next = Math.max(0, r.max !== null ? Math.min(r.max, base + delta) : base + delta);
+  if (next === base) { warn(ctx, ctx.t(delta > 0 ? "IPB.Gr.TrackAtMax" : "IPB.Gr.TrackAtZero", { name: r.name })); return; }
+  pendingTrk.set(key, next);
+  try { await trkSet(root, tid, { value: next }, "IPB.Gr.TrackSet"); }
+  finally { if (pendingTrk.get(key) === next) pendingTrk.delete(key); }
 }
 async function trkAdd(root) {
   const ctx = CTX.get(root);

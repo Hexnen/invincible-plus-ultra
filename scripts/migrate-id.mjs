@@ -34,11 +34,20 @@ async function run() {
   const copied = [];
   const pending = [];
   let complete = true;
-  const copy = (key, read) => {
+  /* hunt-r5: the splash keys are never registered while the standalone "invincible-splash" module is active (splash/main.mjs start): they are
+     skipped then, not "not yet", so the browser's flag is still written and the copy does not run again on every reload */
+  const standalone = (() => { try { return !!game.modules?.get('invincible-splash')?.active; } catch (e) { return false; } })();
+  /* hunt-r5: browser values of keys that are the TABLE's (world scope) now are copied only by the GM who migrates the world (the first one, while
+     migratedFromSheetPlusWorld is unset), as in splash/migrate.mjs: a later co-GM's (or another browser's) stale personal values must not
+     overwrite the table's options (a value reset to default looks "never set") */
+  let worldOpen = false;
+  try { worldOpen = !!game.user?.isGM && game.settings.settings.has(`${MOD}.migratedFromSheetPlusWorld`) && !game.settings.get(MOD, 'migratedFromSheetPlusWorld'); } catch (e) { worldOpen = false; }
+  const copy = (key, read, client = false) => {
     try {
       const cfg = game.settings.settings.get(`${MOD}.${key}`);
-      if (!cfg) { complete = false; return; }
+      if (!cfg) { if (!(standalone && key.startsWith('splash'))) complete = false; return; }
       if (cfg.scope === 'world' && !game.user?.isGM) return;   // GMALL: the splash's options are the table's now; a player's old value is not copied
+      if (client && cfg.scope === 'world' && !worldOpen) return;
       const old = coerce(cfg, read(key));
       if (old === undefined || old === cfg.default) return;
       if (game.settings.get(MOD, key) !== cfg.default) return;
@@ -50,7 +59,7 @@ async function run() {
   try {
     if (game.settings.settings.has(`${MOD}.migratedFromSheetPlus`) && !done('migratedFromSheetPlus')) {
       complete = true;
-      for (const k of CLIENT_KEYS) copy(k, readClient);
+      for (const k of CLIENT_KEYS) copy(k, readClient, true);
       await Promise.all(pending.splice(0));
       if (complete) await game.settings.set(MOD, 'migratedFromSheetPlus', true);
     }

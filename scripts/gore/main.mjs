@@ -717,11 +717,15 @@ function send(op, o = {}) {
     return receive(msg);
   } catch (err) { once(err); return null; }
 }
+const staffSender = (id) => { try { const u = game.users?.get?.(id); return !!u && (u.isGM === true || u.hasRole?.(CONST.USER_ROLES.ASSISTANT) === true); } catch { return false; } };
 function receive(msg) {
   if (!msg || msg.k !== "gore") return null;
   if (msg.op === "clear") { clear(msg.o ?? {}); return null; }
   if (msg.op !== "blood" && msg.op !== "cracks") return null;
   const o = msg.o && typeof msg.o === "object" ? msg.o : {};
+  /* hunt-r5: blood "beside a token" shows only on a seat that sees that token here (its scene, not hidden from it, visible): never next to a hidden
+     token, never at a random spot on a seat that views another scene */
+  if (typeof o.token === "string" && !seesTok(canvas?.tokens?.get?.(o.token))) return null;
   return play(msg.op, { strength: Number(o.strength), seed: String(o.seed ?? ""), dir: Number.isFinite(o.dir) ? o.dir : null, token: typeof o.token === "string" ? o.token : null,
     at: o.at && Number.isFinite(o.at.fx) && Number.isFinite(o.at.fy) ? { fx: o.at.fx, fy: o.at.fy } : null, startAt: Number.isFinite(msg.at) ? Clock.toPage(msg.at) : pnow() });
 }
@@ -814,7 +818,7 @@ export function start(phases = {}) {
       try {
         if (canvas?.ready) rememberAll();
         Promise.resolve(globalThis.MoinenLetters?.engine?.()).then((L) => { engineL = L ?? null; }).catch(() => {});
-        game.socket?.on(CHANNEL, (msg) => { try { receive(msg); } catch (err) { once(err); } });
+        game.socket?.on(CHANNEL, (msg, senderId) => { try { if (msg?.k === "gore" && !staffSender(senderId)) return; receive(msg); } catch (err) { once(err); } });      // hunt-r5: only a GM / assistant puts blood on every screen
         const mod = game.modules.get(MOD);
         if (mod) mod.api = Object.assign(mod.api ?? {}, { gore: api });
         globalThis.PlusUltraGore = api;

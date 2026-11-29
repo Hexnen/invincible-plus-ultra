@@ -139,17 +139,38 @@ export function leaveWrite(c, key, add) {
     (never another machine's clock). A local click on a tab makes that tab the lead (takeLead). -> true: this tab runs it */
 export const LEASE_MS = 20000, LEASE_REFRESH_MS = 5000, LEASE_MARGIN_MS = 3000;
 const leadSeen = new Map();      // combat id -> { v: the flag's value, at: this tab's ms when it first saw that value }
+/* hunt-r5: a lease that cannot belong to a live tab is no lease. The value is "<tab>|<ms>|<user id>": a lease of a user who is not the active GM
+   (the GM left, another GM took over) is void; a tab of this browser that said "bye" on its way out (tabs channel below) holds nothing. A value
+   met for the first time when it did NOT just arrive (this tab loaded, the flag was already there) is aged from its own stamp (the writer's
+   clock, capped at now): a lease a crashed tab left behind before this tab loaded does not read as fresh. */
+const goneTabs = new Set();
+const leaseVoid = (user, tab) => { if (tab && goneTabs.has(tab)) return true; try { return !!user && !!globalThis.game?.users && game.users.activeGM?.id !== user; } catch { return false; } };
 /** what this tab knows of a combat's lead: { v, tab, age (ms since this tab saw the value) } */
-export function leadOf(combat, now = Date.now()) {
+export function leadOf(combat, now = Date.now(), { live = false } = {}) {
   const v = String(flagsOf(combat)?.lead ?? ""), id = combat?.id ?? "";
+  const [tab = "", ms = "", user = ""] = v ? v.split("|") : [];
   let seen = leadSeen.get(id);
-  if (!seen || seen.v !== v) { seen = { v, at: now }; leadSeen.set(id, seen); if (leadSeen.size > 50) leadSeen.delete(leadSeen.keys().next().value); }
-  return { v, tab: v ? v.split("|")[0] : "", age: now - seen.at };
+  if (!seen || seen.v !== v) {
+    const stamp = Number(ms), at = !live && !seen && Number.isFinite(stamp) && stamp > 0 ? Math.min(now, stamp) : now;
+    seen = { v, at }; leadSeen.set(id, seen); if (leadSeen.size > 50) leadSeen.delete(leadSeen.keys().next().value);
+  }
+  return { v, tab: leaseVoid(user, tab) ? "" : tab, age: now - seen.at };
 }
 /** engine.mjs: a Combat update arrived (the lease's age counts from when this tab saw it) */
-export const noteLead = (combat) => { try { leadOf(combat); } catch { /* no combat */ } };
-/** -> true: this tab holds the lead of `combat`, or no tab does yet (the roll watch of that combat runs here only) */
-export const isLead = (combat) => { try { const t = leadOf(combat).tab; return !t || t === TAB; } catch { return false; } };
+export const noteLead = (combat) => { try { leadOf(combat, Date.now(), { live: true }); } catch { /* no combat */ } };
+/** -> true: no other tab holds a LIVE lead of `combat` (this tab holds it, nobody does, or the holder's lease ran out or is void): the roll
+    watch of that combat may run here. hunt-r5: the age counts, as in leaseStep, so a lead tab that died never switches the watch off for good */
+export const isLead = (combat) => { try { return leaseStep(leadOf(combat), TAB) !== "yield"; } catch { return false; } };
+/** -> true: this very tab holds the lead of `combat` (live or aged) */
+export const ownsLead = (combat) => { try { return leadOf(combat).tab === TAB; } catch { return false; } };
+/** hunt-r5: the roll watch found a combat nobody leads live: one claim (queued, one at a time per combat) makes one tab the lead; the watch of
+    that tab runs from its next tick (two tabs would both resend an owed roll) */
+const watchClaims = new Set();
+export function claimForWatch(combat) {
+  const id = combat?.id; if (!id || watchClaims.has(id)) return;
+  watchClaims.add(id);
+  queue(() => claim(combat, "watch"), { low: true }).catch(() => {}).finally(() => watchClaims.delete(id));
+}
 /** pure: what a tab does with a lease it sees: "run" (its own, live), "yield" (another tab's, live) or "contend" */
 export function leaseStep(lead, tab) {
   if (lead.tab === tab && lead.age < LEASE_MS - LEASE_MARGIN_MS) return "run";
@@ -157,27 +178,67 @@ export function leaseStep(lead, tab) {
   return "contend";
 }
 const writeLead = (combat, v) => combat.update({ [`flags.${MOD}.tactics.lead`]: v }, { ...UPDATE_OPT });
+const myLease = () => { let u = ""; try { u = globalThis.game?.user?.id ?? ""; } catch { /* no game */ } return `${TAB}|${Date.now()}|${u}`; };
 export async function claim(combat, key) {
   try {
     const step = leaseStep(leadOf(combat), TAB);
     if (step === "run") { if (leadOf(combat).age > LEASE_REFRESH_MS) await takeLead(combat); return true; }
     if (step === "yield") return false;
     await wait(Math.floor(Math.random() * Math.min(40, settleMs)));
-    const again = leaseStep(leadOf(combat), TAB), mine = `${TAB}|${Date.now()}`;
+    const again = leaseStep(leadOf(combat), TAB), mine = myLease();
     if (again !== "contend") return again === "run";
     await writeLead(combat, mine);
     await wait(settleMs);
     return leadOf(combat).v === mine;
   } catch (e) { console.warn(`${MOD} | tactics claim failed`, e); return false; }
 }
-/** a local click on this tab: this tab becomes the lead (no contention: the job is this tab's alone); refreshed as claim() does */
+/** a local click on this tab: this tab becomes the lead (no contention: the job is this tab's alone); refreshed as claim() does.
+    hunt-r5: awaited by engine.run before it reads the state. When ANOTHER tab held a live lease, that tab may be in the middle of a job on this
+    combat (it does not look at the lead again mid-job): the click waits until the tabs of this browser that said "busy" on this combat said
+    "idle" (capped), so the two whole-state writes never overlap. Once the new lead has landed the old tab yields every further job. */
 export async function takeLead(combat) {
   try {
-    const l = leadOf(combat);
-    if (l.tab !== TAB || l.age > LEASE_REFRESH_MS) { await writeLead(combat, `${TAB}|${Date.now()}`); leadOf(combat); }
+    const l = leadOf(combat), held = leaseStep(l, TAB) === "yield";
+    if (l.tab !== TAB || l.age > LEASE_REFRESH_MS) { await writeLead(combat, myLease()); leadOf(combat); }
+    if (held) await othersIdle(combat.id);
   } catch (e) { console.warn(`${MOD} | tactics lead failed`, e); }
 }
 /** best effort as the page goes: a lease this tab holds is given up, so another tab of the GM takes over at once */
 export function releaseLeads() {
+  try { tabsPost({ t: "bye" }); } catch { /* leaving anyway */ }
   try { for (const c of game.combats ?? []) if (leadOf(c).tab === TAB) writeLead(c, "").catch(() => {}); } catch { /* leaving anyway */ }
 }
+
+/* hunt-r5: THE TABS CHANNEL. The tabs of this browser tell each other when they run a job on a combat ("busy" / "idle") and when they go
+   ("bye"); local only (BroadcastChannel), nothing crosses machines. engine.run marks the job; takeLead waits for the others' jobs. */
+const othersBusy = new Map();      // combat id -> Map(tab -> ms the job began)
+const BUSY_STALE_MS = 60000, IDLE_CAP_MS = 30000;
+let tabsChan = null;
+function tabsPost(msg) { try { tabsChan?.postMessage({ ...msg, tab: TAB }); } catch { /* channel closed */ } }
+function onTabs(m) {
+  if (!m || typeof m !== "object" || typeof m.tab !== "string" || m.tab === TAB) return;
+  if (m.t === "bye") { goneTabs.add(m.tab); if (goneTabs.size > 50) goneTabs.delete(goneTabs.values().next().value); for (const b of othersBusy.values()) b.delete(m.tab); return; }
+  if (typeof m.c !== "string") return;
+  const b = othersBusy.get(m.c) ?? new Map();
+  if (m.t === "busy") b.set(m.tab, Date.now()); else if (m.t === "idle") b.delete(m.tab);
+  if (b.size) othersBusy.set(m.c, b); else othersBusy.delete(m.c);
+}
+try { if (typeof BroadcastChannel !== "undefined") { tabsChan = new BroadcastChannel(`${MOD}.tactics-tabs`); tabsChan.onmessage = (e) => onTabs(e?.data); tabsChan.unref?.(); } } catch { tabsChan = null; }
+/** test helper: a message from another tab of this browser */
+export const _tabsMessage = (m) => onTabs(m);
+/** -> true: another tab of this browser is running a job on this combat now */
+export function busyElsewhere(id, now = Date.now()) {
+  const b = othersBusy.get(id); if (!b) return false;
+  for (const [tab, at] of b) if (now - at > BUSY_STALE_MS) b.delete(tab);
+  return b.size > 0;
+}
+async function othersIdle(id) {
+  await wait(settleMs);                                                                      // a job the old lead began just before our lead landed has said "busy" by now
+  const t0 = Date.now();
+  if (!busyElsewhere(id)) return;
+  while (busyElsewhere(id) && Date.now() - t0 < IDLE_CAP_MS) await wait(50);
+  await wait(settleMs);                                                                      // that job's state write reaches this tab too before it reads the state
+}
+/** engine.run: this tab runs a job on combat `id` now (jobStart) / no more (jobEnd) */
+export const jobStart = (id) => tabsPost({ t: "busy", c: String(id ?? "") });
+export const jobEnd = (id) => tabsPost({ t: "idle", c: String(id ?? "") });

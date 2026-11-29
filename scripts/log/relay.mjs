@@ -10,6 +10,7 @@ import * as M from "./model.mjs";
 import * as CO from "./coalesce.mjs";
 import * as Scribe from "./scribe.mjs";
 import * as Store from "./store.mjs";
+import * as P from "./prune.mjs";
 
 const MOD = E.MOD_ID;
 const CHANNEL = `module.${MOD}`;
@@ -47,7 +48,9 @@ const HANDLERS = {
   record(sender, a, ctx) {
     const actor = actorFor(sender, a.actorId, ctx);
     const k = String(a.k ?? "");
-    if (!E.RELAY_WHITELIST.includes(k)) throw new LogError("badInput", { k });
+    /* hunt-r5: the whitelist is for players. A trusted staff sender (the GM's tab that is not the scribe, a co-GM) records any known kind of the
+       actor's scope, as it would on the scribe itself (session.start / award / undo were dropped), and its "GM only" mark is kept */
+    if (ctx.staff ? !(E.isKnownType(k) && E.inScope(k, Scribe.isBaseCard(actor) ? "base" : "hero")) : !E.RELAY_WHITELIST.includes(k)) throw new LogError("badInput", { k });
     if (JSON.stringify(a).length > MAX_BYTES) throw new LogError("badInput", { why: "size" });
     if (!ctx.staff) {
       if (over(`${sender.id}|rec`, LIMITS.rec)) throw new LogError("rate");
@@ -61,12 +64,19 @@ const HANDLERS = {
     let t = Number(a.t);
     const maxAge = a.queued ? 7 * 86400000 : 120000;                    // live requests: the clock of the sender may be at most 2 minutes off; queued ones keep their (unverified) age
     if (!Number.isFinite(t) || t > now + 10000 || now - t > maxAge) t = now;
-    const spec = { k, d: M.sanitize(a.d && typeof a.d === "object" ? a.d : {}), rid: String(a.rid ?? "").slice(0, 40), t, a: a.queued ? 1 : 0 };
+    const spec = { k, d: M.sanitize(a.d && typeof a.d === "object" ? a.d : {}), rid: String(a.rid ?? "").slice(0, 40), t, a: a.queued ? 1 : 0, ...(ctx.staff && a.v === true ? { v: true } : {}) };
     // absorb: only for a verified sender, only the sender's OWN drafts (Scribe.recordLocal binds it to the sender id), a short window, whitelisted types
     if (a.absorb && typeof a.absorb === "object" && ctx.trusted) spec.absorb = { actors: [...new Set([actor.id, ...(Array.isArray(a.absorb.actors) ? a.absorb.actors : []).map(String).filter((id) => { const x = game.actors.get(id); return !!x && Scribe.state.states.has(id) && (ctx.staff || owns(x, sender)); })])], types: (Array.isArray(a.absorb.types) ? a.absorb.types : []).filter((x) => ABSORB_TYPES.includes(x)), ms: Math.min(ABSORB_MAX_MS, Number(a.absorb.ms) || 3000) };
     const r = Scribe.recordLocal(actor, spec, sender.id, { rel: ctx.via === "relay" || !!a.queued });
     if (!r || r.error) throw new LogError("badInput", { errors: r?.error });
     return { id: r.id };
+  },
+  /* hunt-r5: a GM client that is not the scribe (a co-GM, the active GM's other tab) redacts through the scribe; staff only */
+  async redact(sender, a, ctx) {
+    if (!ctx.staff) throw new LogError("noPermission");
+    const actor = actorFor(sender, a.actorId, ctx);
+    const ids = (Array.isArray(a.ids) ? a.ids : [a.ids]).map((x) => String(x ?? "")).filter(Boolean).slice(0, 500);
+    return redactLocal(actor, ids, sender.id);
   },
   note(sender, a, ctx) {
     const actor = actorFor(sender, a.actorId, ctx);
@@ -84,6 +94,18 @@ const HANDLERS = {
     return { id: r.id };
   }
 };
+/** On the scribe: replace the given entries of `actor` by redaction markers made by user `by` -> { redacted, missing } */
+export async function redactLocal(actor, ids, by) {
+  const patches = [], missing = [];
+  for (const id of ids) {
+    const f = Store.findEntry(actor.id, id);
+    if (!f) { missing.push(id); continue; }
+    if (f.entry.k === "log.redact") continue;
+    patches.push({ entry: P.redactEntry(f.entry, by), secret: f.secret });
+  }
+  if (patches.length) await Store.commit(actor, Scribe.isBaseCard(actor) ? "base" : "hero", { patches });
+  return { redacted: patches.length, missing };
+}
 /** claimed = the user id the request speaks for; meta = { trusted (id came from the server, or is this client), via } */
 async function run(op, args, claimed, meta = {}) {
   try {

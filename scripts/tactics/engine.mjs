@@ -155,11 +155,14 @@ function publish(combat, state, events) {
 /* ------------------------------------------------------------------ one input through the director */
 function run(combatRef, input, { claimKey = null, low = false, lead = false } = {}) {
   return Store.queue(async () => {
+    let busy = null;
     try {
       if (!Store.iAmExecutor()) return bad("noGM");
       const combat = Store.combatOf(combatRef);
       if (!combat) return bad("gone");
-      if (claimKey ? !(await Store.claim(combat, claimKey)) : (lead && void Store.takeLead(combat))) return { ok: true, changed: false, dup: true };      // hunt-r4: a local click makes this tab the combat's lead (not awaited: the job is this tab's alone)
+      if (claimKey && !(await Store.claim(combat, claimKey))) return { ok: true, changed: false, dup: true };
+      if (!claimKey && lead) await Store.takeLead(combat);      // hunt-r4: a local click makes this tab the combat's lead; hunt-r5: awaited, and it waits for a job the old lead tab is still running
+      Store.jobStart(combat.id); busy = combat.id;            // hunt-r5: the other tabs of this browser know this tab is mid-job on this combat (takeLead waits for it)
       const { state, log } = Store.read(combat);
       const out = await D.handle({ state, log }, input, hostFor(combat));
       /* D90: the effects are on the documents by now. A state write that is rejected must not read as "nothing happened": the answer says `partial` */
@@ -169,7 +172,7 @@ function run(combatRef, input, { claimKey = null, low = false, lead = false } = 
     } catch (err) {
       console.warn(`${MOD} | tactics request failed`, err);
       return bad("internal", { msg: String(err?.message ?? err).slice(0, 80) });
-    }
+    } finally { if (busy !== null) Store.jobEnd(busy); }
   }, { low });
 }
 
@@ -225,6 +228,7 @@ export function watchRolls(now = Date.now()) {
     for (const combat of game.combats ?? []) {
       const state = Store.stateOf(combat), msgOf = (rid) => byRid.get(`${combat.id}|${rid}`) ?? null;
       if (!state?.stack?.length || !Store.isLead(combat)) continue;                            // hunt-r4: one tab of the GM watches (a resend would throw the roll in every tab)
+      if (!Store.ownsLead(combat)) { Store.claimForWatch(combat); continue; }                   // hunt-r5: nobody leads it live (none yet, a dead or idle lead tab): one tab claims, its watch runs from the next tick
       for (const a of RW.plan(state, now, { messageFor: (rid) => msgOf(rid)?.id ?? null, readFor: (rid) => (msgOf(rid) ? Sys.readRollMessage(msgOf(rid)) : null), memo: watchMemo })) {
         if (a.do === "feed") onRollMessage(msgOf(a.rid), { again: true });
         else {

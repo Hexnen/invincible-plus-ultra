@@ -110,7 +110,9 @@ async function addUpgrade(team, key, { source = "start", power = "", note = "", 
       }
     }
     // an identical stackable entry (same key and power) just counts up instead of adding a row
-    const same = entry && P.sortedList(B.upgrades).find((u) => u.key === entry.key && (u.power || "") === (power || "") && u.source === source && (entry.max === null || entry.max > 1));
+    /* hunt-r5: ... and the same status: a new karma purchase is "installing", so it never joins a row that is already active (or broken, disabled) */
+    const want = status ?? (source === "karma" ? "installing" : "active");
+    const same = entry && P.sortedList(B.upgrades).find((u) => u.key === entry.key && (u.power || "") === (power || "") && u.source === source && (u.status || "active") === want && (entry.max === null || entry.max > 1));
     if (same) {
       const patch = { count: same.count + 1, paid: same.paid + paid };
       if (buy) patch.buys = [...(Array.isArray(same.buys) ? same.buys : []), buy];      // B6: purchase log (when, price, who paid)
@@ -121,7 +123,7 @@ async function addUpgrade(team, key, { source = "start", power = "", note = "", 
     await S.update(e, {
       upgrades: {
         [id]: {
-          key: k, name: display, count: 1, power: String(power ?? ""), status: status ?? (source === "karma" ? "installing" : "active"),
+          key: k, name: display, count: 1, power: String(power ?? ""), status: want,
           source, paid: Math.max(0, paid | 0), note: String(note ?? ""), sort: P.nextSort(B.upgrades), at: Date.now(),
           ...(buy ? { buys: [buy] } : {})
         }

@@ -361,7 +361,8 @@ const onUpdateActor = guard("updateActor", (actor, changes, options, userId) => 
     const dels = S.ab.held.filter((h) => h.draft.actorId === actor.id && h.draft.k === "item.remove" && now - h.at <= 6000).map((h) => ({ t: h.draft.d.type, n: h.draft.d.name }));
     const fields = drafts.filter((x) => !x.k.startsWith("team.") && !x.k.startsWith("access.")).map((x) => x.path).slice(0, 30);
     const d = { runId: cgFlag?.runId ?? "", rank: cgFlag?.rank ?? undefined, archetype: cgFlag?.archetype ?? undefined, mode: cgFlag?.mode ?? "manual", add: add.slice(0, 40), del: dels.slice(0, 40), more: { add: Math.max(0, add.length - 40), del: Math.max(0, dels.length - 40) }, fields, destructive: dels.length > 0 };
-    S.ab.parent({ actorId: actor.id, k: "chargen.apply", path: d.runId, u: cgFlag?.appliedBy || u, t, d, ...(ctxOf(actor) ? { c: ctxOf(actor) } : {}), absorb: { actors: [actor.id], types: ["item.", "stat.", "team."], ms: 6000, u } }, now);
+    /* hunt-r5: credited to the user the SERVER names for the update (L8), never to the client-written flags.chargen.appliedBy (a real apply writes it as that same user) */
+    S.ab.parent({ actorId: actor.id, k: "chargen.apply", path: d.runId, u, t, d, ...(ctxOf(actor) ? { c: ctxOf(actor) } : {}), absorb: { actors: [actor.id], types: ["item.", "stat.", "team."], ms: 6000, u } }, now);
     for (const dr of drafts) if (dr.k.startsWith("team.") || dr.k.startsWith("access.")) pushDraft(actor, dr, u, t);
     arm(); return;
   }

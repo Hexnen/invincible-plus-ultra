@@ -25,8 +25,28 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const mode = () => { try { return game.settings.get(MOD, CAMERA_KEY) || "off"; } catch { return "off"; } };
 const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-/* may this client run a shot for a change it made itself? */
-function mine(userId) { return !!game.user?.isGM && userId === game.user.id; }
+/* may this client run a shot for a change it made itself? hunt-r5: a userId names a USER, and one GM may have several tabs open: every tab of that
+   user gets the same hook with the same userId. The pre* hooks below run only in the tab that SENT the change, so that tab notes the document ids
+   and only it shoots (one glide, one HotPan relay; the dropping tab's hush covers its own shot). */
+const TAB = Math.random().toString(36).slice(2, 10), TAB_OPT = "ipuCamTab";
+const sentHere = new Map();        // document id -> ms until which a change this tab sent may still arrive (the tactics dice gate can hold it a while)
+const SENT_MS = 30000;
+const note = (...ids) => { const until = Date.now() + SENT_MS; for (const id of ids) if (id) sentHere.set(id, until); if (sentHere.size > 200) for (const [k, v] of sentHere) if (v < Date.now()) sentHere.delete(k); };
+const sent = (ids) => ids.some((id) => id && (sentHere.get(id) ?? 0) >= Date.now());
+let tracking = false;
+/** main.mjs: note the documents this tab changes (pre* hooks fire only in the tab that makes the request) */
+export function track() {
+  if (tracking) return;
+  tracking = true;
+  const me = (userId) => !!game.user?.isGM && userId === game.user.id;
+  Hooks.on("preCreateToken", (td, _d, o, userId) => { if (!me(userId)) return; note(td?.id ?? _d?._id); try { if (o && typeof o === "object") o[TAB_OPT] = TAB; } catch { /* frozen */ } });   // a new token has no id yet: the operation carries this tab's tag
+  Hooks.on("preUpdateToken", (td, _c, _o, userId) => { if (me(userId)) note(td?.id); });
+  Hooks.on("preDeleteToken", (td, _o, userId) => { if (me(userId)) note(td?.id); });
+  Hooks.on("preUpdateActor", (actor, _c, _o, userId) => { if (me(userId)) note(actor?.id, actor?.isToken ? actor.token?.id : null); });
+  Hooks.on("preUpdateActorDelta", (delta, _c, _o, userId) => { if (me(userId)) note(delta?.parent?.id); });   // an unlinked token's synthetic actor
+}
+function mine(userId, ...ids) { return !!game.user?.isGM && userId === game.user.id && (!tracking || sent(ids)); }
+const mineOpt = (userId, o, ...ids) => mine(userId, ...ids) || (!!game.user?.isGM && userId === game.user.id && o?.[TAB_OPT] === TAB);
 function usable(td) {
   if (mode() === "off" || reduced()) return false;
   if (!canvas?.ready || !canvas.scene || td?.parent !== canvas.scene) return false;
@@ -34,21 +54,21 @@ function usable(td) {
 }
 
 /* ---------- entry points (called from main.mjs hooks) ---------- */
-export function onCreate(td, userId) {
-  if (!mine(userId) || !usable(td) || td.hidden) return;                 // a hidden token is not "visible to players": no shot
+export function onCreate(td, userId, o = null) {
+  if (!mineOpt(userId, o, td?.id) || !usable(td) || td.hidden) return;                 // a hidden token is not "visible to players": no shot
   request("enter", td);
 }
 export function onDelete(td, userId) {
-  if (!mine(userId) || !usable(td) || td.hidden) return;                 // a hidden one left unseen already
+  if (!mine(userId, td?.id) || !usable(td) || td.hidden) return;                 // a hidden one left unseen already
   request("leave", td);
 }
 export function onUpdateToken(td, changes, userId) {
-  if (!mine(userId) || !usable(td)) return;
+  if (!mine(userId, td?.id) || !usable(td)) return;
   if (changes && "hidden" in changes) request(changes.hidden ? "leave" : "enter", td);
   else if (changes?.delta?.system?.derived && !td.hidden) progress(td, changes.delta);   // unlinked token: the synthetic actor's data arrives as a delta
 }
 export function onUpdateActor(actor, changes, userId) {
-  if (!mine(userId) || actor?.type !== "challenge" || !canvas?.scene) return;
+  if (!mine(userId, actor?.id, actor?.isToken ? actor.token?.id : null) || actor?.type !== "challenge" || !canvas?.scene) return;
   const tokens = actor.isToken ? [actor.token] : actor.getActiveTokens(false, true);   // token DOCUMENTS of this actor on the viewed scene
   for (const td of tokens) if (td && td.parent === canvas.scene && usable(td) && !td.hidden) progress(td, changes);
 }

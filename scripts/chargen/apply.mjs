@@ -494,7 +494,10 @@ function fingerprint(actor, paths, createdIds) {
 
 /** put the actor back: delete what this run created, re-create the wiped items with their old ids, restore field values */
 async function restore(actor, snap, createdIds = null) {
-  const mine = actor.items.filter((i) => (createdIds ? createdIds.includes(i.id) : getp(i, `flags.${MODULE_ID}.chargenRun`) === snap.runId)).map((i) => i.id);
+  /* hunt-r5: an undo deletes only the run's own items: those with the run's flag that were on the hero right after the run (after.known). A copy that
+     came back later (dragged out to the sidebar and back) still carries the flag, but undoStatus lists it as "added since (kept)" */
+  const known = !createdIds && Array.isArray(snap.after?.known) ? new Set([...snap.after.known, ...Object.keys(snap.after.items ?? {})]) : null;      // after.items = the run's created ids (any type)
+  const mine = actor.items.filter((i) => (createdIds ? createdIds.includes(i.id) : getp(i, `flags.${MODULE_ID}.chargenRun`) === snap.runId && (!known || known.has(i.id)))).map((i) => i.id);
   if (mine.length) await actor.deleteEmbeddedDocuments("Item", mine);
   const clash = new Set(actor.items.map((i) => i.id));
   // A1: only items THIS run deleted come back (snap.wiped; older backups without the list restore everything), never one somebody else removed, never over an id that exists now

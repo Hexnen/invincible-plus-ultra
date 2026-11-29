@@ -110,17 +110,11 @@ export function exportLog(target, { format = "json", filter, all = true, text, l
 /** GM only: annotate / redact / trim. */
 export async function annotate(target, id, text) { return note(target, text, { gmOnly: true, on: id }); }
 export async function redact(target, ids) {
-  const a = resolve(target); if (!a || !isStaff(game.user) || !Scribe.isScribe()) return null;
+  const a = resolve(target); if (!a || !isStaff(game.user)) return null;
   const list = Array.isArray(ids) ? ids : [ids];
-  const patches = [], missing = [];
-  for (const id of list) {
-    const f = Store.findEntry(a.id, id);
-    if (!f) { missing.push(id); continue; }
-    if (f.entry.k === "log.redact") continue;
-    patches.push({ entry: P.redactEntry(f.entry, game.user.id), secret: f.secret });
-  }
-  if (patches.length) await Store.commit(a, scopeOfActor(a), { patches });
-  return { redacted: patches.length, missing };
+  if (Scribe.isScribe()) return Relay.redactLocal(a, list, game.user.id);
+  /* hunt-r5: a GM client that is not the scribe (a co-GM, the active GM's other tab) asks the scribe through the relay (staff only there) */
+  try { return await Relay.request("redact", { actorId: a.id, ids: list.map(String) }); } catch (e) { if (!(e instanceof Relay.LogError)) console.warn(`${MOD} | log.redact failed`, e); return null; }
 }
 /** trim(target, {keep}) -> prune plan or null. keep = entries to keep (default: the retention setting). */
 export async function trim(target, { keep } = {}) {

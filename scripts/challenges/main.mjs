@@ -337,7 +337,8 @@ function registerHooks() {
   });
   // the camera (camera.mjs) is an optional extra: it only runs on the GM client that made the change and never touches the HUD when it fails
   const cam = (fn, ...args) => { try { fn(...args); } catch (e) { console.warn(LOG, "camera", e); } };
-  Hooks.on("createToken", (td, _o, userId) => { if (mine(td)) schedule(); cam(Camera.onCreate, td, userId); });
+  cam(Camera.track);      // hunt-r5: only the TAB that sent the change shoots (a GM may have several tabs open)
+  Hooks.on("createToken", (td, _o, userId) => { if (mine(td)) schedule(); cam(Camera.onCreate, td, userId, _o); });
   Hooks.on("deleteToken", (td, _o, userId) => { if (mine(td)) schedule(); cam(Camera.onDelete, td, userId); });
   Hooks.on("updateToken", (td, changes, _o, userId) => {
     if (mine(td)) cam(Camera.onUpdateToken, td, changes, userId);
