@@ -11,7 +11,7 @@
       still exist in the installed system's sources.
    Wired into scripts/tactics/check-all.mjs (suite "glossary"). */
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { collect, flatten, ROOT, inlinePl, polishLiterals, NOT_UI, constSpan, uiInlinePl } from "./collect-pl.mjs";
 import { BANNED, bannedIn } from "./glossary-banned.mjs";
 import { TERMS, ATTRS, ATTR_ACC_PL, TERM_KEYS } from "./terms.mjs";
@@ -242,8 +242,12 @@ for (const order of ["before init", "after init"]) {
 }
 
 /* The sibling modules carry a copy of the banned list (dev/glossary-banned.mjs): a copy that is found must be identical, so one glossary rules them all.
-   Looked for next to this module, in the worktrees named by IPU_SIBLINGS (a ; separated list of folders) and in the installed modules folder. */
+   Looked for next to this module, in the worktrees named by IPU_SIBLINGS (a ; separated list of folders) and in the installed modules folder.
+   A sibling without a copy is skipped, so the result line names what was really compared: "label tables: 0" means the label table was NOT
+   checked (invincible-splash's scripts/sys-labels.mjs lives only on its pl-glossary branch; pass that worktree in IPU_SIBLINGS to compare it). */
+let siblingNote = "";
 {
+  const seenBanned = new Set(), seenLabels = new Set(), key = (p) => resolve(p).toLowerCase();
   const norm2 = (t) => t.split(String.fromCharCode(13)).join("");
   const here = readFileSync(join(ROOT, "scripts", "i18n", "glossary-banned.mjs"), "utf8").replace(/\r\n/g, "\n");
   const dirs = [...(process.env.IPU_SIBLINGS ?? "").split(";").filter(Boolean)];
@@ -254,11 +258,15 @@ for (const order of ["before init", "after init"]) {
   for (const d of new Set(dirs)) {
     const f = join(d, "dev", "glossary-banned.mjs");
     if (!existsSync(f)) continue;
+    seenBanned.add(key(f));
     ok(readFileSync(f, "utf8").replace(/\r\n/g, "\n") === here, `${f} differs from scripts/i18n/glossary-banned.mjs (copy this module's file over it)`);
     const lab = join(d, "scripts", "sys-labels.mjs");                       // invincible-splash carries the label table too
-    if (existsSync(lab)) ok(norm2(readFileSync(lab, "utf8")) === norm2(readFileSync(join(ROOT, "scripts", "i18n", "sys-labels.mjs"), "utf8")), `${lab} differs from scripts/i18n/sys-labels.mjs (copy this module's file over it)`);
+    if (!existsSync(lab)) continue;
+    seenLabels.add(key(lab));
+    ok(norm2(readFileSync(lab, "utf8")) === norm2(readFileSync(join(ROOT, "scripts", "i18n", "sys-labels.mjs"), "utf8")), `${lab} differs from scripts/i18n/sys-labels.mjs (copy this module's file over it)`);
   }
+  siblingNote = `sibling banned lists: ${seenBanned.size}, label tables: ${seenLabels.size}${seenLabels.size ? "" : " (not compared: no sibling carries scripts/sys-labels.mjs)"}`;
 }
 
-console.log(failed ? `FAIL check-glossary: ${failed} of ${checks} checks failed` : `OK ${checks} checks (check-glossary; ${liveNote})`);
+console.log(failed ? `FAIL check-glossary: ${failed} of ${checks} checks failed` : `OK ${checks} checks (check-glossary; ${liveNote}; ${siblingNote})`);
 process.exit(failed ? 1 : 0);
