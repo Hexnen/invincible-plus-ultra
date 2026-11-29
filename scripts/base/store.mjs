@@ -46,7 +46,7 @@ export function cardById(id) {
 export function resolve(ref) {
   let e = ref;
   if (ref && typeof ref === "object" && !(ref instanceof foundry.abstract.Document)) e = ref.id ? game.actors.get(ref.id) : null;
-  else if (ref instanceof foundry.abstract.Document && ref.isToken) e = ref.baseActor;        // a token's synthetic actor: the world actor is the card
+  else if (ref instanceof foundry.abstract.Document && ref.isToken) e = ref.token?.baseActor ?? game.actors.get(ref.id) ?? null;        // a token's synthetic actor: the world actor is the card
   else if (typeof ref === "string") e = game.actors.get(ref) ?? (ref.startsWith("Actor.") ? fromUuidSync(ref) : null) ?? cardById(ref);
   if (!isCard(e)) throw new BaseError("notFound", { id: typeof ref === "string" ? ref : ref?.id ?? "" });
   return e;

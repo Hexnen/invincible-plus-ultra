@@ -153,13 +153,13 @@ function publish(combat, state, events) {
 }
 
 /* ------------------------------------------------------------------ one input through the director */
-function run(combatRef, input, { claimKey = null, low = false } = {}) {
+function run(combatRef, input, { claimKey = null, low = false, lead = false } = {}) {
   return Store.queue(async () => {
     try {
       if (!Store.iAmExecutor()) return bad("noGM");
       const combat = Store.combatOf(combatRef);
       if (!combat) return bad("gone");
-      if (claimKey && !(await Store.claim(combat, claimKey))) return { ok: true, changed: false, dup: true };
+      if (claimKey ? !(await Store.claim(combat, claimKey)) : (lead && void Store.takeLead(combat))) return { ok: true, changed: false, dup: true };      // hunt-r4: a local click makes this tab the combat's lead (not awaited: the job is this tab's alone)
       const { state, log } = Store.read(combat);
       const out = await D.handle({ state, log }, input, hostFor(combat));
       /* D90: the effects are on the documents by now. A state write that is rejected must not read as "nothing happened": the answer says `partial` */
@@ -186,7 +186,7 @@ export async function exec(user, combatRef, req, meta = {}) {
     if (!combat) return bad("gone");
     if (r.op === "start") r = { ...r, mode: S.MODES.includes(r.mode) ? r.mode : startMode(), opts: { ...startOpts(), ...(r.opts && typeof r.opts === "object" ? r.opts : {}) }, fight: S.makeFight(Date.now(), Math.random()), ...(Store.crewKept(combat) ? { crew: Store.crewKept(combat) } : {}) };      /* FXP (D161): the seats kept by a stop */      // H3-1: the fight's tag is the executor's, never the asker's
     const rid = meta.rid ?? R.makeRid(user.id, `l${++ctr}${Math.random().toString(36).slice(2, 6)}`);
-    return await run(combat.id, { t: "req", user: { id: user.id, staff }, rid, req: r }, { claimKey: meta.claim ?? (meta.via === "relay" && r.op !== "preview" ? `q:${rid}` : null), low: !staff });      // hunt-r3: meta.claim = a key every tab of this GM computes alike (the roster run)      // a preview only reads: no claim, no write of the combat per question
+    return await run(combat.id, { t: "req", user: { id: user.id, staff }, rid, req: r }, { claimKey: meta.claim ?? (meta.via === "relay" && r.op !== "preview" ? `q:${rid}` : null), low: !staff, lead: meta.via !== "relay" && r.op !== "preview" });      // hunt-r3: meta.claim = a key every tab of this GM computes alike (the roster run)      // a preview only reads: no claim, no write of the combat per question
   } catch (err) {
     console.warn(`${MOD} | tactics request failed`, err);
     return bad("internal", { msg: String(err?.message ?? err).slice(0, 80) });
@@ -224,7 +224,7 @@ export function watchRolls(now = Date.now()) {
     const done = [];
     for (const combat of game.combats ?? []) {
       const state = Store.stateOf(combat), msgOf = (rid) => byRid.get(`${combat.id}|${rid}`) ?? null;
-      if (!state?.stack?.length) continue;
+      if (!state?.stack?.length || !Store.isLead(combat)) continue;                            // hunt-r4: one tab of the GM watches (a resend would throw the roll in every tab)
       for (const a of RW.plan(state, now, { messageFor: (rid) => msgOf(rid)?.id ?? null, readFor: (rid) => (msgOf(rid) ? Sys.readRollMessage(msgOf(rid)) : null), memo: watchMemo })) {
         if (a.do === "feed") onRollMessage(msgOf(a.rid), { again: true });
         else {
@@ -285,6 +285,7 @@ export function start() {
   started = true;
   Hooks.on("createChatMessage", (m) => onRollMessage(m));
   Hooks.on("updateChatMessage", (m) => onRollMessage(m));                                  // a push re-writes the message's roll
+  Hooks.on("updateCombat", (c, ch) => { if (ch?.flags?.[MOD]?.tactics?.lead !== undefined) Store.noteLead(c); }); try { globalThis.addEventListener?.("pagehide", () => Store.releaseLeads()); } catch { /* no page */ }      // hunt-r4: the lease's age counts from its arrival here; a closing tab gives it up
   clearInterval(watchTimer); watchTimer = setInterval(() => watchRolls(), 2000); watchTimer?.unref?.();           // D120 (unref: a node check ends)
   Sys.warmUp().catch(() => {});
 }

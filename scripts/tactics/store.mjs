@@ -90,7 +90,7 @@ export async function write(combat, state, log = undefined) {
   if (!state) {
     const was = stateOf(combat), crew = was ? S.crewOf(was) : null;      // FXP (D161): the seats in the vehicles outlive the stop (the next start sits them again)
     if (!was) return;
-    await combat.update({ [`flags.${MOD}.tactics.state`]: "", [`flags.${MOD}.tactics.log`]: "", [`flags.${MOD}.tactics.claim`]: "", [`flags.${MOD}.tactics.crew`]: crew ? JSON.stringify(crew) : "", round: 0, turn: null }, { ...UPDATE_OPT });      // FXP (U180): not started any more: the tracker offers its begin again
+    await combat.update({ [`flags.${MOD}.tactics.state`]: "", [`flags.${MOD}.tactics.log`]: "", [`flags.${MOD}.tactics.claim`]: "", [`flags.${MOD}.tactics.lead`]: "", [`flags.${MOD}.tactics.crew`]: crew ? JSON.stringify(crew) : "", round: 0, turn: null }, { ...UPDATE_OPT });      // FXP (U180): not started any more: the tracker offers its begin again
     if (combat.combatants.size) await combat.updateEmbeddedDocuments("Combatant", all(), { ...UPDATE_OPT, turnEvents: false, diff: false });
     return;
   }
@@ -129,27 +129,55 @@ export function leaveWrite(c, key, add) {
   c.update({ [`flags.${MOD}.${key}`]: list }, { ...UPDATE_OPT }).catch(() => {}).finally(() => { if (leaving.get(k) === rec) leaving.delete(k); });
 }
 
-/** Single execution when several tabs of the executor receive the same request or see the same roll message: the flag `tactics.claim`
-    holds "<key>|<tabId>". A tab writes its claim only when no claim for that key is visible, waits SETTLE_MS and goes on only if the
-    claim it reads back is its own. A tab that comes later sees the earlier claim and yields. -> true: this tab runs it */
-export const CLAIM_STALE_MS = 10000;
-/** -> true: the flag holds a live claim for `key`. A claim of another tab older than CLAIM_STALE_MS is a dead page's leftover (it died between the claim and the state write): it does not block. */
-export function claimHeld(flag, key, tab, now = Date.now()) {
-  const v = String(flag ?? "");
-  if (!v.startsWith(`${key}|`)) return false;
-  const rest = v.slice(key.length + 1), [who, at] = rest.split("|");
-  if (who === tab) return true;
-  return !(at !== undefined && Number.isFinite(Number(at)) && now - Number(at) > CLAIM_STALE_MS);
+/** Single execution when several tabs of the executor receive the same request or see the same roll message.
+    hunt-r4: THE LEAD TAB. A claim per job let two tabs run two different jobs on one Combat at once (both read the state, the second whole-state
+    write dropped the first one's changes) and a claim for one key overwrote another key's claim in flight (both tabs yielded the job). Every
+    tab of the executor GM receives every relayed request, roll card and roster change, so ONE tab runs them all: the flag `tactics.lead` holds
+    "<tabId>|<ms>". The tab that holds a live lease runs every claimed job of that combat (refreshing the lease as it goes); the others yield.
+    With no live lease (none yet, its tab closed, idle past LEASE_MS) the tabs that receive a job contend: each writes itself, waits SETTLE_MS
+    and goes on only if the flag it reads back is its own. A lease's age is measured on THIS tab's clock from the moment this tab saw the value
+    (never another machine's clock). A local click on a tab makes that tab the lead (takeLead). -> true: this tab runs it */
+export const LEASE_MS = 20000, LEASE_REFRESH_MS = 5000, LEASE_MARGIN_MS = 3000;
+const leadSeen = new Map();      // combat id -> { v: the flag's value, at: this tab's ms when it first saw that value }
+/** what this tab knows of a combat's lead: { v, tab, age (ms since this tab saw the value) } */
+export function leadOf(combat, now = Date.now()) {
+  const v = String(flagsOf(combat)?.lead ?? ""), id = combat?.id ?? "";
+  let seen = leadSeen.get(id);
+  if (!seen || seen.v !== v) { seen = { v, at: now }; leadSeen.set(id, seen); if (leadSeen.size > 50) leadSeen.delete(leadSeen.keys().next().value); }
+  return { v, tab: v ? v.split("|")[0] : "", age: now - seen.at };
 }
+/** engine.mjs: a Combat update arrived (the lease's age counts from when this tab saw it) */
+export const noteLead = (combat) => { try { leadOf(combat); } catch { /* no combat */ } };
+/** -> true: this tab holds the lead of `combat`, or no tab does yet (the roll watch of that combat runs here only) */
+export const isLead = (combat) => { try { const t = leadOf(combat).tab; return !t || t === TAB; } catch { return false; } };
+/** pure: what a tab does with a lease it sees: "run" (its own, live), "yield" (another tab's, live) or "contend" */
+export function leaseStep(lead, tab) {
+  if (lead.tab === tab && lead.age < LEASE_MS - LEASE_MARGIN_MS) return "run";
+  if (lead.tab && lead.tab !== tab && lead.age <= LEASE_MS) return "yield";
+  return "contend";
+}
+const writeLead = (combat, v) => combat.update({ [`flags.${MOD}.tactics.lead`]: v }, { ...UPDATE_OPT });
 export async function claim(combat, key) {
   try {
-    const seen = () => String(flagsOf(combat)?.claim ?? "");
-    const mine = `${key}|${TAB}|${Date.now()}`, own = () => seen().startsWith(`${key}|${TAB}|`) || seen() === `${key}|${TAB}`;
-    if (claimHeld(seen(), key, TAB)) return own();
+    const step = leaseStep(leadOf(combat), TAB);
+    if (step === "run") { if (leadOf(combat).age > LEASE_REFRESH_MS) await takeLead(combat); return true; }
+    if (step === "yield") return false;
     await wait(Math.floor(Math.random() * Math.min(40, settleMs)));
-    if (claimHeld(seen(), key, TAB)) return own();
-    await combat.update({ [`flags.${MOD}.tactics.claim`]: mine }, { ...UPDATE_OPT });
+    const again = leaseStep(leadOf(combat), TAB), mine = `${TAB}|${Date.now()}`;
+    if (again !== "contend") return again === "run";
+    await writeLead(combat, mine);
     await wait(settleMs);
-    return seen() === mine;
+    return leadOf(combat).v === mine;
   } catch (e) { console.warn(`${MOD} | tactics claim failed`, e); return false; }
+}
+/** a local click on this tab: this tab becomes the lead (no contention: the job is this tab's alone); refreshed as claim() does */
+export async function takeLead(combat) {
+  try {
+    const l = leadOf(combat);
+    if (l.tab !== TAB || l.age > LEASE_REFRESH_MS) { await writeLead(combat, `${TAB}|${Date.now()}`); leadOf(combat); }
+  } catch (e) { console.warn(`${MOD} | tactics lead failed`, e); }
+}
+/** best effort as the page goes: a lease this tab holds is given up, so another tab of the GM takes over at once */
+export function releaseLeads() {
+  try { for (const c of game.combats ?? []) if (leadOf(c).tab === TAB) writeLead(c, "").catch(() => {}); } catch { /* leaving anyway */ }
 }

@@ -65,15 +65,29 @@ export const settle = () => { if (timer) { clearTimeout(timer); timer = 0; chain
 async function ensure(hw = 0) {
   let j = journal();
   if (j) return j;
-  j = await JournalEntry.create({ _id: JOURNAL_ID, name: "Plus Ultra: statistics", ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER },
-    flags: { [MOD]: { stats: { v: P.V, head: 1, hw, fights: {}, actors: {} } } } }, { keepId: true, ...OPT() });
+  try {
+    j = await JournalEntry.create({ _id: JOURNAL_ID, name: "Plus Ultra: statistics", ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER },
+      flags: { [MOD]: { stats: { v: P.V, head: 1, hw, fights: {}, actors: {} } } } }, { keepId: true, ...OPT() });
+  } catch (e) { j = journal(); if (!j) throw e; }      // hunt-r4: another tab of this GM made it first (the fixed id is refused twice)
   return j;
+}
+/* hunt-r4: a batch that could not be saved goes back into the queue (what came since wins), so the next flush tries it again */
+function requeue({ puts, drops, fights, dropF, actors, hw }) {
+  for (const x of puts) if (!Q.put.has(x.id) && !Q.drop.has(x.id)) Q.put.set(x.id, x);
+  for (const id of drops) if (!Q.put.has(id)) Q.drop.add(id);
+  for (const [k, rec] of fights) if (!Q.fights.has(k) && !Q.dropFights.has(k)) Q.fights.set(k, rec);
+  for (const k of dropF) if (!Q.fights.has(k)) Q.dropFights.add(k);
+  for (const [k, rec] of actors) if (!Q.actors.has(k)) Q.actors.set(k, rec);
+  if (hw > Q.hw) Q.hw = hw;
 }
 async function flush() {
   if (!isWriter()) { Q.put.clear(); Q.drop.clear(); Q.fights.clear(); Q.dropFights.clear(); Q.actors.clear(); return; }      // only the writer keeps what it saw
   if (!Q.put.size && !Q.drop.size && !Q.fights.size && !Q.dropFights.size && !Q.actors.size && !Q.hw) return;
   const puts = [...Q.put.values()], drops = [...Q.drop], fights = [...Q.fights], dropF = [...Q.dropFights], actors = [...Q.actors], hw = Q.hw;
   Q.put.clear(); Q.drop.clear(); Q.fights.clear(); Q.dropFights.clear(); Q.actors.clear(); Q.hw = 0;
+  try { await write({ puts, drops, fights, dropF, actors, hw }); } catch (e) { requeue({ puts, drops, fights, dropF, actors, hw }); throw e; }
+}
+async function write({ puts, drops, fights, dropF, actors, hw }) {
   const j = await ensure();
   if (!j) return;
   const root = j.flags?.[MOD]?.stats ?? {};
@@ -95,7 +109,10 @@ async function flush() {
     up(pid)[`flags.${MOD}.stats.f.${id}`] = body;
   }
   for (const id of drops) { const pid = where.get(id); if (pid && j.pages.get(pid)) Object.assign(up(pid), del(`flags.${MOD}.stats.f`, id)); }
-  if (creates.length) await j.createEmbeddedDocuments("JournalEntryPage", creates, { keepId: true, ...OPT() });
+  if (creates.length) {
+    try { await j.createEmbeddedDocuments("JournalEntryPage", creates, { keepId: true, ...OPT() }); }
+    catch (e) { const left = creates.filter((c) => !j.pages.get(c._id)); if (left.length === creates.length) throw e; if (left.length) await j.createEmbeddedDocuments("JournalEntryPage", left, { keepId: true, ...OPT() }); }      // hunt-r4: another tab of this GM made the page first
+  }
   /* a fact created in a page created just now goes in with the page's update */
   if (ups.size) await j.updateEmbeddedDocuments("JournalEntryPage", [...ups.values()], OPT());
   const data = {};

@@ -34,6 +34,8 @@ const memory = new Map(); // actor.uuid -> snapshot (for undo in this session)
    unless the caller confirms the listed drift. LOCK_TTL: the per-hero write lock (flag chargenLock {runId, userId, at}) of a running apply is ignored after 90 s (crashed client). */
 export const UNDO_TTL = 24 * 3600 * 1000;
 export const LOCK_TTL = 90 * 1000;
+/* hunt-r4: the lock and the backup are stamped by one client and aged by another: Foundry's server-synchronised clock, never Date.now() alone */
+const clock = () => { try { const t = Number(globalThis.game?.time?.serverTime); return Number.isFinite(t) && t > 0 ? t : Date.now(); } catch { return Date.now(); } };
 const inflight = new Set();   // actor.uuid of applies / undos running in THIS client
 const lockPath = `flags.${MODULE_ID}.chargenLock`;
 /** P11-6: Foundry 14 deprecates the "-=key" deletion syntax; ForcedDeletion where it exists (14), the legacy key on 13 */
@@ -326,10 +328,10 @@ const userName = (id) => game.users?.get(id)?.name ?? "?";
 async function acquireLock(actor, lockId) {
   if (inflight.has(actor.uuid)) return { ok: false, by: game.user.name };
   const cur = getp(actor._source, lockPath);
-  if (cur?.runId && Date.now() - (cur.at ?? 0) < LOCK_TTL) return { ok: false, by: userName(cur.userId) };
+  if (cur?.runId && clock() - (cur.at ?? 0) < LOCK_TTL) return { ok: false, by: userName(cur.userId) };
   inflight.add(actor.uuid);
   try {
-    await actor.update({ [lockPath]: { runId: lockId, userId: game.user.id, at: Date.now() } });
+    await actor.update({ [lockPath]: { runId: lockId, userId: game.user.id, at: clock() } });
     await sleep(300);
     const now = getp(actor._source, lockPath);
     if (now?.runId !== lockId) { inflight.delete(actor.uuid); return { ok: false, by: userName(now?.userId) }; }
@@ -380,7 +382,7 @@ async function applyLocked(actor, state, { confirmed = false, onStage: onStageRa
   const backupPath = `flags.${MODULE_ID}.chargenBackup`;
 
   // snapshot (everything we are about to overwrite)
-  const snap = { runId, at: Date.now(), fields: {}, unset: [], items: actor.items.filter((i) => WIPE_TYPES.includes(i.type)).map((i) => i.toObject()), prevChargen: clone(getp(actor._source, flagPath)), prevBackup: clone(getp(actor._source, backupPath)) };
+  const snap = { runId, at: clock(), fields: {}, unset: [], items: actor.items.filter((i) => WIPE_TYPES.includes(i.type)).map((i) => i.toObject()), prevChargen: clone(getp(actor._source, flagPath)), prevBackup: clone(getp(actor._source, backupPath)) };
   const ti = p._team ?? { action: "text" };
   const mirrored = ti.action === "join" || ti.action === "create" ? ["system.team", "system.teamBase"] : [];   // the base step overwrites these through the card mirror: undo must restore them
   for (const path of [...Object.keys(vals), ...mirrored, "system.derived.health.value", "system.derived.resolve.value"]) {
@@ -503,7 +505,11 @@ async function restore(actor, snap, createdIds = null) {
   for (const path of snap.unset ?? []) if (typeof getp(actor._source, path) === "string") upd[path] = "";   // a text field that did not exist before the run goes back to empty (found in 5f: undo left the texts behind)
   const flagPath = `flags.${MODULE_ID}`;
   if (snap.prevChargen) upd[`${flagPath}.chargen`] = snap.prevChargen; else { const [k, v] = dropKey(flagPath, "chargen"); upd[k] = v; }
-  if (createdIds && snap.prevBackup) upd[`${flagPath}.chargenBackup`] = snap.prevBackup; // failed run: the older undo backup stays
+  if (createdIds && snap.prevBackup) {      // failed run: the older undo backup stays
+    /* hunt-r4: update() merges objects: the new run's backup is dropped first, or its extra fields would survive inside the restored older one */
+    if (getp(actor._source, `${flagPath}.chargenBackup`)) { const [dk, dv] = dropKey(flagPath, "chargenBackup"); await actor.update({ [dk]: dv }); }
+    upd[`${flagPath}.chargenBackup`] = snap.prevBackup;
+  }
   else { const [k, v] = dropKey(flagPath, "chargenBackup"); upd[k] = v; }
   // B11 patch (phase 9): a hero that is (still) a team MEMBER does not get the old team texts back behind the card's back; the lock guard then also protects this update
   let member = false;
@@ -541,7 +547,7 @@ const snapOf = (actor) => {
 export function undoStatus(actor) {
   const snap = snapOf(actor);
   if (!snap) return { available: false };
-  const age = Date.now() - (Number(snap.at) || 0);
+  const age = clock() - (Number(snap.at) || 0);
   if (!Number.isFinite(age) || age > UNDO_TTL) return { available: false, expired: true, age };
   const drift = { fields: [], itemsEdited: [], itemsMissing: [], itemsAdded: [] };
   const aft = snap.after;

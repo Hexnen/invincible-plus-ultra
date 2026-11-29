@@ -411,7 +411,9 @@ function seatsFor(message) {
   try {
     const w = Array.isArray(message.whisper) ? message.whisper : [...(message.whisper ?? [])];
     const author = message.author?.id ?? message.user?.id;
-    return game.users.filter(u => u.active && (!w.length || w.includes(u.id) || u.id === author || u.isGM) && !(message.blind && !u.isGM && u.id !== author)).map(u => u.id);
+    /* hunt-r4: the same rule as ChatMessage#isContentVisible (a seat that cannot read the roll never reports): the author unless a blind roll of a
+       player; anybody else only when the message whispers to nobody or to them (a GM outside the whisper list too) */
+    return game.users.filter(u => u.active && (u.id === author ? !(message.blind && !u.isGM) : (!w.length || w.includes(u.id)))).map(u => u.id);
   } catch (e) { return []; }
 }
 /* SYNC: a roll of the tactical fight on a seat that hears its verdicts and its camera waits for them after the shared start; the seats that
@@ -422,6 +424,16 @@ function playsHere(message) {
   try { const author = message.author?.id ?? message.user?.id; return cs('enabled') && (author === game.user.id || cs('others')) && visibleToMe(message); } catch (e) { return false; }
 }
 function seatsTwo(id) { return [...Beat.heard(id)].filter(([, v]) => v?.p2).map(([u]) => u); }
+/* hunt-r4: the scene rule of the main handler (a roll of another scene plays nothing here) */
+function sameScene(message) { try { const sid = message.speaker?.scene; return !(sid && canvas?.scene && sid !== canvas.scene.id); } catch (e) { return true; } }
+/* hunt-r4: a seat that said p2 and then plays nothing says so at the second meeting (out: -1 moves nobody's start), or every other seat waits PHASE2_WINDOW for it */
+function outTwo(message) {
+  try {
+    if (!Beat.heard(message.id).get(game.user.id)?.p2 || Beat.heard(message.id + '|2').has(game.user.id)) return;
+    Beat.note(message.id + '|2', game.user.id, -1);
+    game.socket?.emit?.(CHANNEL, { k: BEAT_K, id: message.id + '|2', u: game.user.id, at: -1 });
+  } catch (e) { /* the bound still ends the wait */ }
+}
 async function meet(key, at, expected, ref, window) {
   Beat.note(key, game.user.id, at);
   try { game.socket?.emit?.(CHANNEL, { k: BEAT_K, id: key, u: game.user.id, at }); } catch (e) { /* no socket */ }
@@ -434,7 +446,7 @@ function settled(message) {
   if (!p) {
     shareSeat(message);   // SPLASHSEAT: its list first
     p = (document.visibilityState === 'hidden' ? Promise.resolve() : waitDice(message)).then(() => {   // SYNC: a background tab reports at once
-      const at = serverNow(), plays = playsHere(message), x = plays ? diceExtra() : 0, p2 = plays && phaseTwo(message);
+      const at = serverNow(), plays = playsHere(message), x = plays ? diceExtra() : 0, p2 = plays && !hidden && sameScene(message) && phaseTwo(message);      // hunt-r4: p2 only from a seat that will reach the second meeting
       Beat.note(message.id, game.user.id, at, x, p2, hidden);
       try { game.socket?.emit?.(CHANNEL, { k: BEAT_K, id: message.id, u: game.user.id, at, x, p2, ...(hidden ? { h: true } : {}) }); } catch (e) { /* no socket */ }
       return at;
@@ -598,9 +610,9 @@ hook('createChatMessage', async (message, options, userId) => {
     /* FXLD2 (ADVD2 8): the same start on every seat */
     const beat = await Beat.start(id, game.user.id, own, seatsFor(message), { now: serverNow, sleep, ref: ref ?? undefined, x: diceExtra() });
     dbg('wspólny start:', beat.complete ? 'wszyscy' : 'bez kompletu', 'za', Math.round(beat.at - serverNow()) + ' ms', beat.late ? '(spóźnione kości)' : '');
-    if (!game.messages.has(id)) return dbg('skip: wiadomość usunięta w trakcie czekania');
-    if (!visibleToMe(message)) return dbg('skip: wiadomość stała się niewidoczna');
-    if (document.visibilityState === 'hidden') return dbg('skip: karta przeglądarki ukryta');
+    if (!game.messages.has(id)) { outTwo(message); return dbg('skip: wiadomość usunięta w trakcie czekania'); }
+    if (!visibleToMe(message)) { outTwo(message); return dbg('skip: wiadomość stała się niewidoczna'); }
+    if (document.visibilityState === 'hidden') { outTwo(message); return dbg('skip: karta przeglądarki ukryta'); }
 
     const ev = eventFor(message, readRoll(message) ?? rd);
     /* SYNC: the moment's instant on the table's clock: the shared start, the stress read's 350 ms (the same rule on every seat) */

@@ -118,6 +118,9 @@ async function startRunning() {
   Hooks.on("preDeleteCombatant", (cb) => { try { const c = cb?.parent; if (c && game.user?.isGM && Store.stateOf(c) && V.concealed(cb, cb.token)) Store.leaveWrite(c, "hidLeft", (now) => V.hidLeftAdd(now, cb.id)); } catch (e) { console.warn(`${MOD} | tactics hidden leave`, e); } });
   /* FXR2 (FF8-D5): one the table could see is written down with its name (view-pure leftNameAdd), so a news line about it still names it */
   Hooks.on("preDeleteCombatant", (cb) => { try { const c = cb?.parent; if (c && game.user?.isGM && Store.stateOf(c) && !V.concealed(cb, cb.token)) Store.leaveWrite(c, "leftNames", (now) => V.leftNameAdd(now, cb.id, cb.name ?? cb.actor?.name)); } catch (e) { console.warn(`${MOD} | tactics leave`, e); } });
+  /* hunt-r4: a player may delete a combatant of their own (the token HUD's combat toggle); preDeleteCombatant runs on the deleting client only,
+     and a player cannot write the Combat: the executor writes the leave down after the fact (the deleted document still has its name and token) */
+  Hooks.on("deleteCombatant", (cb, _o, userId) => { try { const c = cb?.parent; if (!c || !Store.iAmExecutor() || !Store.stateOf(c) || game.users.get(userId)?.isGM === true) return; if (V.concealed(cb, cb.token)) Store.leaveWrite(c, "hidLeft", (now) => V.hidLeftAdd(now, cb.id)); else Store.leaveWrite(c, "leftNames", (now) => V.leftNameAdd(now, cb.id, cb.name ?? cb.actor?.name)); } catch (e) { console.warn(`${MOD} | tactics leave (player)`, e); } });
   Hooks.on("deleteCombatant", (c) => Engine.scheduleRoster(c.parent));
   Hooks.on("updateCombatant", (c, changes) => { if (changes && ("defeated" in changes || "actorId" in changes || "tokenId" in changes || changes.flags?.[MOD]?.tactics !== undefined)) Engine.scheduleRoster(c.parent); });
   Hooks.on("userConnected", () => Prompts.sync());                          // a prompt of a player who left falls to the executor

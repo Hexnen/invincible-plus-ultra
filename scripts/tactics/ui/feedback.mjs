@@ -25,7 +25,8 @@ import { t as st } from "../../stats/lang.mjs";
 import * as Owner from "../../tokenreact/owner.mjs";      // LTOK: while token reactions run on this client they letter the losses and "Broken"
 
 const MOD = Store.MOD, LOG = `${MOD} (tactics feedback) |`;
-const SUM_KEY = `${MOD}.tactics.sum`, DONE_KEY = `${MOD}.tactics.sumDone`;
+/* hunt-r4: per user: a GM tab and a player tab of one browser share localStorage, and a GM's tally holds lines a player may not read */
+const SUM_KEY = () => `${MOD}.tactics.sum.${game.user?.id ?? ""}`, DONE_KEY = () => `${MOD}.tactics.sumDone.${game.user?.id ?? ""}`;
 const ROUND_MS = 20000, FIGHT_MS = 45000, HOLD_MS = 4000, FLOAT_GAP = 420, CUE_GAP = 1200, HIT_AFTER = 8000;
 let H = null;                       // main.mjs: { t, refresh() }
 let started = false;
@@ -40,13 +41,13 @@ const setting = (key, fallback) => Store.setting(key, fallback);
 
 /* ---------- U57: the summary ---------- */
 function loadTally(combatId) {
-  try { return FP.tallyOf(JSON.parse(globalThis.localStorage?.getItem(SUM_KEY) ?? "null"), combatId); } catch { return null; }      // S085: with its fight's tag
+  try { return FP.tallyOf(JSON.parse(globalThis.localStorage?.getItem(SUM_KEY()) ?? "null"), combatId); } catch { return null; }      // S085: with its fight's tag
 }
 /* D131: the fights whose summary this device already showed (feedback-pure.fightOver) */
-let doneMem = null;      // read once per page, written through
-function loadDone() { if (doneMem) return doneMem; try { doneMem = FP.doneOf(JSON.parse(globalThis.localStorage?.getItem(DONE_KEY) ?? "[]")); } catch { doneMem = []; } return doneMem; }
-function saveDone(list) { doneMem = FP.doneOf(list); try { globalThis.localStorage?.setItem(DONE_KEY, JSON.stringify(doneMem)); } catch { /* private window */ } }
-function saveTally() { try { if (tally) globalThis.localStorage?.setItem(SUM_KEY, JSON.stringify(tally)); else globalThis.localStorage?.removeItem(SUM_KEY); } catch { /* private window */ } }
+let doneMem = null;      // the page's own copy, written through; read again from storage each time (another tab of this user may have added to it)
+function loadDone() { try { const raw = globalThis.localStorage?.getItem(DONE_KEY()); if (raw != null || !doneMem) doneMem = FP.doneOf(JSON.parse(raw ?? "[]")); } catch { doneMem ??= []; } return doneMem; }
+function saveDone(list) { doneMem = FP.doneOf(list); try { globalThis.localStorage?.setItem(DONE_KEY(), JSON.stringify(doneMem)); } catch { /* private window */ } }
+function saveTally() { try { if (tally) globalThis.localStorage?.setItem(SUM_KEY(), JSON.stringify(tally)); else globalThis.localStorage?.removeItem(SUM_KEY()); } catch { /* private window */ } }
 function showCard(card, ms, how = null) {
   clearTimeout(sumTimer);
   if (!card) { sum = null; return; }

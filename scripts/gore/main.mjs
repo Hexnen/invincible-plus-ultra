@@ -600,7 +600,7 @@ function changed(tok, options) {
       if (a === null || b === null || !(b < a)) continue;
       let e = pending.get(tok.id);
       if (!e) { e = { tok, changes: [], stamp: options?.modifiedTime ?? null }; pending.set(tok.id, e); }
-      e.changes.push({ stat, from: a, to: b, max: m, type: tok.actor.type, push: stat === "resolve" && Date.now() - (lastPush.get(tok.actor.id) ?? -1e9) < PUSH_MS && !options?.ipuTactics });
+      e.changes.push({ stat, from: a, to: b, max: m, type: tok.actor.type, push: stat === "resolve" && Date.now() - (lastPush.get(tok.actor.id) ?? -1e9) < PUSH_MS && !options?.ipuTactics, tac: !!options?.ipuTactics });
       clearTimeout(e.timer);
       e.timer = setTimeout(() => settle(tok.id), QUIET);
     }
@@ -692,8 +692,19 @@ function onTactics(ev) {
     if (tgt && src) sources.set(tgt, { src, t: Date.now() });
   } catch (err) { once(err); }
 }
+/* hunt-r4 (as tokenreact markPush): the system lowers Resolve BEFORE the card that says the stress was chosen exists (#pushRoll deletes the old card,
+   applies the stress, then posts the pushed one; #acceptRoll applies, then updates the card): the sign also marks the waiting Resolve changes */
+function markPush(actor) {
+  if (!actor?.id) return;
+  lastPush.set(actor.id, Date.now());
+  for (const e of pending.values()) if (e.tok?.actor?.id === actor.id) for (const c of e.changes) if (c.stat === "resolve" && !c.tac) c.push = true;
+}
 function onMessage(m) {
-  try { if (m?.speakerActor && m.rolls?.some?.((r) => choseStress(r))) lastPush.set(m.speakerActor.id, Date.now()); } catch { /* a courtesy */ }
+  try { if (m?.speakerActor && m.rolls?.some?.((r) => choseStress(r))) markPush(m.speakerActor); } catch { /* a courtesy */ }
+}
+/* a push deletes the pushable card first (the new one comes after the stress) */
+function onDeleteMessage(m) {
+  try { if (m?.speakerActor && m.rolls?.some?.((r) => r?.pushable === true)) markPush(m.speakerActor); } catch { /* a courtesy */ }
 }
 
 /* ---------------- everyone's call: the same effect on every seat ---------------- */
@@ -779,6 +790,7 @@ function registerHooks() {
   Hooks.on(TAC_HOOK_GM, onTactics);
   Hooks.on("createChatMessage", onMessage);
   Hooks.on("updateChatMessage", onMessage);
+  Hooks.on("deleteChatMessage", onDeleteMessage);
   window.addEventListener("resize", () => { if (G.items.length) kick(); });
   /* GORECLEAR: the camera moves under a splash: the glass is drawn again at once, in the camera's own step (not on its next 24 Hz
      beat), so the part of it over a token goes in the same frame the token arrives under it */

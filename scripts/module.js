@@ -1141,6 +1141,16 @@ function ledgerTrusted(entry) {
   return !!dm && dm.author?.isGM === true && !!dm.flavor && isLabel(dm.flavor, DMG_FLAVOR_KEY)
     && typeof entry.actorUuid === "string" && !!entry.actorUuid && dm.speakerActor?.uuid === entry.actorUuid;
 }
+/* The Health pair of an entry is the author's to edit too: it is honoured only when the GM-written Damage Taken card (flags.dmg, set by the
+   GM client in preCreateChatMessage) holds the same pair. Otherwise the entry keeps no Health numbers: Undo removes the card and this
+   hit's items and leaves Health alone. -> the entry (a copy when its Health is dropped) */
+function ledgerHealth(entry) {
+  const dm = entry?.damageMsgId ? game.messages.get(entry.damageMsgId) : null;
+  const f = dm ? msgFlag(dm, "dmg") : null;
+  if (entry?.healthFrom == null && entry?.healthTo == null) return entry;
+  const ok = !!f && dmgNum(f.from) !== null && dmgNum(f.from) === dmgNum(entry.healthFrom) && dmgNum(f.to) === dmgNum(entry.healthTo);
+  return ok ? entry : { ...entry, healthFrom: null, healthTo: null };
+}
 
 /* the attack message + ledger entry that produced this Damage Taken card (null for old cards, macros, another table) */
 function ledgerFor(damageMsgId) {
@@ -1148,7 +1158,7 @@ function ledgerFor(damageMsgId) {
   for (const m of game.messages) {
     if (!Array.isArray(msgFlag(m, "applied"))) continue;
     const entry = ledgerOf(m).find((e) => e.damageMsgId === damageMsgId && ledgerTrusted(e));
-    if (entry) return { attack: m, entry };
+    if (entry) return { attack: m, entry: ledgerHealth(entry) };
   }
   return null;
 }
@@ -1262,8 +1272,9 @@ function undoReset(msgId) {
 /* Undoes ONE target: attackId = the attack message that holds the ledger, uid = the entry (one Damage Taken card). */
 async function runUndo(attackId, uid, btn) {
   if (!game.user.isGM || !attackId || !uid || UNDO_BUSY.has(uid) || UNDONE.has(uid)) return;
-  const entry = ledgerOf(game.messages.get(attackId)).find((e) => e.uid === uid);
-  if (!entry || !ledgerTrusted(entry)) return;
+  const found = ledgerOf(game.messages.get(attackId)).find((e) => e.uid === uid);
+  if (!found || !ledgerTrusted(found)) return;
+  const entry = ledgerHealth(found);
   UNDO_BUSY.add(uid);
   const T = undoText();
   const label = btn?.querySelector?.(".isp-undo-t");

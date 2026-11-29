@@ -159,8 +159,15 @@ const pending = new Set();        // { mesh, kind, timer, fired }
 /* hunt-r3: diceSoNiceRollStart fires when a roll ARRIVES (DSN then queues its throw), not when it plays: a second user's roll announced while the first
    still rolls must not clear the first one's marks or swap its push flag. Each announcement is queued here in DSN's order and taken when a new throw
    actually starts playing (a new first mesh in throwEngine.diceList while rolling) */
-const armQueue = [];              // { pushed, skip }
+const armQueue = [];              // { pushed, skip, tag }
 let curFirst = null, curSkip = false;
+/* hunt-r4: DSN's "simultaneous rolls" merges rolls announced within ~400 ms into ONE throw, so announcements and throws are not one to one. Each
+   announced roll's die terms carry a tag in their options for the instant DSN copies them (the hook runs right before DiceNotation is built,
+   synchronously; the tag is taken off again in a microtask): every mesh then names its own roll (mesh.options.ipuArm), and the queue above is
+   only the fallback for a mesh without one */
+const armTags = new Map();        // tag -> the queue entry
+let armSeq = 0;
+const tagOf = (mesh) => armTags.get(mesh?.options?.ipuArm) ?? null;
 
 function eligible(mesh) {
   if (!mesh || handled.has(mesh)) return null;
@@ -168,7 +175,7 @@ function eligible(mesh) {
   if (mesh.shape !== "d6") return null;
   const v = Number(mesh.forcedResult);
   if (v === 6 && get(KEY.sixes) !== false) return "six";
-  if (v === 1 && get(KEY.ones) !== false && (armedPushed || get(KEY.onesPush) === false)) return "one";
+  if (v === 1 && get(KEY.ones) !== false && ((tagOf(mesh)?.pushed ?? armedPushed) || get(KEY.onesPush) === false)) return "one";
   return null;
 }
 
@@ -216,7 +223,9 @@ function tick() {
       }
       for (const mesh of te.diceList) {
         if (!mesh.sim?.stepPositions) continue;     // simulation data not attached yet: next tick
-        const kind = curSkip ? null : eligible(mesh);
+        const tg = tagOf(mesh);
+        if (tg) { const i = armQueue.indexOf(tg); if (i >= 0) armQueue.splice(i, 1); }      // hunt-r4: merged into this throw: no later throw takes it
+        const kind = (tg ? tg.skip : curSkip) ? null : eligible(mesh);
         handled.add(mesh);
         if (!kind) continue;
         const fx = { mesh, kind, timer: 0, fired: false };
@@ -249,8 +258,15 @@ function isPushed(roll) {
 function onRollStart(messageId, context) {
   try {
     if (!active()) return;
-    armQueue.push({ pushed: isPushed(context?.roll), skip: !!(context?.blind || context?.roll?.ghost || context?.roll?.secret) });   // hunt-r3: taken when its throw plays (tick)
+    const e = { pushed: isPushed(context?.roll), skip: !!(context?.blind || context?.roll?.ghost || context?.roll?.secret), tag: `ipu${++armSeq}` };
+    armQueue.push(e);   // hunt-r3: taken when its throw plays (tick)
     if (armQueue.length > 20) armQueue.shift();
+    armTags.set(e.tag, e); if (armTags.size > 60) armTags.delete(armTags.keys().next().value);
+    try {
+      const terms = [...new Set([...(context?.roll?.dice ?? []), ...(context?.dsnRoll?.dice ?? [])])].filter((d) => d && typeof d === "object");
+      for (const d of terms) { d.options ??= {}; d.options.ipuArm = e.tag; }
+      queueMicrotask(() => { for (const d of terms) { try { if (d.options?.ipuArm === e.tag) delete d.options.ipuArm; } catch { /* frozen */ } } });
+    } catch { /* untagged: the queue decides */ }
     startPoll();
   } catch (e) { once(e); }
 }
@@ -274,7 +290,7 @@ export function stop() {
   stopPoll();
   for (const fx of pending) clearTimeout(fx.timer);
   pending.clear();
-  armQueue.length = 0; curFirst = null;
+  armQueue.length = 0; armTags.clear(); curFirst = null;
   clearAll(true);
   layer?.remove(); layer = null;
   started = false;

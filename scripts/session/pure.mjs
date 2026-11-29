@@ -27,11 +27,12 @@ export const LABELS_EN = Object.freeze({
 });
 export const LIMITS = Object.freeze({ heroes: 24, name: 80, img: 300, log: 120, seen: 40, awardHistory: 5, karmaMax: 1000000000, bytes: 200000, logNote: 40 });
 export const STATES = Object.freeze(["open", "closed", "awarded", "discarded"]);
-export const ACTIONS = Object.freeze(["start", "setQuestion", "next", "prev", "setAnswer", "unlock", "addHero", "removeHero", "setAskBad", "close", "reopen", "awardBegin", "awardRow", "awardEnd", "awardFx", "undoRow", "undoEnd", "discard"]);
-export const STAFF_ONLY = Object.freeze(new Set(["start", "setQuestion", "next", "prev", "unlock", "addHero", "removeHero", "setAskBad", "close", "reopen", "awardBegin", "awardRow", "awardEnd", "awardFx", "undoRow", "undoEnd", "discard"]));
+export const ACTIONS = Object.freeze(["start", "setQuestion", "next", "prev", "setAnswer", "unlock", "addHero", "removeHero", "setAskBad", "close", "reopen", "awardBegin", "awardRow", "awardEnd", "awardFx", "postFx", "undoRow", "undoEnd", "discard"]);
+export const STAFF_ONLY = Object.freeze(new Set(["start", "setQuestion", "next", "prev", "unlock", "addHero", "removeHero", "setAskBad", "close", "reopen", "awardBegin", "awardRow", "awardEnd", "awardFx", "postFx", "undoRow", "undoEnd", "discard"]));
 
 const BAD_KEYS = new Set(["__proto__", "constructor", "prototype", "toString", "valueOf", "hasOwnProperty"]);
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const POST_RE = /^[\w:-]{1,40}$/;      // hunt-r4: a request id (ops-pure makeRid)
 const has = (o, k) => !!o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
 export const isId = (s) => typeof s === "string" && ID_RE.test(s) && !BAD_KEYS.has(s);
 export const clampText = (s, n) => String(s ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -271,6 +272,12 @@ function reduceInner(s, a, ctx) {
       if (s.award.fx) return { ok: true, changed: false, session: s };
       return fin({ ...s, award: { ...s.award, fx: a.tab } }, { a: "award.fx" });
     }
+    case "postFx": {                        // hunt-r4: the ONE tab that posts a relayed chat summary (every tab of the GM gets the request)
+      const r = typeof a.req === "string" && POST_RE.test(a.req) ? a.req : "";
+      if (!s.award || !isId(a.tab) || !r) return err("badState");
+      if (s.award.post?.r === r) return { ok: true, changed: false, session: s };
+      return fin({ ...s, award: { ...s.award, post: { r, tab: a.tab } } }, { a: "award.post" });
+    }
     case "undoRow": {
       if (!s.award || !["applying", "done", "undoing"].includes(s.award.state)) return err("badState");      // an applying (interrupted) award is aborted through undo
       const row = s.award.rows.find((r) => r.h === a.hero); if (!row) return err("unknownHero");
@@ -298,7 +305,7 @@ const cleanAward = (aw, ids) => {
     rows.push({ h: r.h, gain: int(r.gain, 0, 999, 0), loss: int(r.loss, 0, 999, 0), before: st ? int(r.before, 0, KARMA_HARD, 0) : null, after: st ? int(r.after, 0, KARMA_HARD, 0) : null, st });
   }
   const state = ["applying", "done", "undoing"].includes(aw.state) ? aw.state : "done";
-  return { n: int(aw.n, 1, 9999, 1), state, at: int(aw.at, 0, 9e15, 0), by: isId(aw.by) ? aw.by : "", ...(aw.doneAt ? { doneAt: int(aw.doneAt, 0, 9e15, 0) } : {}), ...(aw.chat === true || aw.chat === false ? { chat: aw.chat } : {}), ...(isId(aw.fx) ? { fx: aw.fx } : {}), rows };
+  return { n: int(aw.n, 1, 9999, 1), state, at: int(aw.at, 0, 9e15, 0), by: isId(aw.by) ? aw.by : "", ...(aw.doneAt ? { doneAt: int(aw.doneAt, 0, 9e15, 0) } : {}), ...(aw.chat === true || aw.chat === false ? { chat: aw.chat } : {}), ...(isId(aw.fx) ? { fx: aw.fx } : {}), ...(aw.post && typeof aw.post.r === "string" && POST_RE.test(aw.post.r) && isId(aw.post.tab) ? { post: { r: aw.post.r, tab: aw.post.tab } } : {}), rows };
 };
 /** Any value (object or JSON string) -> a valid session or null. Never throws; unknown keys are dropped; ids/keys are validated (no prototype keys). */
 export function sanitize(raw) {

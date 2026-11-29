@@ -75,7 +75,7 @@ export async function exec(sender, req, meta = {}) {
       case "undo": return await Award.undo(sender, n.args);
       case "discard": return await Store.commit({ type: "discard", rid }, ctx);
       case "dismiss": return await Award.dismiss();
-      case "postSummary": return await Award.postSummary();
+      case "postSummary": return meta.via === "relay" ? await Award.postSummaryOnce(sender, rid) : await Award.postSummary();      // hunt-r4: a relayed one reaches every tab of the GM
       default: return bad("badInput");
     }
   } catch (e) {

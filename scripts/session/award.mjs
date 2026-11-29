@@ -214,6 +214,19 @@ export async function postSummary(session = Store.current()) {
   return { ok: true, changed: false, posted: rows.length };
 }
 
+/** hunt-r4: a RELAYED "post to chat" reaches every tab of the active GM: one tab posts, the one whose `postFx` claim (keyed by the request id) the session recorded. */
+export async function postSummaryOnce(user, reqRid) {
+  const s = Store.current();
+  if (!s) return err("noSession");
+  if (!s.award) return err("badState", { why: "noAward" });
+  let h = 0; for (const ch of String(reqRid)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const claim = await Store.commit({ type: "postFx", tab: TAB, req: String(reqRid).slice(0, 40), rid: `ps:${TAB}:${h.toString(36)}` }, ctxOf(user));
+  if (!claim.ok) return claim;
+  const cur = Store.current();
+  if (cur?.award?.post?.tab !== TAB) return { ok: true, changed: false, posted: 0, dup: true };
+  return await postSummary(cur);
+}
+
 /** After an award: move the finished session to the archive and free the slot ("Finish and dismiss"). The LATEST state is re-read inside the queue (S4-14). */
 export async function dismiss() {
   const s0 = Store.current();

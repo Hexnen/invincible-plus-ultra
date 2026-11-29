@@ -879,7 +879,7 @@ function applyPlan(items, plan, fresh) {
     chipBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
     chipBtn.firstChild.textContent = expanded ? L("INCH.Fewer") : F("INCH.More", { n: plan.hidden });
     chipDesc.textContent = L(expanded ? "INCH.FewerDesc" : "INCH.MoreDesc");
-    if (expanded || !over.length) delete chipBtn.dataset.tooltip; else chipBtn.dataset.tooltip = over.map((i) => i.name).join(" · ");
+    if (expanded || !over.length) delete chipBtn.dataset.tooltip; else chipBtn.dataset.tooltip = over.map((i) => esc(i.name)).join(" · ");
     chip.classList.remove("ich-leaving");
   } else if (chip?.isConnected) {
     const c = chip;

@@ -75,6 +75,11 @@ export function start(phases = {}) {
         const re = () => setTimeout(() => Scribe.evaluate().catch(() => {}), 600);
         Hooks.on("userConnected", re);
         Hooks.on("updateUser", (u, ch) => { if ("active" in ch) re(); });
+        /* hunt-r4: the journals' read access is a per-user list built from the users there are: a user created or changing role later is added on the scribe */
+        let rt = 0;
+        const reAccess = () => { clearTimeout(rt); rt = setTimeout(async () => { if (Scribe.isScribe()) for (const a of game.actors) if (Scribe.state.states.has(a.id)) await Store.reconcile(a).catch(() => {}); }, 600); };
+        Hooks.on("createUser", reAccess);
+        Hooks.on("updateUser", (u, ch) => { if (ch?.role !== undefined) reAccess(); });
         if (game.user.isGM) {
           ui.journal?.render();
           import("./ui/global.mjs").then((g) => {                      // L6: Actors directory button with an unseen badge (GM only)
