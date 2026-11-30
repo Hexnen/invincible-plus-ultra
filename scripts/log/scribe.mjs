@@ -23,7 +23,7 @@ const S = {
   on: false, hooked: false, states: new Map(), snaps: new Map(),
   co: new CO.Coalescer(), ab: new CO.AbsorbBuffer(), thr: new CO.Throttle(), edits: new C.EditBuffer(),
   direct: [], rollsById: new Map(), delRolls: new Map(), lost: new Set(), runHold: new Map(), recent: new Map(), init: new Map(),
-  dirty: new Set(), gen: new Map(), held: new Map(), timer: 0, chain: Promise.resolve(), skew: 0, lease: true, reconcileTimers: new Map(), cid: page.id,      /* cleanup C6 (IPU-3): this page's one id (sync-local.mjs) */
+  dirty: new Set(), gen: new Map(), held: new Map(), timer: 0, chain: Promise.resolve(), skew: 0, lease: true, reconcileTimers: new Map(), get cid() { return page.id; },      /* cleanup C6 (IPU-3): this page's one id (sync-local.mjs); stage 3: read when used, not at load */
   counts: { hooks: 0, drafts: 0, entries: 0, batches: 0, dropped: 0, failures: 0, gaps: 0, starts: 0, refused: 0 }
 };
 export const state = S;
@@ -653,36 +653,19 @@ function registerHooks() {
   window.addEventListener("pagehide", () => { if (S.on) tick(true); });
 }
 
-/* tab lease (courtesy only: deterministic ids make a double write harmless) */
-let bc = null, beat = 0, retryTimer = 0; const peers = new Map();
-function lease() {
-  try {
-    if (!bc && typeof BroadcastChannel !== "undefined") {
-      bc = new BroadcastChannel("ip-log-scribe");
-      bc.onmessage = (m) => { const x = m.data; if (x?.cid && x.cid !== S.cid) { peers.set(x.cid, Date.now()); if (x.hello) bc.postMessage({ cid: S.cid }); } };
-      bc.postMessage({ cid: S.cid, hello: 1 });
-    }
-    if (bc && !beat) beat = setInterval(() => { try { bc.postMessage({ cid: S.cid }); } catch { /* closed */ } }, 5000);
-  } catch { bc = null; }
-  const now = Date.now();
-  for (const [c, t] of peers) if (now - t > 12000) peers.delete(c);
-  return ![...peers.keys()].some((c) => c < S.cid);
-}
+/* stage 3 of the sync migration (sync-primitives §12): the "ip-log-scribe" BroadcastChannel lease between the GM's tabs is gone. role.isWriter() is
+   the active GM's ACTING page (moinen-sync S1), one page across all the GM's tabs and devices; log/main.mjs runs evaluate() again when that changes */
 export async function evaluate() {
-  const eligible = Store.enabled() && role.isWriter();      // cleanup C6 (IPU-1)
-  const should = eligible && lease();
+  const should = Store.enabled() && role.isWriter();      // cleanup C6 (IPU-1); stage 3: the acting page only
   if (should && !S.on) {
     S.on = true; registerHooks();
     for (const c of game.combats ?? []) for (const cm of c.combatants) S.init.set(cm.id, cm.initiative);
     try { await Store.ensureFolder(); await catchUp(); } catch (err) { console.warn(`${LOG} catch-up failed`, err); }
     Hooks.callAll(`${MOD}.scribe`, { on: true });
   } else if (!should && S.on) { tick(true); S.on = false; Hooks.callAll(`${MOD}.scribe`, { on: false }); }
-  // L10: a second tab of the same GM defers to the lower tab id; when that tab closes nothing re-ran evaluate(), so NO tab wrote until some user event. Re-check while deferring.
-  if (eligible && !retryTimer) retryTimer = setTimeout(() => { retryTimer = 0; evaluate().catch(() => {}); }, 13000);
-  if (!eligible && beat) { clearInterval(beat); beat = 0; peers.clear(); }       // L7-17: a tab that is not (or no longer) the scribe must stop announcing itself, else it blocks the others
   return S.on;
 }
 export function summary() {
-  return { on: S.on, cid: S.cid, peers: peers.size, actors: [...S.states.values()].map((s) => ({ id: s.actorId, scope: s.scope })), open: { co: S.co.open, held: S.ab.pending, edits: S.edits.open.size, direct: S.direct.length, runHold: S.runHold.size }, counts: { ...S.counts }, store: { ...Store.stats }, skew: S.skew };
+  return { on: S.on, cid: S.cid, peers: 0, actors: [...S.states.values()].map((s) => ({ id: s.actorId, scope: s.scope })), open: { co: S.co.open, held: S.ab.pending, edits: S.edits.open.size, direct: S.direct.length, runHold: S.runHold.size }, counts: { ...S.counts }, store: { ...Store.stats }, skew: S.skew };
 }
 export async function drain() { tick(true); await S.chain; tick(true); await S.chain; }

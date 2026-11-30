@@ -2,25 +2,23 @@
    ACTOR_CREATE), re-grant card ownership after linking a hero (reconcile), ask to JOIN a base they cannot edit (B11: needs the GM's approval, see join.mjs),
    or "ask the GM" for a purchase. The GM side re-validates EVERYTHING against real documents (the sender's actual ownership / role, input clamped);
    nothing in the payload is trusted.
-   Transport follows scripts/turn: socketlib when it is active (module.json has "socket": true), otherwise the module's own channel
-   "module.invincible-plus-ultra". B11 (A8) TRUST: a user id read from a channel payload is only a CLAIM. socketlib gives the real sender
-   (`this.socketdata.userId`), and on the plain channel the server passes it as the listener's second argument: only those requests (and the GM's own,
-   local ones) are "trusted".
+   Transport (stage 3 of the sync migration, Data/dev-shared/sync-primitives.md §12): a moinen-sync S3 rpc ("invincible-plus-ultra.base", a Foundry user
+   query answered by the active GM's ACTING page only); the socketlib path and the "req" / "res" messages are gone. ALL CLIENTS MUST RUN THE SAME VERSION.
+   B11 (A8) TRUST: the query's sender is the server's word (Foundry's #handleUserQuery): requests that arrive this way (and the GM's own, local ones) are
+   "trusted"; the "untrusted" answer stays for a request without a sender (tests).
    Every op except `reconcile` (idempotent, computed from real documents, harmless for any claimed user) needs a trusted sender; on the plain channel they
    answer code "untrusted" instead of acting on a claim. B11 (A9): staff are never limited, everybody else has a per-op quota (QUOTA below). */
-import { role, page, bus } from "../sync-local.mjs";
+import { role, rpc } from "../sync-local.mjs";
 import * as P from "./pure.mjs";
 import * as S from "./store.mjs";
 import * as Join from "./join.mjs";
 import { t } from "./lang.mjs";
 
 const MOD = S.MODULE_ID;
-const CHANNEL = `module.${MOD}`;
+const RPC = "base";
 const TIMEOUT = 8000;
 export const PROTO = 3;                 // relay protocol number: bump when a handler's meaning changes; older GM tabs then answer "stale" (B11: 3, requestJoin + trust)
-let sock = null, started = false, seq = 0;
-const TAB = page.id.slice(0, 6);   // per-tab nonce: two tabs of one user must not share request ids (cleanup C6, IPU-3: this page's one id, sync-local.mjs)
-const pending = new Map();
+let started = false;
 
 /** Per sender and op: [allowed calls, window in ms]. Change here only. Staff are exempt. */
 export const QUOTA = Object.freeze({ createTeam: [3, 60000], requestJoin: [6, 60000], ask: [6, 60000], askCreate: [4, 60000], reconcile: [30, 60000], ensureFolder: [6, 60000] });
@@ -44,8 +42,8 @@ const HANDLERS = {
     const from = args.fromActorId ? game.actors.get(String(args.fromActorId)) : null;
     if (args.fromActorId && !from) throw new S.BaseError("notFound", { id: String(args.fromActorId) });
     if (from && !staff && (from.type !== "superhero" || !from.testUserPermission(sender, "OWNER"))) throw new S.BaseError("noPermission");
-    // Several clients of the same GM user (two browser tabs) all receive the request: a random delay and a lookup by the request id make exactly one of them
-    // create the card; the others return the card that already exists.
+    // Before stage 3 several clients of the same GM user (two browser tabs) all received the request: a random delay and a lookup by the request id made
+    // exactly one of them create the card. Since stage 3 only the acting page runs it; the lookup stays as a safety net (IPU-5).
     const rid = String(args.rid ?? "").slice(0, 32);
     if (rid) {
       await new Promise((res) => setTimeout(res, Math.random() * 350));
@@ -91,7 +89,7 @@ const HANDLERS = {
     if (S.isStaff(sender) || S.canEdit(e, sender)) { await S.link(a, e); return { linked: true }; }
     if (Join.pending({ userId: sender.id }).length >= Join.MAX_PENDING_PER_USER) throw new S.BaseError("rate");
     if (a.flags?.[S.MODULE_ID]?.joinWithdrawn) await a.unsetFlag(S.MODULE_ID, "joinWithdrawn").catch(() => null);      // hunt-r3: a new request lifts an undone generation's withdrawal
-    // Several clients of the active GM user (two browser tabs) all run this: as in createTeam a random delay lets one tab post first and the others find
+    // Before stage 3 several clients of the active GM user (two browser tabs) all ran this (since then only the acting page; kept as a safety net, IPU-5): as in createTeam a random delay lets one tab post first and the others find
     // its card (Join.post returns a waiting card of the same hero + base); two tabs posting within one round trip keep, after a short settle, only the
     // OLDEST card and each deletes its own when it lost.
     await new Promise((res) => setTimeout(res, Math.random() * 350));
@@ -181,55 +179,24 @@ export async function request(op, args = {}) {
 const RETRY = new Set(["createTeam", "reconcile", "ensureFolder"]);
 
 const modVersion = () => String(game.modules.get(MOD)?.version ?? "");
-function send(op, args) {
-  if (sock) return sock.executeAsGM("ipbRelay", op, args, PROTO, modVersion()).catch(() => ({ ok: false, code: "relay" }));
-  return new Promise((resolve) => {
-    const id = `${game.user.id}:${TAB}:${++seq}`;
-    const nonce = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);   // a reply must carry the nonce only the GM and this tab saw
-    const gmId = game.users.activeGM?.id;
-    let staleTimer = 0;
-    const done = (env) => { clearTimeout(timer); clearTimeout(staleTimer); pending.delete(id); resolve(env); };
-    const timer = setTimeout(() => done({ ok: false, code: "relay" }), TIMEOUT);
-    // a "stale" answer is only final when no better one arrives within a moment (a newer GM tab may answer too)
-    pending.set(id, { nonce, fn: (env) => { if (env?.code === "stale" && !env.ok) { staleTimer ||= setTimeout(() => done(env), 900); } else done(env); } });
-    // as the session relay (S4-08): the request goes to the GM user only, not to every player
-    const msg = { k: "req", id, n: nonce, op, args, userId: game.user.id, proto: PROTO, mod: modVersion() };
-    try { if (gmId) game.socket.emit(CHANNEL, msg, { recipients: [gmId] }); else game.socket.emit(CHANNEL, msg); } catch { done({ ok: false, code: "relay" }); }
-  });
+async function send(op, args) {
+  try { handler(); return await rpc.ask(RPC, { op, args, proto: PROTO, mod: modVersion() }, { role: RPC, timeout: TIMEOUT }); }
+  catch (e) { const c = rpc.code(e); return { ok: false, code: c === "noWriter" || c === "notWriter" ? "noGM" : "relay" }; }      // timeout, a GM page that stopped mid-way (interrupted): relay
 }
+/* the GM side: only the active GM's acting page gets here (the library); the sender is the server's word */
+const onAsk = (data, { sender }) => run(data?.op, data?.args, sender?.id ?? null, { proto: data?.proto, mod: data?.mod, trusted: !!sender });
+let handled = false;
+/* the library asks only by a name it has a handler for (on this client too): registered at start, or by the first request before it. Not idempotent
+   (a team card, a join card); queue: false: the handlers wait on their own (the safety-net settles) */
+const handler = () => { if (!handled) { handled = true; rpc.handle(RPC, onAsk, { role: RPC, queue: false, idempotent: false }); } };
 
 export function start() {
   if (started) return;
   started = true;
   S.bridge.request = request;
-  try {
-    if (globalThis.socketlib && game.modules.get("socketlib")?.active && game.modules.get(MOD)?.socket) {
-      sock = globalThis.socketlib.registerModule(MOD) ?? null;
-      // socketlib fills this.socketdata.userId from the server-side socket, so it is the real sender: trusted. A missing id is NOT trusted.
-      sock?.register("ipbRelay", function (op, args, proto, mod) { const uid = this?.socketdata?.userId; return run(op, args, uid, { proto, mod, trusted: !!uid }); });
-      return;
-    }
-  } catch (e) { console.warn(`${MOD} | base relay: socketlib not usable, using the module channel`, e); sock = null; }
-  bus.on(async (msg, senderId) => {      // cleanup C6 (IPU-7): the module's one socket listener (sync-local.mjs)
-    if (!msg || typeof msg !== "object") return;
-    if (msg.k === "req") {
-      if (!iAmActiveGM()) return;
-      // the server hands every listener the REAL sender id as the second argument (v14 handleCustomSocket): that one is trusted; without it the
-      // id in the payload is only a claim (untrusted, as before)
-      const real = typeof senderId === "string" && game.users.has(senderId) ? senderId : null;
-      const who = real ?? msg.userId;
-      const env = await run(msg.op, msg.args, who, { proto: msg.proto, mod: msg.mod, trusted: !!real });
-      if (!who || !game.users.has(who)) return;
-      const res = { k: "res", id: msg.id, n: msg.n, to: who, env };
-      try { game.socket.emit(CHANNEL, res, { recipients: [who] }); } catch { game.socket.emit(CHANNEL, res); }
-    } else if (msg.k === "res" && msg.to === game.user.id) {
-      if (game.users.get(senderId)?.isGM !== true) return;                     // only a GM user can answer: a player's forged reply is dropped
-      const p = pending.get(msg.id);
-      if (p && typeof msg.n === "string" && msg.n === p.nonce) p.fn(msg.env);
-    }
-  });
+  handler();      // stage 3 (IPU-6): the request is a user query (sync-local rpc)
 }
-export const transport = () => (sock ? "socketlib" : "channel");
+export const transport = () => "rpc";      // stage 3: one transport
 /** Test helper: run a handler as another user on this (GM) client without any transport. meta.trusted defaults to true (as socketlib would say). */
 export const _runAs = (op, args, userId, meta = {}) => run(op, args, userId, { trusted: true, ...meta });
 /** Test helper: forget the quota counters / coalesced notices. */

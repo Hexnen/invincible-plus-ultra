@@ -7,31 +7,26 @@ const ok = (c, m) => { n++; if (!c) { bad++; console.error("FAIL", m); } };
 const rd = (f) => readSource(new URL(`../${f}`, import.meta.url));
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
-/* ---- tactics: one lead tab per combat (store.mjs claim / takeLead / isLead) ---- */
+/* ---- tactics: one executing page (hunt-r4 had one lead tab per combat: store.mjs claim / takeLead / isLead). Stage 3 of the sync migration
+   (Data/dev-shared/sync-primitives.md §12): the lead lease is gone, the executor is the active GM's ACTING page (moinen-sync S1); the intent
+   (one GM tab runs every job and watches the rolls, a stop leaves nothing behind) is checked on the new mechanism ---- */
 const Store = await import("../tactics/store.mjs");
 Store._setSettle(0);
 const MOD = Store.MOD;
-const mkCombat = (id) => { const c = { id, flags: { [MOD]: { tactics: {} } }, writes: 0 };
-  c.update = async (data) => { c.writes++; for (const [k, v] of Object.entries(data)) { const path = k.split("."); let o = c; for (const p of path.slice(0, -1)) o = o[p] ??= {}; o[path.at(-1)] = v; } return c; };
-  return c; };
+const { _nodeActing } = await import("../sync-local.mjs");
 {
-  const c = mkCombat("c1");
-  ok(await Store.claim(c, "q:a") === true && c.writes === 1, "no lease yet: this tab contends, writes itself and wins");
-  ok(await Store.claim(c, "r:other-key") === true && c.writes === 1, "own live lease: a job with ANOTHER key runs here with no write (one tab runs every job)");
-  ok(Store.isLead(c), "the lead tab watches the rolls of that combat");
-  const tab = c.flags[MOD].tactics.lead.split("|")[0];
-  await c.update({ [`flags.${MOD}.tactics.lead`]: `zzother|${Date.now()}` });
-  ok(await Store.claim(c, "q:b") === false, "another tab's live lease: this tab yields every job");
-  ok(!Store.isLead(c), "a tab that does not lead does not resend owed rolls (watchRolls)");
-  await Store.takeLead(c);
-  ok(c.flags[MOD].tactics.lead.startsWith(`${tab}|`) && await Store.claim(c, "q:c") === true, "a local click makes this tab the lead; its next claimed job runs here");
-  const c2 = mkCombat("c2");
-  ok(Store.isLead(c2), "a combat no tab leads yet: the watch runs (every older fight before its first job)");
+  globalThis.game = { user: { id: "gmA", isGM: true }, users: { activeGM: { id: "gmA" }, get: () => null } };
+  ok(Store.iAmExecutor() === true, "the active GM's acting page executes (and watches the rolls)");
+  _nodeActing(false);
+  ok(Store.iAmExecutor() === false, "another page of the same GM does not execute and does not resend owed rolls");
+  ok(await Store.fence({}, 0) === "otherTab", "a page that stopped acting mid-job writes nothing");
+  _nodeActing(null);
+  delete globalThis.game;
 }
 const eng = rd("tactics/engine.mjs");
-ok(/if \(!state\?\.stack\?\.length \|\| !Store\.isLead\(combat\)\) continue;/.test(eng), "watchRolls runs only in the lead tab");
-ok(/lead: meta\.via !== "relay" && r\.op !== "preview"/.test(eng), "a local (not preview) request makes its tab the lead");
-ok(/tactics\.lead`\]: ""/.test(rd("tactics/store.mjs")), "a stop clears the lease with the state");
+ok(/export function watchRolls\(now = Date\.now\(\)\) \{\s*try \{\s*if \(!Store\.iAmExecutor\(\)\) return \[\];/.test(eng) && !/isLead|ownsLead|claimForWatch/.test(eng), "watchRolls runs only on the executing page (no lead lease)");
+ok(/const stop = out\.changed \? await Store\.fence\(combat, state\?\.rev\) : null;/.test(eng) && eng.indexOf("Store.fence(combat") < eng.indexOf("await Store.write(combat"), "every job passes the fence right before its one state write");
+ok(/tactics\.lead`\]: ""/.test(rd("tactics/store.mjs")), "a stop clears the pre-stage-3 lease key with the state");
 
 /* ---- session: a relayed "post to chat" is posted by one tab (postFx claim keyed by the request id) ---- */
 const P = await import("../session/pure.mjs");

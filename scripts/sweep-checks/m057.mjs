@@ -14,6 +14,6 @@ ck("award timeout covers a full roster", to({ cmd: "award" }) >= floor + P.LIMIT
 ck("undo timeout covers a full roster", to({ cmd: "undo" }) >= floor + P.LIMITS.heroes * perHeroTrip);
 ck("other requests keep 8 s", to({ act: "next" }) === 8000 && to({ cmd: "discard" }) === 8000);
 const src = readFileSync(new URL("../session/relay.mjs", import.meta.url), "utf8");
-ck("send arms the per-request timeout", /setTimeout\(\(\) => done\(bad\("relay"\)\), timeoutFor\(req\)\)/.test(src));
+ck("send arms the per-request timeout", /rpc\.ask\(RPC, .*timeout: timeoutFor\(req\) \}\)/.test(src));      // stage 3: the request is a moinen-sync rpc
 console.log(`sweep m057: ${n} checks, ${f} failed`);
 process.exit(f ? 1 : 0);

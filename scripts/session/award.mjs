@@ -19,7 +19,7 @@ import { esc } from "../util.mjs";
 const MOD = Store.MOD;
 let busy = false;
 /** This browser tab: the side effects of one award are claimed by exactly one tab through the `awardFx` action (S4-04). */
-const TAB = `t${page.id}`;      // cleanup C6 (IPU-3): this page's one id (sync-local.mjs page.id)
+const tab = () => `t${page.id}`;      // cleanup C6 (IPU-3): this page's one id (sync-local.mjs page.id); stage 3: read when used, not at load
 
 const err = (code, params = {}) => ({ ok: false, changed: false, error: { key: `IPL.Session.err.${code}`, code, params } });
 const ctxOf = (user) => ({ user: { id: user.id, staff: true }, owns: () => true });
@@ -123,8 +123,8 @@ export async function award(user, { chat = undefined, _failAt = null } = {}) {
     if (!end.ok && Store.current()?.award?.state !== "done") return { ...end, resumable: true };
     const done = Store.current();
     // S4-04: the side effects run in exactly ONE tab: the one whose claim the session recorded
-    const claim = await Store.commit({ type: "awardFx", tab: TAB, rid: `aw${n}fx:${TAB}` }, ctx);
-    if (claim.ok && Store.current()?.award?.fx === TAB) {
+    const claim = await Store.commit({ type: "awardFx", tab: tab(), rid: `aw${n}fx:${tab()}` }, ctx);
+    if (claim.ok && Store.current()?.award?.fx === tab()) {
       afterAward(done);
       const setting = Store.setting(Store.SETTING_CHAT, false) === true;
       const want = typeof chat === "boolean" ? chat : typeof done.award.chat === "boolean" ? done.award.chat : setting;      // S4-05: the dialog's choice wins over the world default
@@ -221,10 +221,10 @@ export async function postSummaryOnce(user, reqRid) {
   if (!s) return err("noSession");
   if (!s.award) return err("badState", { why: "noAward" });
   let h = 0; for (const ch of String(reqRid)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const claim = await Store.commit({ type: "postFx", tab: TAB, req: String(reqRid).slice(0, 40), rid: `ps:${TAB}:${h.toString(36)}` }, ctxOf(user));
+  const claim = await Store.commit({ type: "postFx", tab: tab(), req: String(reqRid).slice(0, 40), rid: `ps:${tab()}:${h.toString(36)}` }, ctxOf(user));
   if (!claim.ok) return claim;
   const cur = Store.current();
-  if (cur?.award?.post?.tab !== TAB) return { ok: true, changed: false, posted: 0, dup: true };
+  if (cur?.award?.post?.tab !== tab()) return { ok: true, changed: false, posted: 0, dup: true };
   return await postSummary(cur);
 }
 

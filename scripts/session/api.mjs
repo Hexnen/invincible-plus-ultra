@@ -31,7 +31,7 @@ export function status() {
   return {
     gmOnline: !!gm, gm: gm?.name ?? null, writer: Store.iAmActiveGM(), hasSession: !!s, state: s?.state ?? null, view: P.view(s), rev: s?.rev ?? 0,
     resumable: s?.award?.state === "applying" || s?.award?.state === "undoing", mine: (s?.heroes ?? []).filter((h) => Store.owns(game.actors.get(h.id), game.user)).map((h) => h.id),
-    allowPlayers: Store.setting(Store.SETTING_ALLOW, true) !== false, bookReady: Book.ready(), proto: OP.PROTO, transport: "channel", user: game.user?.id
+    allowPlayers: Store.setting(Store.SETTING_ALLOW, true) !== false, bookReady: Book.ready(), proto: OP.PROTO, transport: "rpc", user: game.user?.id
   };
 }
 

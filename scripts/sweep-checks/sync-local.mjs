@@ -20,7 +20,7 @@ globalThis.Hooks = {
 const count = (k) => (hooks[k] ?? []).length;
 
 /* S1 page */
-ck("page.id is one 8-character base-36 id, frozen", /^[0-9a-z]{1,8}$/.test(page.id) && Object.isFrozen(page));
+ck("page.id is one 16-character id (stage 3: the moinen-sync page's randomID), stable, frozen", /^[0-9A-Za-z]{16}$/.test(page.id) && page.id === page.id && Object.isFrozen(page));
 
 /* S2 role */
 ck("role.isWriter: no game -> false", role.isWriter() === false);

@@ -3,7 +3,7 @@
    its first tool, api.stats and api.menu, and on the active GM's client the capture (and the catch-up of the chat written while no GM was
    connected). Nothing here costs a frame during play: the capture does a little work per event or chat card on one client, and the store
    writes at most once per 0.8 s; the other clients only mark their cache stale until the window is opened. */
-import { atPhase } from "../sync-local.mjs";
+import { atPhase, role } from "../sync-local.mjs";
 import * as Store from "./store.mjs";
 import * as Capture from "./capture.mjs";
 import * as P from "./pure.mjs";
@@ -62,6 +62,7 @@ export function start(phases = {}) {
         const re = () => setTimeout(() => evaluate(), 800);
         Hooks.on("userConnected", re);
         Hooks.on("updateUser", (u, ch) => { if ("active" in ch || "role" in ch) re(); });
+        try { role.onWriterChange(({ mine }) => { if (mine) re(); }); } catch (e) { console.warn(`${MOD} | stats: writer watch`, e); }      // stage 3: this page became the writer (the catch-up of the chat)
       });
     } catch (e) { console.warn(`${MOD} | statistics failed to start`, e); }
   });

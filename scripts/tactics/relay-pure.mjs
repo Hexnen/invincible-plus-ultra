@@ -6,14 +6,17 @@ import { PLAYER_OPS, GM_OPS, ROUND_PLAYER_OPS, DIRECTOR_CODES } from "./director
 import * as O from "./ops-pure.mjs";
 
 export const PROTO = 1;
-export const KIND = Object.freeze({ req: "tcreq", res: "tcres", ev: "tcev", roll: "tcroll", wip: "tcwip" });
+/* stage 3 of the sync migration: a request travels as a moinen-sync rpc (relay.mjs); `req` stays the tag of the envelope admit() checks.
+   tcres / tcwip (the answer and the "working" word on the socket) are gone: the query answers itself. */
+export const KIND = Object.freeze({ req: "tcreq", ev: "tcev", roll: "tcroll" });
 /* S081: `timeout` is how long a requester waits for the executor to take the request at all (no GM: fail fast, spec 12.1); `working`
    how long it waits once the executor said it is carrying it out (tcwip): a long animated move or a busy queue is not "no GM". */
 export const LIMITS = Object.freeze({ bytes: 4096, perMin: 90, inFlight: 3, readsPerMin: 180, text: 300, timeout: 8000, staleWait: 900, working: 120000 });   // spec 12.1
 /* every code either machine or the transport can answer. FXK2 (D210): a code missing here reached the player as "internal" with its
    parameters gone (the glider's "must glide" and its gmMayAllow); the director's and the round driver's own codes are listed by their
    files, and check-fxk2 reads every refusal of the sources so a new code cannot be added without being listed here and worded */
-export const RELAY_CODES = Object.freeze([...new Set([...ERROR_CODES, "relay", "noPrev", ...DIRECTOR_CODES, ...O.ROUND_CODES])]);
+/* "interrupted" (stage 3 of the sync migration): the executor page stopped mid-request, or its fence refused the write (engine.run) */
+export const RELAY_CODES = Object.freeze([...new Set([...ERROR_CODES, "relay", "noPrev", "interrupted", ...DIRECTOR_CODES, ...O.ROUND_CODES])]);
 const ID_RE = /^[A-Za-z0-9_.-]{1,40}$/;
 const BAD = new Set(["__proto__", "prototype", "constructor"]);
 export const isId = (v) => typeof v === "string" && ID_RE.test(v) && !BAD.has(v);
@@ -173,19 +176,3 @@ export function wireEnv(env) {
   if (!out.ok) out.error = isObj(env.error) && RELAY_CODES.includes(env.error.code) ? { key: `ITAC.err.${env.error.code}`, code: env.error.code, params: isObj(env.error.params) ? env.error.params : {} } : bad("internal").error;
   return out;
 }
-/** Requester side: is this tcres the answer to one of my pending requests? Accepted only from a GM sender and only with the matching nonce. */
-export function acceptReply(msg, { me, pending, senderIsGM }) {
-  if (!isObj(msg) || msg.k !== KIND.res || msg.to !== me || !senderIsGM) return null;
-  const p = pending.get(msg.id);
-  if (!p || p.nonce !== msg.n) return null;
-  return { id: msg.id, env: wireEnv(msg.env), stale: msg.env?.error?.code === "stale" };
-}
-/** S081: the executor's word that it took the request and is carrying it out (sent before the work, the envelope follows). */
-export const makeWorking = ({ id, n, to }) => ({ k: KIND.wip, id, n, to });
-/** Requester side: is this tcwip about one of my pending requests? The same trust as a reply: a GM sender, the matching nonce. -> the id or null */
-export function acceptWorking(msg, { me, pending, senderIsGM }) {
-  if (!isObj(msg) || msg.k !== KIND.wip || msg.to !== me || !senderIsGM) return null;
-  const p = pending.get(msg.id);
-  return p && p.nonce === msg.n ? msg.id : null;
-}
-export const makeRequest = ({ id, nonce, mod, combat, rev, req }) => ({ k: KIND.req, id, n: nonce, proto: PROTO, mod, combat, rev, req });

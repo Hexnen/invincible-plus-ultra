@@ -68,14 +68,10 @@ eq([R.normalize({ op: "nextRound" }).code, R.normalize({ op: "start" }).code, R.
 
 /* ---- replies */
 {
-  const pending = new Map([["7ab", { nonce: "N" }]]);
-  const res = { k: "tcres", id: "7ab", n: "N", to: "p1", env: { ok: true, changed: true, inst: "a1", state: { secret: 1 } } };
-  eq(R.acceptReply(res, { me: "p1", pending, senderIsGM: false }), null, "a reply from a non-GM sender is ignored");
-  eq(R.acceptReply({ ...res, n: "guess" }, { me: "p1", pending, senderIsGM: true }), null, "wrong nonce");
-  eq(R.acceptReply({ ...res, to: "p2" }, { me: "p1", pending, senderIsGM: true }), null, "addressed to somebody else");
-  eq(R.acceptReply({ ...res, id: "zzz" }, { me: "p1", pending, senderIsGM: true }), null, "not pending");
-  eq(R.acceptReply(res, { me: "p1", pending, senderIsGM: true }), { id: "7ab", env: { ok: true, changed: true, inst: "a1" }, stale: false }, "accepted; the envelope never carries state");
-  eq(R.acceptReply({ ...res, env: R.bad("stale") }, { me: "p1", pending, senderIsGM: true }).stale, true, "a stale answer is flagged (the requester waits 900 ms for a better one)");
+  /* stage 3: the answer is the rpc query's own result (only the asked user's page answers it, Foundry F2): what is left to check here is
+     the envelope itself */
+  eq(R.wireEnv({ ok: true, changed: true, inst: "a1", state: { secret: 1 } }), { ok: true, changed: true, inst: "a1" }, "the envelope never carries state");
+  eq(R.wireEnv(R.bad("interrupted")).error.code, "interrupted", "stage 3: an executor page that stopped mid-request answers interrupted (a listed code)");
   eq(R.wireEnv({ ok: false, error: { code: "made-up", key: "<img>" } }).error, { key: "ITAC.err.internal", code: "internal", params: {} }, "an unknown error code never reaches a client as a key");
   eq(R.wireEnv(null).error.code, "internal", "no envelope: internal");
   for (const c of R.RELAY_CODES) eq(R.bad(c).error.key, `ITAC.err.${c}`, `error key of ${c}`);

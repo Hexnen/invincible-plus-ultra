@@ -3,9 +3,13 @@
    scribe believes. A payload `userId` is used ONLY when the server id is missing, and then the request is "untrusted": no staff rights, no GM-only notes, no absorb,
    ownership from the explicit actor ownership table only (a GM role does not count). Every entry that arrives through the relay is flagged `rel` (never the scribe's own
    plain entry); the payload time is clamped; senders have rate limits (notes: per user, per minute and day, and per actor per day).
-   Own message kinds ("ilreq" / "ilres") on the module channel: the base relay ignores them. OPTIONAL layer: while no GM is connected a player's own record calls are queued in
+   Stage 3 of the sync migration (Data/dev-shared/sync-primitives.md §12): the request is a moinen-sync S3 rpc ("invincible-plus-ultra.log", a Foundry user
+   query answered by the active GM's ACTING page, the scribe); the old "ilreq" / "ilres" messages are gone. The query's sender is the server's word, so every
+   relayed request is trusted now (the "untrusted" branch below stays for the tests' _runAs). The handler is idempotent (a record / note carries its rid, the
+   entry id follows from it; a redaction twice redacts once): a request whose scribe page crashed mid-way is asked again at the next one.
+   ALL CLIENTS MUST RUN THE SAME VERSION of the module. OPTIONAL layer: while no GM is connected a player's own record calls are queued in
    localStorage (ring buffer of 40, entries flagged approximate + relayed = unverified) and flushed when a GM is present. */
-import { role, bus } from "../sync-local.mjs";
+import { role, rpc } from "../sync-local.mjs";
 import * as E from "./events.mjs";
 import * as M from "./model.mjs";
 import * as CO from "./coalesce.mjs";
@@ -14,12 +18,11 @@ import * as Store from "./store.mjs";
 import * as P from "./prune.mjs";
 
 const MOD = E.MOD_ID;
-const CHANNEL = `module.${MOD}`;
+const RPC = "log";
 const TIMEOUT = 8000;
 const MAX_BYTES = 8192;
 const QUEUE_MAX = 40;
-let started = false, seq = 0;
-const pending = new Map(), seen = new Map();
+let started = false;
 
 export class LogError extends Error {
   constructor(code, params = {}) { super(`IPL.Err.${code}`); this.code = code; this.params = params; }
@@ -125,14 +128,18 @@ async function run(op, args, claimed, meta = {}) {
 }
 
 /* ------------------------------------------------------------------ client side */
-function send(op, args) {
-  return new Promise((resolve) => {
-    const id = `${game.user.id}:${++seq}:${Math.random().toString(36).slice(2, 6)}`;
-    const timer = setTimeout(() => { pending.delete(id); resolve({ ok: false, code: "relay" }); }, TIMEOUT);
-    pending.set(id, (env) => { clearTimeout(timer); resolve(env); });
-    const msg = { k: "ilreq", id, op, args, userId: game.user.id }, gmId = game.users.activeGM?.id;   // only the scribe (the active GM) reads it: players never get the args
-    try { if (gmId) game.socket.emit(CHANNEL, msg, { recipients: [gmId] }); else game.socket.emit(CHANNEL, msg); } catch { pending.delete(id); clearTimeout(timer); resolve({ ok: false, code: "relay" }); }
-  });
+/* the scribe's side of the rpc: only the active GM's acting page gets here (the library); a page that just became it starts its scribe first */
+async function onAsk(data, { sender }) {
+  if (!Scribe.isScribe()) await Scribe.evaluate().catch(() => false);
+  if (!Scribe.isScribe()) return { ok: false, code: "relay" };      // the log is switched off, or this page stopped being the writer: the asker keeps its entry
+  return run(data?.op, data?.args, sender?.id ?? null, { trusted: !!sender, via: "relay" });
+}
+let handled = false;
+/* the library asks only by a name it has a handler for (on this client too): registered at start, or by the first request before it */
+const handler = () => { if (!handled) { handled = true; rpc.handle(RPC, onAsk, { role: RPC, idempotent: true }); } };
+async function send(op, args) {
+  try { handler(); return await rpc.ask(RPC, { op, args }, { role: RPC, timeout: TIMEOUT }); }      // only the scribe (the active GM's acting page) runs it: players never get the args
+  catch (e) { const c = rpc.code(e); return { ok: false, code: c === "noWriter" || c === "notWriter" ? "noGM" : "relay" }; }
 }
 /** Perform op: locally when this client is the scribe, otherwise through the relay. Resolves to the result or rejects with LogError. */
 export async function request(op, args = {}) {
@@ -197,23 +204,7 @@ export async function flushQueue() {
 export function start() {
   if (started) return;
   started = true;
-  bus.on(async (msg, senderId) => {      // cleanup C6 (IPU-7): the module's one socket listener (sync-local.mjs)
-    if (!msg || typeof msg !== "object") return;
-    if (msg.k === "ilreq") {
-      if (!Scribe.isScribe()) return;
-      const real = typeof senderId === "string" && game.users.has(senderId) ? senderId : null;       // the server's word (second listener argument)
-      const who = real ?? String(msg.userId ?? "");
-      const sk = `${who}|${msg.id}`;
-      if (seen.has(sk)) return;
-      seen.set(sk, Date.now()); if (seen.size > 300) seen.delete(seen.keys().next().value);
-      const env = await run(msg.op, msg.args, who, { trusted: !!real, via: "relay" });
-      try { game.socket.emit(CHANNEL, { k: "ilres", id: msg.id, to: who, env }, { recipients: [who] }); } catch { game.socket.emit(CHANNEL, { k: "ilres", id: msg.id, to: who, env }); }
-    } else if (msg.k === "ilres" && msg.to === game.user.id) {
-      if (game.users.get(senderId)?.isGM !== true) return;                     // only a GM (the scribe) answers: a player's forged reply is dropped
-      pending.get(msg.id)?.(msg.env);
-      pending.delete(msg.id);
-    }
-  });
+  handler();      // stage 3 (IPU-6): the request is a user query (sync-local rpc)
   const kick = (ms) => setTimeout(() => flushQueue().catch(() => {}), ms);
   Hooks.on("userConnected", () => kick(2500));                 // the GM client needs a moment to elect itself scribe and baseline the actors
   Hooks.on("updateUser", (u, ch) => { if ("active" in ch && u.isGM) kick(2500); });

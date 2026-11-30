@@ -1,28 +1,103 @@
-/* scripts/sync-local.mjs -- cleanup C6 (2026-11-30): the module's ONE place for "am I the writer", "read a setting", "hear the socket",
-   "queue a write", "delete a key", "keep my hooks", "run at a start phase" and "this page's id". Every area asks here instead of carrying its own copy.
+/* scripts/sync-local.mjs -- the module's ONE place for "this page", "am I the writer", "ask the writer", "read a setting", "hear the socket",
+   "queue a write", "delete a key", "keep my hooks" and "run at a start phase". Built in cleanup C6 (2026-11-30) as the single point;
+   since stage 3 of the sync migration (2026-11-30, Data/dev-shared/sync-primitives.md §12) the multi-client parts are a thin adapter over
+   the vendored moinen-sync library (scripts/shared/sync/, never edited here: dev-shared/moinen-sync/sync.mjs):
+     page      S1: this page's identity and the ONE acting page of this user (the library's PageElection over the module socket).
+     role      S2: isWriter() = the active GM's ACTING page (no longer every tab of that GM: IPU-1 step 2); duty() for work a new writer
+               catches up on.
+     rpc       S3: a request to the writer over CONFIG.queries (replaces the four relays' own request / answer messages: IPU-6).
+   The rest (settings, the raw socket listener, the write queue and the deletion, scope, atPhase) is the C6 code, unchanged.
 
-   The names and shapes follow the moinen-sync primitives (Data/dev-shared/sync-primitives.md §4: S1 page, S2 role, S4 bus, S5 docWrite,
-   S9 settings, S10 scope), so the migration (stage M2) swaps THIS file for the vendored library and the callers stay. What each export does
-   TODAY is exactly what the copies it replaced did: no protocol change, no new behaviour. The differences to the library are listed per
-   export ("migration:"); they are behaviour changes (ZM) and belong to the migration, not to the cleanup.
+   ALL PAGES OF A TABLE MUST RUN THE SAME VERSION of this module: the requests travel as user queries now (old pages do not answer them)
+   and the pages of one user talk the library's page protocol on the module socket. Reload every client after an update.
 
-   Reads Foundry's globals only when called (never at import), so node checks load it with or without a fake `game`. */
+   Foundry vs node: in Foundry (a real socket.io socket: game.socket.io) the library is built with sync() at init (module.js calls
+   syncLib(): this file registers nothing at load). In the node checks (a
+   fake or no game) every page is alone (always acting), nothing touches the fake socket or the fake Hooks, and queries go straight to
+   CONFIG.queries of this very process (tests call the handlers with { user } themselves). Reads Foundry's globals only when called. */
 import { MOD } from "./util.mjs";
+import { sync, createPage, createModule } from "./shared/sync/index.mjs";
 
-/* ------------------------------------------------------------------ S1 page: this page's id */
-/** page.id: one random id per page load (8 base-36 characters), the id every area used to draw for itself (base relay request ids,
-    the tactics lead lease, the session award claims, the camera's operation tag, the scribe's tab election).
-    migration: page.id of S1 (randomID(16)); page.acting() replaces the two BroadcastChannel elections and tabLock (IPU-4, ZM). */
-export const page = Object.freeze({ id: Math.random().toString(36).slice(2, 10) });
+/** the roles this module asks for; every one is the active GM (one queue per role at the writer, as each relay had its own) */
+const ROLES = Object.freeze(["activeGM", "tactics", "log", "session", "base"]);
+const inFoundry = () => { const g = globalThis.game; return !!g?.socket?.io && typeof g.modules?.get === "function"; };
+
+let lib = null, nodeActing = null;
+/** the library's handles for this module (built once; in Foundry at init, see the bottom of this file) */
+export function syncLib() {
+  if (lib) return lib;
+  if (inFoundry()) lib = sync(MOD);
+  else {
+    const io = nodeIO();
+    const pg = createPage(io, { channel: null });
+    // node checks: a test may make this page "not acting" (_nodeActing) to see what a sibling tab does
+    const acting = () => (nodeActing === null ? true : nodeActing);
+    Object.assign(pg, { acting: async () => acting(), actingNow: acting, confirm: async () => acting() });
+    lib = createModule({ io, page: pg, ns: MOD, tickMs: 0 });
+  }
+  for (const r of ROLES) if (!lib.role.has(r)) lib.role.define(r, "activeGM");
+  return lib;
+}
+/** node checks only: null = alone and acting (the default); false = this page is a non-acting sibling; true = acting */
+export function _nodeActing(v) { nodeActing = v === null || v === undefined ? null : !!v; try { lib?.role.refresh(); } catch { /* not built */ } }
+
+/** the io of a node check: the fake game's users and user, CONFIG.queries, no socket, no hooks */
+function nodeIO() {
+  const g = () => globalThis.game;
+  return {
+    get userId() { return g()?.user?.id ?? g()?.userId ?? null; },
+    now: () => Date.now(), setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (t) => clearTimeout(t),
+    randomID: (n = 16) => { let s = ""; while (s.length < n) s += Math.random().toString(36).slice(2); return s.slice(0, n); },
+    serverNow: () => Date.now(), mono: () => globalThis.performance?.now?.() ?? Date.now(), online: () => true, sceneId: () => null,
+    deletion: () => docWrite.deletion(),
+    users: () => { const u = g()?.users; try { return !u ? [] : u.contents ? [...u.contents] : typeof u.values === "function" ? [...u.values()] : [...u]; } catch { return []; } },
+    user: (id) => { try { return g()?.users?.get?.(id) ?? null; } catch { return null; } },
+    socket: null, hooks: null, session: null, trace: null,
+    registerQuery: (name, fn) => { const C = (globalThis.CONFIG ??= {}); (C.queries ??= {})[name] = fn; },
+    query: async (userId, name, data, opts) => {
+      const u = g()?.users?.get?.(userId);
+      if (!u?.active) throw new Error(`User [${userId}] is not active`);
+      if (typeof u.query === "function") return u.query(name, data, opts);
+      throw new Error("timeout");      // a fake user nobody answers for
+    }
+  };
+}
+
+/* ------------------------------------------------------------------ S1 page */
+/** page: this page load (S1). id (the library's randomID(16)); acting() / actingNow(): the one acting page of this user (in doubt, during the
+    library's settle window of 1.5 s after load, actingNow() is false: do nothing, a duty catches up); confirm(): still acting, checked with a
+    round trip to the sibling pages right now (the fence before a write that must not happen twice, D20); onChange(fn); mark(options) /
+    isOwn(options): tag a document operation with this page (msPage) and know its echo. */
+export const page = Object.freeze({
+  get id() { return syncLib().page.id; },
+  acting: () => syncLib().page.acting(),
+  actingNow: () => { try { return syncLib().page.actingNow(); } catch { return false; } },
+  confirm: () => syncLib().page.confirm(),
+  stale: () => { try { return !!syncLib().page.stale?.(); } catch { return false; } },
+  onChange: (fn) => syncLib().page.onChange(fn),
+  mark: (options = {}) => syncLib().page.mark(options),
+  isOwn: (options) => { try { return syncLib().page.isOwn(options); } catch { return false; } }
+});
 
 /* ------------------------------------------------------------------ S2 role: the writer and the staff */
-/** role.isWriter(): this client is the active GM (Foundry's game.users.activeGM), on EVERY tab of that GM, as all seven copies did.
-    false when there is no game yet.
-    migration: role.isMine("activeGM") of S2 (one acting page of the active GM, IPU-1 step 2: ZM, stats/base/session write from one tab).
+/** role.isWriter(): this page is the active GM's ACTING page (stage 3, IPU-1 step 2: the C6 copy said yes on every tab of that GM).
+    false when there is no game yet. role.onWriterChange(fn): fn({ userId, mine }) when the writer or "this page writes" changed; off().
+    role.duty(name, { run, catchUp }): the library's S2 duty on one of ROLES (catchUp runs on the page that BECOMES the writer).
     role.isStaff(user): a GM or an assistant GM (false for no user). */
 export const role = Object.freeze({
-  isWriter() { try { return !!game.user?.isGM && game.users.activeGM?.id === game.user.id; } catch { return false; } },
+  isWriter() { try { return !!game.user?.isGM && game.users.activeGM?.id === game.user.id && page.actingNow(); } catch { return false; } },
+  onWriterChange(fn) { return syncLib().role.onChange("activeGM", fn); },
+  duty(name, spec) { return syncLib().role.duty(name, spec); },
   isStaff(u) { return !!u && (u.isGM === true || u.hasRole?.(CONST.USER_ROLES.ASSISTANT) === true); }
+});
+
+/* ------------------------------------------------------------------ S3 rpc: ask the writer */
+/** rpc.handle(name, fn, opts) / rpc.ask(name, data, opts): the library's S3 under the query name "<module id>.<name>" (opts.role: one of
+    ROLES). Errors are plain codes (Error#message): notPermitted, notWriter, noWriter, timeout, otherTab, interrupted, badRequest, ... */
+export const rpc = Object.freeze({
+  handle: (name, fn, opts) => syncLib().rpc.handle(name, fn, opts),
+  ask: (name, data, opts) => syncLib().rpc.ask(name, data, opts),
+  code: (e) => String(e?.message ?? e ?? "")
 });
 
 /* ------------------------------------------------------------------ S9 settings: one read, one watch */

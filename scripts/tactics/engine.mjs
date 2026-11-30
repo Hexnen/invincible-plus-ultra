@@ -3,8 +3,11 @@
    - nothing in a payload is believed: identity = the User object the caller resolved from the server's sender id (relay.mjs) or this
      very client's user, staff = that user's REAL role, ownership = the REAL ownership table of the combatant's actor; the request is
      whitelisted (relay-pure.normalize) and every field is checked again by the pure machines against the state as it is when applied;
-   - one request at a time on this client (Store.queue: staff before players), ONE state write per request; a request that reached
-     several tabs of the GM runs on one (Store.claim) and is deduplicated by its request id (`state.seen`);
+   - one request at a time on this client (Store.queue: staff before players), ONE state write per request, behind the fence of
+     store.mjs (stage 3 of the sync migration: only the active GM's ACTING page executes; a page that lost that role, or whose read
+     state was overwritten meanwhile, writes nothing); a request is deduplicated by its request id (`state.seen`);
+   - what OTHER clients are told (a roll request, the events on `tcev`) leaves only AFTER the state write: a roller is never asked for a
+     roll of an action that is not in the stored state yet, and a job stopped by the fence tells nobody anything (harness B2);
    - the pure director gets a live host: facts read from documents and the zones adapter, effects carried out on documents (actor
      fields, injuries, dice, roll requests, the map), the participants of the round, the card shuffle's random source;
    - the result of an engine roll is read from its chat message (author = the server's word) and fed back as a `roll` input;
@@ -91,7 +94,7 @@ function sendRoll(combat, e, again = 0) {
   if (mine) Gate.after(() => Sys.rollNow(req, labelOf, { force: again > 0 }).catch((err) => { console.warn(`${MOD} | tactics: roll dialog`, err); ui.notifications?.warn(t("ITAC.warn.rollDialog")); }));      // ANSC: thrown once the dice in the air on this client have landed (relay.mjs onRoll)
   else game.socket.emit(CHANNEL, { k: R.KIND.roll, to: e.users, req, ...(again > 0 ? { again } : {}) }, { recipients: e.users });      // D120: `again` = the same request once more (rollwatch-pure)
 }
-async function perform(combat, e) {
+async function perform(combat, e, after = null) {
   switch (e.t) {
     case "actor": {
       const actor = await fromUuid(e.uuid);
@@ -108,7 +111,7 @@ async function perform(combat, e) {
       try { const card = V.diceCard(e, MOD, t(`ITAC.dice.${String(e.why ?? "").split(":")[0]}`, {}, t("ITAC.dice.engine")), game.user?.name, () => ChatMessage.getWhisperRecipients("GM").map((u) => u.id)), mode = V.toMessageMode(card.mode, !!globalThis.CONFIG?.ChatMessage?.modes); const m = await ChatMessage.create(card.seal(await roll.toMessage(card.data, { create: false, ...mode })), { ipuTactics: true }); if (m?.id) op = { t: "message", id: m.id }; } catch { /* the faces count; the card is a courtesy */ }   // D95: Roll#toMessage hands no document options on: the card is created here, with the engine's mark
       return { result: faces, op };
     }
-    case "rollRequest": sendRoll(combat, e); return {};
+    case "rollRequest": if (after) after.push(() => sendRoll(combat, e)); else sendRoll(combat, e); return {};      // B2 (stage 3): sent once the state that owes the roll is written (run)
     case "defeated": { const cb = combat.combatants.get(e.combatant); if (!cb) return e.undo ? { ok: false, reason: "gone" } : {}; const from = cb.defeated === true; if (from !== (e.on === true)) await cb.update({ defeated: e.on === true }, { ipuTactics: true }); return e.undo || from === (e.on === true) ? {} : { op: { t: "defeated", combatant: cb.id, from, to: e.on === true } }; }      // FXP (D163)
     case "zones": {                                                                        // one write of the map; the journal keeps the inverse it returned
       const r = await Zones.perform(e);
@@ -130,9 +133,9 @@ async function perform(combat, e) {
     default: return {};
   }
 }
-/** the host of director-pure.mjs for one combat */
-const hostFor = (combat) => ({
-  facts: () => makeFacts(combat), perform: (e) => perform(combat, e), now: () => Date.now(),
+/** the host of director-pure.mjs for one combat; `after`: the sends to other clients, held until the state write (run) */
+const hostFor = (combat, after = null) => ({
+  facts: () => makeFacts(combat), perform: (e) => perform(combat, e, after), now: () => Date.now(),
   setting: (key) => settings.get(`${MOD}.${key}`),      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
   /* `warn` (D90): a failure the engine contained (a step that threw, an inverse the documents refused): the fight goes on, the console keeps the trace */
   parts: () => Sys.participants(combat), rng, sceneFacts: () => Sys.sceneFacts(combat), warn: (what, err, more) => { try { console.warn(`${MOD} | tactics: ${what} failed`, more ?? {}, err); } catch { /* no console */ } },
@@ -154,26 +157,27 @@ function publish(combat, state, events) {
 }
 
 /* ------------------------------------------------------------------ one input through the director */
-function run(combatRef, input, { claimKey = null, low = false, lead = false } = {}) {
+function run(combatRef, input, { low = false } = {}) {
   return Store.queue(async () => {
-    let busy = null;
+    const after = [];      // B2: the roll requests to other clients, sent after the state write
     try {
-      if (!Store.iAmExecutor()) return bad("noGM");
+      if (Store.iAmExecutor()) await Store.settled();          // stage 3: the first job after a takeover lets the old executor's last write land
       const combat = Store.combatOf(combatRef);
-      if (!combat) return bad("gone");
-      if (claimKey && !(await Store.claim(combat, claimKey))) return { ok: true, changed: false, dup: true };
-      if (!claimKey && lead) await Store.takeLead(combat);      // hunt-r4: a local click makes this tab the combat's lead; hunt-r5: awaited, and it waits for a job the old lead tab is still running
-      Store.jobStart(combat.id); busy = combat.id;            // hunt-r5: the other tabs of this browser know this tab is mid-job on this combat (takeLead waits for it)
+      if (!Store.iAmExecutor() || !combat) return bad(combat ? "noGM" : "gone");
       const { state, log } = Store.read(combat);
-      const out = await D.handle({ state, log }, input, hostFor(combat));
-      /* D90: the effects are on the documents by now. A state write that is rejected must not read as "nothing happened": the answer says `partial` */
+      const out = await D.handle({ state, log }, input, hostFor(combat, after));
+      /* D90: the effects are on the documents by now. A state write that is rejected must not read as "nothing happened": the answer says `partial`.
+         Stage 3 (B3): still the acting page, and nobody wrote the state since it was read? Else write nothing, tell nobody (store.fence) */
+      const stop = out.changed ? await Store.fence(combat, state?.rev) : null;
+      if (stop) { console.warn(`${MOD} | tactics: the state was not written (${stop})`); return { ...bad("interrupted", { reason: stop }), partial: true }; }
       if (out.changed) { try { await Store.write(combat, out.state, out.log !== log ? out.log : undefined); } catch (err) { console.warn(`${MOD} | tactics: the state could not be written`, err); return { ...bad("internal", { msg: String(err?.message ?? err).slice(0, 80) }), partial: true }; } Summons.syncCopies(combat, out.state); }
+      for (const send of after) { try { send(); } catch (err) { console.warn(`${MOD} | tactics: roll request`, err); } }
       publish(combat, out.state ?? state, out.events);
       return out.env ?? { ok: true, changed: !!out.changed };
     } catch (err) {
       console.warn(`${MOD} | tactics request failed`, err);
       return bad("internal", { msg: String(err?.message ?? err).slice(0, 80) });
-    } finally { if (busy !== null) Store.jobEnd(busy); }
+    }
   }, { low });
 }
 
@@ -190,7 +194,7 @@ export async function exec(user, combatRef, req, meta = {}) {
     if (!combat) return bad("gone");
     if (r.op === "start") r = { ...r, mode: S.MODES.includes(r.mode) ? r.mode : startMode(), opts: { ...startOpts(), ...(r.opts && typeof r.opts === "object" ? r.opts : {}) }, fight: S.makeFight(Date.now(), Math.random()), ...(Store.crewKept(combat) ? { crew: Store.crewKept(combat) } : {}) };      /* FXP (D161): the seats kept by a stop */      // H3-1: the fight's tag is the executor's, never the asker's
     const rid = meta.rid ?? R.makeRid(user.id, `l${++ctr}${Math.random().toString(36).slice(2, 6)}`);
-    return await run(combat.id, { t: "req", user: { id: user.id, staff }, rid, req: r }, { claimKey: meta.claim ?? (meta.via === "relay" && r.op !== "preview" ? `q:${rid}` : null), low: !staff, lead: meta.via !== "relay" && r.op !== "preview" });      // hunt-r3: meta.claim = a key every tab of this GM computes alike (the roster run)      // a preview only reads: no claim, no write of the combat per question
+    return await run(combat.id, { t: "req", user: { id: user.id, staff }, rid, req: r }, { low: !staff });      // stage 3: one page executes (no claim per request any more)
   } catch (err) {
     console.warn(`${MOD} | tactics request failed`, err);
     return bad("internal", { msg: String(err?.message ?? err).slice(0, 80) });
@@ -209,12 +213,12 @@ function onRollMessage(message, { again = false, late = false } = {}) {
       /* D120: the roller can be faster than this client's own write of the state that asked for the roll (the request leaves during the
          run, the state is written at its end): the action is not in the stored state YET. Looked at once more when the queue is through. */
       if (!late) Store.queue(async () => null).then(() => onRollMessage(message, { again, late: true })).catch(() => {});
-      return;                                                                                   // (an edit of an old roll card, its action long over, costs no claim write)
+      return;                                                                                   // (an edit of an old roll card, its action long over, is nothing)
     }
     const key = `r:${r.messageId}:${r.pushed}:${r.pushable ? 1 : 0}:${r.sixes}`;
     if (doneRolls.has(key) && !again) return;
     doneRolls.add(key); if (doneRolls.size > 400) doneRolls.delete(doneRolls.values().next().value);
-    run(combat.id, { t: "roll", ...r }, { claimKey: key });
+    run(combat.id, { t: "roll", ...r });
   } catch (err) { console.warn(`${MOD} | tactics: roll message`, err); }
 }
 /* D120: THE ROLL WATCH (rollwatch-pure.mjs): a roll still owed whose answer is in the chat is fed in again; one with no answer is asked
@@ -228,8 +232,7 @@ export function watchRolls(now = Date.now()) {
     const done = [];
     for (const combat of game.combats ?? []) {
       const state = Store.stateOf(combat), msgOf = (rid) => byRid.get(`${combat.id}|${rid}`) ?? null;
-      if (!state?.stack?.length || !Store.isLead(combat)) continue;                            // hunt-r4: one tab of the GM watches (a resend would throw the roll in every tab)
-      if (!Store.ownsLead(combat)) { Store.claimForWatch(combat); continue; }                   // hunt-r5: nobody leads it live (none yet, a dead or idle lead tab): one tab claims, its watch runs from the next tick
+      if (!state?.stack?.length) continue;                                                     // stage 3: only the acting page of the GM gets here (iAmExecutor), so a resend is thrown once
       for (const a of RW.plan(state, now, { messageFor: (rid) => msgOf(rid)?.id ?? null, readFor: (rid) => (msgOf(rid) ? Sys.readRollMessage(msgOf(rid)) : null), memo: watchMemo })) {
         if (a.do === "feed") onRollMessage(msgOf(a.rid), { again: true });
         else {
@@ -255,7 +258,7 @@ export function scheduleRoster(combat) {
     clearTimeout(rosterTimers.get(combat.id));
     rosterTimers.set(combat.id, setTimeout(() => {
       rosterTimers.delete(combat.id);
-      if (Store.iAmExecutor() && Store.stateOf(Store.combatOf(combat.id))) exec(game.user, combat.id, { op: "roster" }, { via: "local", claim: `roster:${combat.id}:${Store.stateOf(Store.combatOf(combat.id))?.rev ?? 0}` });      // hunt-r3: every tab of the GM sets this timer: one runs the roster (claim by the state's revision), the others yield
+      if (Store.iAmExecutor() && Store.stateOf(Store.combatOf(combat.id))) exec(game.user, combat.id, { op: "roster" }, { via: "local" });      // stage 3: only the acting page of the GM sets this timer (the roster is idempotent: a new executor runs it again, see start)
     }, 60));
   } catch (e) { console.warn(`${MOD} | tactics roster`, e); }
 }
@@ -290,7 +293,11 @@ export function start() {
   started = true;
   Hooks.on("createChatMessage", (m) => onRollMessage(m));
   Hooks.on("updateChatMessage", (m) => onRollMessage(m));                                  // a push re-writes the message's roll
-  Hooks.on("updateCombat", (c, ch) => { if (ch?.flags?.[MOD]?.tactics?.lead !== undefined) Store.noteLead(c); }); try { globalThis.addEventListener?.("pagehide", () => Store.releaseLeads()); } catch { /* no page */ }      // hunt-r4: the lease's age counts from its arrival here; a closing tab gives it up
+  /* stage 3 (sync-primitives §12): a state write this page still had on its way when it stopped being the acting page is refused here (B3) */
+  Hooks.on("preUpdateCombat", (c, changes, options) => (Store.mayWriteState(changes, options) ? undefined : false)); Store.watchWriter();
+  /* B4: the page that BECOMES the executor (a new GM, a reload, a takeover of a crashed tab) brings every fight's roster in line with the
+     combatants as they are now and looks at the rolls still owed: a change made while nobody executed is not lost */
+  try { Store.duty("tactics", { catchUp: () => { for (const c of game.combats ?? []) if (Store.stateOf(c)) scheduleRoster(c); watchRolls(); } }); } catch (e) { console.warn(`${MOD} | tactics: executor duty`, e); }
   clearInterval(watchTimer); watchTimer = setInterval(() => watchRolls(), 2000); watchTimer?.unref?.();           // D120 (unref: a node check ends)
   Sys.warmUp().catch(() => {});
 }

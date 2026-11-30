@@ -136,7 +136,7 @@ export function status() {
   const s = Scribe.summary();
   return {
     version: VERSION, enabled: Store.enabled(), isScribe: s.on, scribe: game.users.activeGM?.name ?? null, user: game.user.name, readAccess: Store.readAccess(), scope: Store.scopeIds(),
-    transport: "channel", queued: Relay.queued(), queue: Relay.queueInfo(), ...s, folder: !!Store.logFolder(), journals: Store.allLogJournalIds().length
+    transport: "rpc", queued: Relay.queued(), queue: Relay.queueInfo(), ...s, folder: !!Store.logFolder(), journals: Store.allLogJournalIds().length
   };
 }
 export async function flush() { if (Scribe.isScribe()) await Scribe.drain(); }

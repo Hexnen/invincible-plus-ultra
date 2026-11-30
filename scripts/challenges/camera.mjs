@@ -29,7 +29,7 @@ const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").
 /* may this client run a shot for a change it made itself? hunt-r5: a userId names a USER, and one GM may have several tabs open: every tab of that
    user gets the same hook with the same userId. The pre* hooks below run only in the tab that SENT the change, so that tab notes the document ids
    and only it shoots (one glide, one HotPan relay; the dropping tab's hush covers its own shot). */
-const TAB = page.id, TAB_OPT = "ipuCamTab";      // cleanup C6 (IPU-3): this page's one id (sync-local.mjs page.id)
+const TAB_OPT = "ipuCamTab";      // cleanup C6 (IPU-3): this page's one id (sync-local.mjs page.id)
 const sentHere = new Map();        // document id -> ms until which a change this tab sent may still arrive (the tactics dice gate can hold it a while)
 const SENT_MS = 30000;
 const note = (...ids) => { const until = Date.now() + SENT_MS; for (const id of ids) if (id) sentHere.set(id, until); if (sentHere.size > 200) for (const [k, v] of sentHere) if (v < Date.now()) sentHere.delete(k); };
@@ -40,14 +40,14 @@ export function track() {
   if (tracking) return;
   tracking = true;
   const me = (userId) => !!game.user?.isGM && userId === game.user.id;
-  Hooks.on("preCreateToken", (td, _d, o, userId) => { if (!me(userId)) return; note(td?.id ?? _d?._id); try { if (o && typeof o === "object") o[TAB_OPT] = TAB; } catch { /* frozen */ } });   // a new token has no id yet: the operation carries this tab's tag
+  Hooks.on("preCreateToken", (td, _d, o, userId) => { if (!me(userId)) return; note(td?.id ?? _d?._id); try { if (o && typeof o === "object") o[TAB_OPT] = page.id; } catch { /* frozen */ } });   // a new token has no id yet: the operation carries this tab's tag
   Hooks.on("preUpdateToken", (td, _c, _o, userId) => { if (me(userId)) note(td?.id); });
   Hooks.on("preDeleteToken", (td, _o, userId) => { if (me(userId)) note(td?.id); });
   Hooks.on("preUpdateActor", (actor, _c, _o, userId) => { if (me(userId)) note(actor?.id, actor?.isToken ? actor.token?.id : null); });
   Hooks.on("preUpdateActorDelta", (delta, _c, _o, userId) => { if (me(userId)) note(delta?.parent?.id); });   // an unlinked token's synthetic actor
 }
 function mine(userId, ...ids) { return !!game.user?.isGM && userId === game.user.id && (!tracking || sent(ids)); }
-const mineOpt = (userId, o, ...ids) => mine(userId, ...ids) || (!!game.user?.isGM && userId === game.user.id && o?.[TAB_OPT] === TAB);
+const mineOpt = (userId, o, ...ids) => mine(userId, ...ids) || (!!game.user?.isGM && userId === game.user.id && o?.[TAB_OPT] === page.id);
 function usable(td) {
   if (mode() === "off" || reduced()) return false;
   if (!canvas?.ready || !canvas.scene || td?.parent !== canvas.scene) return false;

@@ -181,14 +181,12 @@ for (const u of S.GRANT_UNITS.filter((x) => !["A", "B", "full", "quick"].include
 
 /* ================================================================== S081: the executor says it took a request; the requester then waits for the work */
 {
-  const pending = new Map([["7ab", { nonce: "n1" }]]);
-  const wip = R.makeWorking({ id: "7ab", n: "n1", to: "p1" });
-  eq([wip.k, R.acceptWorking(wip, { me: "p1", pending, senderIsGM: true })], ["tcwip", "7ab"], "S081: a working word for my pending request is taken");
-  eq([R.acceptWorking(wip, { me: "p1", pending, senderIsGM: false }), R.acceptWorking({ ...wip, n: "zz" }, { me: "p1", pending, senderIsGM: true }), R.acceptWorking(wip, { me: "p2", pending, senderIsGM: true })], [null, null, null], "S081: only from a GM, with the nonce, to me");
+  /* stage 3 of the sync migration: no "working" word any more. The rpc waits the working limit for the executor's answer; a dead executor
+     page is told by the library (D17 / D31: interrupted) and no GM at once (noWriter -> noGM), so the long wait never stands for "no GM" */
   ok(R.LIMITS.working > R.LIMITS.timeout, "S081: the work may take longer than the wait for a GM");
   const rs = src("./relay.mjs");
-  ok(rs.indexOf("R.makeWorking(") > 0 && rs.indexOf("R.makeWorking(") < rs.indexOf("await Engine.exec(game.users.get(a.user.id)"), "S081: the executor sends it before carrying the request out");
-  ok(/R\.acceptWorking\(/.test(rs) && /working: \(\) =>/.test(rs), "S081: the requester's timer moves on to the working limit");
+  ok(/rpc\.ask\(RPC,.*timeout: R\.LIMITS\.working/.test(rs), "S081: the requester waits the working limit for the answer");
+  ok(/"noWriter".*R\.bad\("noGM"\)/.test(rs) && /"interrupted".*R\.bad\("interrupted"\)/.test(rs), "S081: no GM and a crashed executor page answer at once, not at the limit");
 }
 
 /* ================================================================== S087: a word tooltip is text, not markup (Foundry reads data-tooltip as HTML) */

@@ -1,6 +1,6 @@
 /* Activity log: entry point (phase L3, no UI). start() is called from a guarded dynamic import at the tail of scripts/module.js: registers the settings (init), hides the
    log journals in the sidebar, attaches api.log (ready), starts the relay and elects the scribe (the active GM client). Spec 7. */
-import { atPhase } from "../sync-local.mjs";
+import { atPhase, role } from "../sync-local.mjs";
 import * as E from "./events.mjs";
 import * as Store from "./store.mjs";
 import * as Scribe from "./scribe.mjs";
@@ -76,6 +76,7 @@ export function start(phases = {}) {
         const re = () => setTimeout(() => Scribe.evaluate().catch(() => {}), 600);
         Hooks.on("userConnected", re);
         Hooks.on("updateUser", (u, ch) => { if ("active" in ch) re(); });
+        try { role.onWriterChange(() => re()); } catch (e) { console.warn(`${MOD} | log: writer watch`, e); }      // stage 3: another page of the GM took over (or gave up) the writing
         /* hunt-r4: the journals' read access is a per-user list built from the users there are: a user created or changing role later is added on the scribe */
         let rt = 0;
         const reAccess = () => { clearTimeout(rt); rt = setTimeout(async () => { if (Scribe.isScribe()) for (const a of game.actors) if (Scribe.state.states.has(a.id)) await Store.reconcile(a).catch(() => {}); }, 600); };

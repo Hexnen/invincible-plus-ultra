@@ -54,7 +54,7 @@ globalThis.ChatMessage = { create: async (data, opts) => { chatMade.push({ data,
 const Main = await import("./main.mjs");
 const Store = await import("./store.mjs");
 const Klass = await import("./combat-class.mjs");
-Store._setSettle(0);                                            // the claim of a relayed request does not wait in this check
+Store._setSettle(0);                                            // the first job after a takeover does not wait in this check
 const origWarn = console.warn; const warns = []; console.warn = (...a) => warns.push(a.map(String).join(" "));
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise((r) => setTimeout(r, 15)); };
 
@@ -103,17 +103,21 @@ eq(st().init.curMember, "cbH1", "the hero has the turn");
 
 const gmEvents = [], pubEvents = [];
 Hooks.on(`${MOD}.tacticsGm`, (e) => gmEvents.push(e)); Hooks.on(`${MOD}.tactics`, (e) => pubEvents.push(e));
-const fromPlayer = async (uid, req, id) => { const before = outbox.length; socketListener({ k: "tcreq", id, n: "nonce1", proto: 1, mod: "x", combat: "combat1", req }, uid); for (let i = 0; i < 100 && !outbox.slice(before).some((o) => o.msg.k === "tcres" && o.msg.id === id); i++) await new Promise((r) => setTimeout(r, 20)); return outbox.slice(before).find((o) => o.msg.k === "tcres" && o.msg.id === id) ?? null; };
+/* stage 3 of the sync migration: a player's request is a moinen-sync rpc, a Foundry user query (CONFIG.queries "<module>.tactics"); its
+   handler gets the server-stamped sender as `user` (Foundry's #handleUserQuery). The answer goes back to the asker alone, as the query's
+   result: { to, msg: { env } } keeps the shape of the old tcres here (null = no answer: the query was rejected) */
+const query = (uid, req, id) => CONFIG.queries[`${MOD}.tactics`]({ data: { proto: 1, mod: "x", combat: "combat1", req }, requestId: id, page: "pageP" }, { user: uid ? game.users.get(uid) : null, timeout: 1000 });
+const fromPlayer = async (uid, req, id) => { try { return { to: [uid], msg: { env: await query(uid, req, id) } }; } catch { return null; } };
 const rollMsg = (uid, tag, sixes, pushable = false) => ({ id: `m${++nid}`, author: { id: uid }, rolls: [{ options: { tactics: tag }, successCount: sixes, baneCount: 0, pushCount: 0, pushable }] });
 
 /* a player's declaration arrives over the socket */
 eq(await fromPlayer(null, { op: "declare", actor: "cbH1", decl: { action: "slugfest", targets: ["cbN1"] } }, "u0"), null, "a request without a server-supplied sender gets no answer and does nothing");
 let res = await fromPlayer("p2", { op: "declare", actor: "cbH1", decl: { action: "slugfest", targets: ["cbN1"] } }, "u1");
-eq([res.to, res.msg.env.error.code, res.msg.n], [["p2"], "notOwner", "nonce1"], "a foreign actor: refused, answered to the sender only, with the nonce");
+eq([res.to, res.msg.env.error.code], [["p2"], "notOwner"], "a foreign actor: refused, answered to the sender only (the query's own answer)");
 res = await fromPlayer("p1", { op: "declare", actor: "cbH1", decl: { action: "slugfest", targets: ["cbN1"] } }, "u2");
 eq([res.msg.env.ok, Object.keys(res.msg.env).includes("state"), st().stack.length, st().seen.includes("p1:u2")], [true, false, 1, true], "accepted: the envelope carries no state; the instance is in the flag; the request id is remembered");
-const dup = outbox.length; socketListener({ k: "tcreq", id: "u2", n: "nonce1", proto: 1, combat: "combat1", req: { op: "declare", actor: "cbH1", decl: { action: "slugfest", targets: ["cbN1"] } } }, "p1"); await settle();
-eq([outbox.length - dup, st().stack.length], [0, 1], "the same envelope again: ignored");
+const dup = outbox.length, again2 = await fromPlayer("p1", { op: "declare", actor: "cbH1", decl: { action: "slugfest", targets: ["cbN1"] } }, "u2"); await settle();
+eq([outbox.length - dup, st().stack.length, again2?.msg.env.ok], [0, 1, true], "the same request id again: run once (the library's answer of the first run), nothing new");
 eq(api.desk().cards.map((c) => [c.kind, c.about]), [["reaction", "cbN1"]], "the GM desk model shows the NPC's reaction card");
 ok(gmEvents.some((e) => e.type === "actionDeclared" && e.combat === "combat1") && pubEvents.some((e) => e.type === "actionDeclared"), "events on both hooks");
 ok(outbox.some((o) => o.msg.k === "tcev" && o.msg.ev.type === "actionDeclared" && o.to === null), "the public event is broadcast to everyone");
@@ -221,7 +225,7 @@ eq((await fromPlayer("p1", { op: "endTurn", actor: "cbH1", round: 1, slot: 0 }, 
   /* suspicion (bug hunt 1): an edit of an old roll card, its action long over, costs the executor no write at all */
   { const up0 = combat.update; let writes = 0; combat.update = async (...a) => { writes++; return up0(...a); };
     Hooks.callAll("updateChatMessage", rollMsg("p1", { inst: "a999", key: "attack", rid: "r1" }, 2)); await settle();
-    eq(writes, 0, "an old roll card that is edited (its instance is not on the stack) costs no claim write");
+    eq(writes, 0, "an old roll card that is edited (its instance is not on the stack) costs no write");
     combat.update = up0; }
   /* D98: the copy tokens of a deleted fight leave the scene; other fights' copies and real tokens stay */
   const Summons = await import("./summons.mjs");

@@ -7,7 +7,7 @@ import "./i18n/early-lang.mjs";   // FIRST: the client's language before the ini
 import { isLabel } from "./i18n/sys-labels.mjs";
 import "./letters-api.mjs";   // LETR: the comic sound-effect lettering engine (scripts/letters/, shared with moinen-maps): api.letters()
 import { MOD as MODULE_ID } from "./util.mjs";
-import { setting, docWrite } from "./sync-local.mjs";      // cleanup C6: the module's one settings read and deletion
+import { setting, docWrite, syncLib } from "./sync-local.mjs";      // cleanup C6: the module's one settings read and deletion; stage 3: the moinen-sync library
 import { loadAreas } from "./loader.mjs";      // cleanup C6 (IPU-18): the areas loaded after this script's own code
 import { reduced, stuntEsc, stuntTip, openablePortrait } from "./card-common.mjs";      // cleanup C7 (IPU-25): the helpers the chat-card parts share
 import { installDamageCard, installDamageUndo } from "./damage-undo.mjs";      // cleanup C7 (IPU-25): the "Damage taken" card and the undo ledger
@@ -44,6 +44,8 @@ function registerLegacyFlags() {
   }
 }
 Hooks.once("init", registerLegacyFlags);
+/* stage 3 of the sync migration (Data/dev-shared/sync-primitives.md §12): the page election starts at init, so its settle window is over by "ready" */
+Hooks.once("init", () => { try { syncLib(); } catch (e) { console.warn(`${MODULE_ID} | moinen-sync not started`, e); } });
 
 const experimental = () => {
   return !!setting(EXPERIMENTAL, false);      // cleanup C6 (IPU-10)

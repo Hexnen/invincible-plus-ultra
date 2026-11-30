@@ -2,9 +2,9 @@
    flags["invincible-plus-ultra"].tactics.state (spec 1.3): a write always replaces the whole value. The journal of the fight is a second
    JSON string next to it, tactics.log (spec 15), written only when it changed. Foundry delivers the document change to every client, so
    live sync and reconnect come free; every client reads through source.mjs tacticsState() (re-sanitised).
-   WRITER: only the executor (the active GM client, spec 1.1) writes, from engine.mjs: one job at a time on this client (queue), one
-   write per request. A request that reached several tabs of the executor runs on one of them (claim) and is deduplicated a second
-   time by its request id in `state.seen`. There is no blind retry of a lost write: the action engine carries out its effects on
+   WRITER: only the executor (the active GM's acting page, spec 1.1; stage 3: one page of that GM, see "ONE PAGE EXECUTES" below) writes,
+   from engine.mjs: one job at a time on this page (queue), one write per request, behind a fence. A request is deduplicated by its
+   request id in `state.seen` as well. There is no blind retry of a lost write: the action engine carries out its effects on
    documents while it runs, so running a request twice would apply them twice.
    Besides the flags, a write keeps the core documents in line (spec 3.3) so the core tracker and every module that reads combat.turns /
    combat.combatant stay right: Combatant.initiative = the card, flags.<module>.pos = the place inside a shared card, Combat.round, and
@@ -18,16 +18,11 @@ import * as J from "./journal-pure.mjs";
 import { tacticsState } from "./source.mjs";
 
 export const MOD = S.MOD_ID;
-export const SETTLE_MS = 150;
 export const HOOK = `${MOD}.tactics`;          // every client: one public event of a fight (spec 16), already filtered by the public view
 export const HOOK_GM = `${MOD}.tacticsGm`;     // executor only: every event, unfiltered (spec 16)
 export const UPDATE_OPT = { ipuTactics: true };
 
 const subs = subscribers("tactics subscriber failed", { check: true });      // cleanup C6 (IPU-13): util.mjs
-const TAB = page.id;      // cleanup C6 (IPU-3): this page's one id (sync-local.mjs page.id)
-let settleMs = SETTLE_MS;
-/** Test helper: how long a claim waits before it reads itself back. */
-export const _setSettle = (ms) => { settleMs = Math.max(0, Number(ms) || 0); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ------------------------------------------------------------------ settings, identity */
@@ -85,7 +80,7 @@ export async function write(combat, state, log = undefined) {
   if (!state) {
     const was = stateOf(combat), crew = was ? S.crewOf(was) : null;      // FXP (D161): the seats in the vehicles outlive the stop (the next start sits them again)
     if (!was) return;
-    await combat.update({ [`flags.${MOD}.tactics.state`]: "", [`flags.${MOD}.tactics.log`]: "", [`flags.${MOD}.tactics.claim`]: "", [`flags.${MOD}.tactics.lead`]: "", [`flags.${MOD}.tactics.crew`]: crew ? JSON.stringify(crew) : "", round: 0, turn: null }, { ...UPDATE_OPT });      // FXP (U180): not started any more: the tracker offers its begin again
+    await combat.update({ [`flags.${MOD}.tactics.state`]: "", [`flags.${MOD}.tactics.log`]: "", [`flags.${MOD}.tactics.claim`]: "", [`flags.${MOD}.tactics.lead`]: "",      /* claim / lead: left by the pre-stage-3 lease, cleared */ [`flags.${MOD}.tactics.crew`]: crew ? JSON.stringify(crew) : "", round: 0, turn: null }, { ...UPDATE_OPT });      // FXP (U180): not started any more: the tracker offers its begin again
     if (combat.combatants.size) await combat.updateEmbeddedDocuments("Combatant", all(), { ...UPDATE_OPT, turnEvents: false, diff: false });
     return;
   }
@@ -124,116 +119,51 @@ export function leaveWrite(c, key, add) {
   c.update({ [`flags.${MOD}.${key}`]: list }, { ...UPDATE_OPT }).catch(() => {}).finally(() => { if (leaving.get(k) === rec) leaving.delete(k); });
 }
 
-/** Single execution when several tabs of the executor receive the same request or see the same roll message.
-    hunt-r4: THE LEAD TAB. A claim per job let two tabs run two different jobs on one Combat at once (both read the state, the second whole-state
-    write dropped the first one's changes) and a claim for one key overwrote another key's claim in flight (both tabs yielded the job). Every
-    tab of the executor GM receives every relayed request, roll card and roster change, so ONE tab runs them all: the flag `tactics.lead` holds
-    "<tabId>|<ms>". The tab that holds a live lease runs every claimed job of that combat (refreshing the lease as it goes); the others yield.
-    With no live lease (none yet, its tab closed, idle past LEASE_MS) the tabs that receive a job contend: each writes itself, waits SETTLE_MS
-    and goes on only if the flag it reads back is its own. A lease's age is measured on THIS tab's clock from the moment this tab saw the value
-    (never another machine's clock). A local click on a tab makes that tab the lead (takeLead). -> true: this tab runs it */
-export const LEASE_MS = 20000, LEASE_REFRESH_MS = 5000, LEASE_MARGIN_MS = 3000;
-const leadSeen = new Map();      // combat id -> { v: the flag's value, at: this tab's ms when it first saw that value }
-/* hunt-r5: a lease that cannot belong to a live tab is no lease. The value is "<tab>|<ms>|<user id>": a lease of a user who is not the active GM
-   (the GM left, another GM took over) is void; a tab of this browser that said "bye" on its way out (tabs channel below) holds nothing. A value
-   met for the first time when it did NOT just arrive (this tab loaded, the flag was already there) is aged from its own stamp (the writer's
-   clock, capped at now): a lease a crashed tab left behind before this tab loaded does not read as fresh. */
-const goneTabs = new Set();
-const leaseVoid = (user, tab) => { if (tab && goneTabs.has(tab)) return true; try { return !!user && !!globalThis.game?.users && game.users.activeGM?.id !== user; } catch { return false; } };
-/** what this tab knows of a combat's lead: { v, tab, age (ms since this tab saw the value) } */
-export function leadOf(combat, now = Date.now(), { live = false } = {}) {
-  const v = String(flagsOf(combat)?.lead ?? ""), id = combat?.id ?? "";
-  const [tab = "", ms = "", user = ""] = v ? v.split("|") : [];
-  let seen = leadSeen.get(id);
-  if (!seen || seen.v !== v) {
-    const stamp = Number(ms), at = !live && !seen && Number.isFinite(stamp) && stamp > 0 ? Math.min(now, stamp) : now;
-    seen = { v, at }; leadSeen.set(id, seen); if (leadSeen.size > 50) leadSeen.delete(leadSeen.keys().next().value);
-  }
-  return { v, tab: leaseVoid(user, tab) ? "" : tab, age: now - seen.at };
+/** ONE PAGE EXECUTES (stage 3 of the sync migration, Data/dev-shared/sync-primitives.md §12). The executor is the active GM's ACTING page
+    (sync-local role.isWriter: the moinen-sync S1 election over the module socket), so every request, roll message, roster change and roll
+    watch of the GM runs on that one page. This replaces the hunt-r4 / hunt-r5 lead lease (`tactics.lead`, its claims, its age on this tab's
+    clock) and the tabs channel ("busy" / "idle" / "bye"): a crashed lead tab kept the lease for up to LEASE_MS (bughunt R5-01, R5-04; harness
+    B1: a player's request waited 120 s), and a frozen lead tab wrote its stale whole state over a newer one when it woke (harness B3).
+    What a page does now around its one state write (engine.run):
+    - settled(): the first job after this page BECAME the executor waits TAKEOVER_SETTLE_MS: the old executor's last write may still be on its
+      way (the server merges by path, the last write wins, no compare-and-set: sync-primitives F4), reading before it lands would drop it;
+    - fence(combat, rev): right before the write, (1) the page is still the acting page, checked NOW with a round trip to the GM's other
+      pages (page.confirm(), library D20: a page that was frozen or cut off learns here that a sibling took over), and (2) nobody wrote
+      the state since this job read it (its revision is still `rev`). Either fails: the job writes nothing (its effects on documents may
+      stand: the answer says so) and the roll watch / the asker's retry carries on at the acting page;
+    - a guard on preUpdateCombat (engine.start) refuses a state write of this page once it no longer acts (a write already on its way when the
+      page lost the role). */
+export const TAKEOVER_SETTLE_MS = 1000;
+let settleMs = TAKEOVER_SETTLE_MS, gainedAt = null, writeDelay = 0, onDelay = null;
+/** Test helper: how long the first job after a takeover waits (node checks: 0). */
+export const _setSettle = (ms) => { settleMs = Math.max(0, Number(ms) || 0); };
+/** Test helper (the live harness, sync-primitives §11): every state write of THIS page first waits `ms` (a slow page), BEFORE the fence, as a
+    page frozen or slowed while it computed would; onDelayed(ms) is told each time. 0 = off. */
+export const _setWriteDelay = (ms, onDelayed = null) => { writeDelay = Math.max(0, Number(ms) || 0); onDelay = typeof onDelayed === "function" ? onDelayed : null; };
+/** engine.start: from now on, note when this page becomes the executor */
+let watching = false;
+export function watchWriter() {
+  if (watching) return;
+  watching = true;
+  try { role.onWriterChange(({ mine }) => { gainedAt = mine ? Date.now() : null; }); } catch (e) { console.warn(`${MOD} | tactics: writer watch`, e); }
 }
-/** engine.mjs: a Combat update arrived (the lease's age counts from when this tab saw it) */
-export const noteLead = (combat) => { try { leadOf(combat, Date.now(), { live: true }); } catch { /* no combat */ } };
-/** -> true: no other tab holds a LIVE lead of `combat` (this tab holds it, nobody does, or the holder's lease ran out or is void): the roll
-    watch of that combat may run here. hunt-r5: the age counts, as in leaseStep, so a lead tab that died never switches the watch off for good */
-export const isLead = (combat) => { try { return leaseStep(leadOf(combat), TAB) !== "yield"; } catch { return false; } };
-/** -> true: this very tab holds the lead of `combat` (live or aged) */
-export const ownsLead = (combat) => { try { return leadOf(combat).tab === TAB; } catch { return false; } };
-/** hunt-r5: the roll watch found a combat nobody leads live: one claim (queued, one at a time per combat) makes one tab the lead; the watch of
-    that tab runs from its next tick (two tabs would both resend an owed roll) */
-const watchClaims = new Set();
-export function claimForWatch(combat) {
-  const id = combat?.id; if (!id || watchClaims.has(id)) return;
-  watchClaims.add(id);
-  queue(() => claim(combat, "watch"), { low: true }).catch(() => {}).finally(() => watchClaims.delete(id));
+/** before a job reads the state: the takeover settle (see above) */
+export async function settled() {
+  const left = gainedAt === null ? 0 : gainedAt + settleMs - Date.now();
+  if (left > 0) await wait(left);
 }
-/** pure: what a tab does with a lease it sees: "run" (its own, live), "yield" (another tab's, live) or "contend" */
-export function leaseStep(lead, tab) {
-  if (lead.tab === tab && lead.age < LEASE_MS - LEASE_MARGIN_MS) return "run";
-  if (lead.tab && lead.tab !== tab && lead.age <= LEASE_MS) return "yield";
-  return "contend";
+/** right before the state write: null = write; "otherTab" = this page no longer acts; "moved" = the state changed since `rev` was read */
+export async function fence(combat, rev) {
+  if (writeDelay > 0) { try { onDelay?.(writeDelay); } catch { /* the test's own */ } await wait(writeDelay); }
+  /* confirm() says false also on the round in which it DROPS a sibling that did not answer (a frozen or crashed tab): this page may still be
+     the acting one, so it asks again while it believes so (harness T2d: the acting page's own click was refused while its sibling slept) */
+  let ok = await page.confirm();
+  for (let i = 0; !ok && i < 2 && page.actingNow(); i++) ok = await page.confirm();
+  if (!ok) return "otherTab";
+  if ((stateOf(combat)?.rev ?? 0) !== (rev ?? 0)) return "moved";
+  return null;
 }
-const writeLead = (combat, v) => combat.update({ [`flags.${MOD}.tactics.lead`]: v }, { ...UPDATE_OPT });
-const myLease = () => { let u = ""; try { u = globalThis.game?.user?.id ?? ""; } catch { /* no game */ } return `${TAB}|${Date.now()}|${u}`; };
-export async function claim(combat, key) {
-  try {
-    const step = leaseStep(leadOf(combat), TAB);
-    if (step === "run") { if (leadOf(combat).age > LEASE_REFRESH_MS) await takeLead(combat); return true; }
-    if (step === "yield") return false;
-    await wait(Math.floor(Math.random() * Math.min(40, settleMs)));
-    const again = leaseStep(leadOf(combat), TAB), mine = myLease();
-    if (again !== "contend") return again === "run";
-    await writeLead(combat, mine);
-    await wait(settleMs);
-    return leadOf(combat).v === mine;
-  } catch (e) { console.warn(`${MOD} | tactics claim failed`, e); return false; }
-}
-/** a local click on this tab: this tab becomes the lead (no contention: the job is this tab's alone); refreshed as claim() does.
-    hunt-r5: awaited by engine.run before it reads the state. When ANOTHER tab held a live lease, that tab may be in the middle of a job on this
-    combat (it does not look at the lead again mid-job): the click waits until the tabs of this browser that said "busy" on this combat said
-    "idle" (capped), so the two whole-state writes never overlap. Once the new lead has landed the old tab yields every further job. */
-export async function takeLead(combat) {
-  try {
-    const l = leadOf(combat), held = leaseStep(l, TAB) === "yield";
-    if (l.tab !== TAB || l.age > LEASE_REFRESH_MS) { await writeLead(combat, myLease()); leadOf(combat); }
-    if (held) await othersIdle(combat.id);
-  } catch (e) { console.warn(`${MOD} | tactics lead failed`, e); }
-}
-/** best effort as the page goes: a lease this tab holds is given up, so another tab of the GM takes over at once */
-export function releaseLeads() {
-  try { tabsPost({ t: "bye" }); } catch { /* leaving anyway */ }
-  try { for (const c of game.combats ?? []) if (leadOf(c).tab === TAB) writeLead(c, "").catch(() => {}); } catch { /* leaving anyway */ }
-}
-
-/* hunt-r5: THE TABS CHANNEL. The tabs of this browser tell each other when they run a job on a combat ("busy" / "idle") and when they go
-   ("bye"); local only (BroadcastChannel), nothing crosses machines. engine.run marks the job; takeLead waits for the others' jobs. */
-const othersBusy = new Map();      // combat id -> Map(tab -> ms the job began)
-const BUSY_STALE_MS = 60000, IDLE_CAP_MS = 30000;
-let tabsChan = null;
-function tabsPost(msg) { try { tabsChan?.postMessage({ ...msg, tab: TAB }); } catch { /* channel closed */ } }
-function onTabs(m) {
-  if (!m || typeof m !== "object" || typeof m.tab !== "string" || m.tab === TAB) return;
-  if (m.t === "bye") { goneTabs.add(m.tab); if (goneTabs.size > 50) goneTabs.delete(goneTabs.values().next().value); for (const b of othersBusy.values()) b.delete(m.tab); return; }
-  if (typeof m.c !== "string") return;
-  const b = othersBusy.get(m.c) ?? new Map();
-  if (m.t === "busy") b.set(m.tab, Date.now()); else if (m.t === "idle") b.delete(m.tab);
-  if (b.size) othersBusy.set(m.c, b); else othersBusy.delete(m.c);
-}
-try { if (typeof BroadcastChannel !== "undefined") { tabsChan = new BroadcastChannel(`${MOD}.tactics-tabs`); tabsChan.onmessage = (e) => onTabs(e?.data); tabsChan.unref?.(); } } catch { tabsChan = null; }
-/** test helper: a message from another tab of this browser */
-export const _tabsMessage = (m) => onTabs(m);
-/** -> true: another tab of this browser is running a job on this combat now */
-export function busyElsewhere(id, now = Date.now()) {
-  const b = othersBusy.get(id); if (!b) return false;
-  for (const [tab, at] of b) if (now - at > BUSY_STALE_MS) b.delete(tab);
-  return b.size > 0;
-}
-async function othersIdle(id) {
-  await wait(settleMs);                                                                      // a job the old lead began just before our lead landed has said "busy" by now
-  const t0 = Date.now();
-  if (!busyElsewhere(id)) return;
-  while (busyElsewhere(id) && Date.now() - t0 < IDLE_CAP_MS) await wait(50);
-  await wait(settleMs);                                                                      // that job's state write reaches this tab too before it reads the state
-}
-/** engine.run: this tab runs a job on combat `id` now (jobStart) / no more (jobEnd) */
-export const jobStart = (id) => tabsPost({ t: "busy", c: String(id ?? "") });
-export const jobEnd = (id) => tabsPost({ t: "idle", c: String(id ?? "") });
+/** preUpdateCombat (engine.start): false = refuse this write (a state write of a page that no longer acts) */
+export const mayWriteState = (changes, options) => !(options?.ipuTactics && changes?.flags?.[MOD]?.tactics && "state" in changes.flags[MOD].tactics && !page.actingNow());
+/** the executor's S2 duty (sync-local role.duty on the "tactics" role): catchUp runs on the page that BECOMES the executor (engine.start) */
+export const duty = (name, spec) => role.duty(name, spec);

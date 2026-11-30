@@ -6,68 +6,32 @@ let n = 0, bad = 0;
 const ok = (c, m) => { n++; if (!c) { bad++; console.error("FAIL", m); } };
 const rd = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
-/* ---- tactics: the lead tab (store.mjs) ---- */
+/* ---- tactics: the executing page. hunt-r5 closed gaps of the lead lease (a dead lead tab, a lease of a GM who is not the active GM any
+   more, a local click while another tab is mid-job). Stage 3 of the sync migration (sync-primitives §12) replaced the lease: the executor
+   is the active GM's ACTING page (moinen-sync S1 / S2); the same three cases on the new mechanism ---- */
 const Store = await import("../tactics/store.mjs");
 Store._setSettle(0);
 const MOD = Store.MOD;
-const mkCombat = (id, lead = "") => { const c = { id, flags: { [MOD]: { tactics: { lead } } }, writes: 0 };
-  c.update = async (data) => { c.writes++; for (const [k, v] of Object.entries(data)) { const path = k.split("."); let o = c; for (const p of path.slice(0, -1)) o = o[p] ??= {}; o[path.at(-1)] = v; } return c; };
-  return c; };
+const { _nodeActing } = await import("../sync-local.mjs");
 {
-  /* a lease a crashed tab left behind before this tab loaded: aged from its own stamp, not "fresh at first sight" */
-  const now = Date.now();
-  const c = mkCombat("h5a", `deadtab|${now - Store.LEASE_MS - 5000}`);
-  ok(Store.leadOf(c, now).age > Store.LEASE_MS, "a lease met at load is aged from its stamp");
-  ok(Store.isLead(c), "a dead tab's expired lease does not switch the roll watch off");
-  ok(!Store.ownsLead(c), "... but this tab does not own it (the watch claims first, so one tab resends)");
-  ok(await Store.claim(c, "q:x") === true && Store.ownsLead(c), "a claim takes over the dead tab's lease at once");
-  ok(c.flags[MOD].tactics.lead.split("|").length === 3, "the lease names the user who holds it");
-}
-{
-  /* a value that ARRIVED live counts from its arrival (another machine's clock is not trusted then) */
-  const c = mkCombat("h5b");
-  Store.leadOf(c);
-  c.flags[MOD].tactics.lead = `othertab|${Date.now() - 10 * Store.LEASE_MS}`;
-  Store.noteLead(c);
-  ok(!Store.isLead(c) && await Store.claim(c, "q:y") === false, "a live lease update from another tab: this tab yields");
-  /* the tab said bye on the tabs channel: its lease is void */
-  Store._tabsMessage({ t: "bye", tab: "othertab" });
-  ok(Store.isLead(c) && await Store.claim(c, "q:z") === true, "a tab that said bye holds nothing: this tab claims");
-}
-{
-  /* a lease of a user who is not the active GM any more is void */
-  globalThis.game = { users: { activeGM: { id: "gmB" } }, user: { id: "gmB" } };
-  const c = mkCombat("h5c");
-  Store.leadOf(c);
-  c.flags[MOD].tactics.lead = `tabOfA|${Date.now()}|gmA`;
-  Store.noteLead(c);
-  ok(Store.isLead(c), "the lease of a GM who is not the active GM is void");
-  ok(await Store.claim(c, "q:w") === true && c.flags[MOD].tactics.lead.endsWith("|gmB"), "the new active GM's tab claims at once");
+  /* a GM who is not the active GM any more executes nothing, whatever page it is */
+  globalThis.game = { users: { activeGM: { id: "gmB" }, get: () => null }, user: { id: "gmA", isGM: true } };
+  ok(!Store.iAmExecutor(), "a page of a GM who is not the active GM does not execute");
+  game.user = { id: "gmB", isGM: true };
+  ok(Store.iAmExecutor(), "the new active GM's (acting) page executes at once");
+  /* a dead / frozen page: the library declares it gone and a sibling acts; the old page, if it wakes, fails its fence */
+  _nodeActing(false);
+  ok(!Store.iAmExecutor() && await Store.fence({}, 0) === "otherTab", "a page that is not the acting one neither executes nor writes");
+  _nodeActing(null);
+  /* a local click while a job of the old executor is still on its way: the new executor reads only after the takeover settle, and a job
+     whose read state was overwritten meanwhile writes nothing */
+  ok(await Store.fence({}, 3) === "moved", "a state written since the job read it is never overwritten whole");
   delete globalThis.game;
 }
-{
-  /* a local click while another tab of this browser runs a job on the combat: takeLead waits for it */
-  const c = mkCombat("h5d");
-  Store.leadOf(c);
-  c.flags[MOD].tactics.lead = `busytab|${Date.now()}`;
-  Store.noteLead(c);
-  Store._tabsMessage({ t: "busy", tab: "busytab", c: "h5d" });
-  ok(Store.busyElsewhere("h5d"), "the other tab's job is known");
-  let done = false;
-  const p = Store.takeLead(c).then(() => { done = true; });
-  await new Promise((r) => setTimeout(r, 120));
-  ok(!done && Store.ownsLead(c), "the click wrote the lead but waits while the old lead tab is mid-job");
-  Store._tabsMessage({ t: "idle", tab: "busytab", c: "h5d" });
-  await p;
-  ok(done && !Store.busyElsewhere("h5d"), "once that tab is idle the click runs");
-  const c2 = mkCombat("h5e");
-  const t0 = Date.now(); await Store.takeLead(c2);
-  ok(Date.now() - t0 < 100 && Store.ownsLead(c2), "no other lead: no wait");
-}
 const eng = rd("tactics/engine.mjs");
-ok(/if \(!claimKey && lead\) await Store\.takeLead\(combat\);/.test(eng), "engine.run awaits takeLead before reading the state");
-ok(/Store\.jobStart\(combat\.id\)/.test(eng) && /finally \{ if \(busy !== null\) Store\.jobEnd\(busy\); \}/.test(eng), "engine.run tells the other tabs it is mid-job");
-ok(/if \(!Store\.ownsLead\(combat\)\) \{ Store\.claimForWatch\(combat\); continue; \}/.test(eng), "the watch of a combat nobody leads live claims first");
+ok(/await Store\.settled\(\);/.test(eng) && eng.indexOf("await Store.settled()") < eng.indexOf("Store.read(combat)"), "engine.run waits the takeover settle before reading the state");
+ok(/Store\.duty\("tactics", \{ catchUp: /.test(eng), "the page that becomes the executor catches up (roster of every fight, the owed rolls)");
+ok(/Hooks\.on\("preUpdateCombat", \(c, changes, options\) => \(Store\.mayWriteState\(changes, options\) \? undefined : false\)\)/.test(eng), "a state write of a page that stopped acting is refused (preUpdateCombat)");
 
 /* ---- migrate-id: browser values of table (world) options only from the GM who migrates the world; the standalone splash skips, not blocks ---- */
 {
