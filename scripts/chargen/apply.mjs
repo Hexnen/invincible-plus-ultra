@@ -184,6 +184,16 @@ function fieldValues(state, skipTeam = false) {
   return f;
 }
 
+/** B1 (2026-11-30, ai-gen dev/ux-character-flow.md): a renamed hero renames its prototype token too (Talking Heads and
+ *  new tokens take that name), unless the token already had a name of its own (not the actor's old name, not empty).
+ *  The path joins the snapshot like every other field, so Undo restores the old token name. */
+function withTokenName(vals, actor) {
+  if (!vals?.name) return vals;
+  const cur = String(getp(actor?._source, "prototypeToken.name") ?? "").trim();
+  if (cur && cur !== String(actor?._source?.name ?? "").trim()) return vals;
+  return cur === vals.name ? vals : { ...vals, "prototypeToken.name": vals.name };
+}
+
 /* ------------------------------------------------------------------ item data builders */
 function baseItemData(doc, runId) {
   const d = doc.toObject();
@@ -376,7 +386,7 @@ async function applyLocked(actor, state, { confirmed = false, onStage: onStageRa
     const e = msg("Err", "NeedConfirm", { count: p.deletes.length, fields: p.overwrites.length, actor: actor.name });
     return { ...base, errors: [e, ...p.errors], message: e.message };
   }
-  const ops = p._ops, vals = p._vals;
+  const ops = p._ops, vals = withTokenName(p._vals, actor);
   const runId = p.runId;
   const flagPath = `flags.${MODULE_ID}.chargen`;
   const backupPath = `flags.${MODULE_ID}.chargenBackup`;

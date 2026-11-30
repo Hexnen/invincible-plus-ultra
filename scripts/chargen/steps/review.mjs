@@ -182,6 +182,22 @@ function codeBlock(ctx) {
     <p class="ipc-muted ipc-code-msg" id="ipc-code-msg" role="status">${!fresh && !ctx.data.codeMsg ? `${icon("fa-solid fa-triangle-exclamation")} ` : ""}${esc(ctx.data.codeMsg || t(fresh ? "IPC.Result.CodeHint" : "IPC.Result.CodeStale"))}</p>`;
 }
 
+/* ---------- 2026-11-30: next step after a new hero (moinens-ai-gen character flow, ai-gen dev/ux-character-flow.md §3.3) ---------- */
+/** moinens-ai-gen's character flow when it is there and this user may use it (GM). */
+const artFlow = () => (game.user?.isGM ? game.modules.get("moinens-ai-gen")?.api?.characterFlow ?? null : null);
+const plainText = (v) => String(v ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+/** The opening description of the hero's first portrait, from the applied sheet: name, role, powers, appearance (prompt
+    text for the image model, so the joining words are English; the GM edits it in the generate window). */
+export function artDescription(actor) {
+  const sys = actor?.system ?? {};
+  const powers = (actor?.items ?? []).filter((i) => i.type === "power").map((i) => i.name).filter(Boolean).slice(0, 5);
+  const parts = [[actor?.name, plainText(sys.role)].filter(Boolean).join(", ")];
+  if (powers.length) parts.push(`Powers: ${powers.join(", ")}`);
+  const look = plainText(sys.appearance);
+  if (look) parts.push(`Appearance: ${look}`);
+  return parts.filter(Boolean).join(". ").slice(0, 900);
+}
+
 function resultBlock(ctx) {
   const d = ctx.data, r = d.result;
   const warns = (r?.warnings ?? []).filter((w) => !String(w.key).startsWith("IPC.Rule."));
@@ -202,12 +218,14 @@ function resultBlock(ctx) {
       ${d.undoError ? `<p class="ipc-error" role="alert">${icon("fa-solid fa-triangle-exclamation")} ${esc(d.undoError)}</p>` : ""}
       ${codeBlock(ctx)}
       <div class="ipc-actions">
-        <button type="button" class="ipc-btn ipc-btn-primary" data-act="open-sheet" data-fk="open-sheet">${icon("fa-solid fa-id-card")} ${esc(t("IPC.Result.OpenSheet"))}</button>
+        ${artFlow() ? `<button type="button" class="ipc-btn ipc-btn-primary" data-act="art-next" data-fk="art-next" aria-describedby="ipc-art-note"${busy ? ' aria-disabled="true"' : ""}>${icon("fa-solid fa-image")} ${esc(t("IPC.Result.ArtNext"))}</button>` : ""}
+        <button type="button" class="ipc-btn${artFlow() ? "" : " ipc-btn-primary"}" data-act="open-sheet" data-fk="open-sheet">${icon("fa-solid fa-id-card")} ${esc(t("IPC.Result.OpenSheet"))}</button>
         <button type="button" class="ipc-btn" data-act="roll-another" data-fk="roll-another" aria-describedby="ipc-roll-note"${busy ? ' aria-disabled="true"' : ""}>${icon(d.rolling ? "fa-solid fa-spinner fa-spin-pulse" : "fa-solid fa-dice")} ${esc(t(d.rolling ? "IPC.Result.RollBusy" : "IPC.Result.Roll"))}</button>
         <button type="button" class="ipc-btn" data-act="share" data-fk="share" aria-describedby="ipc-share-note"${d.shared || d.sharing ? ' aria-disabled="true"' : ""}>${icon(d.shared ? "fa-solid fa-check" : "fa-regular fa-comment")} ${esc(t(d.shared ? "IPC.Result.Shared" : "IPC.Result.Share"))}</button>
         ${ctx.apply.hasUndo(ctx.actor) ? `<button type="button" class="ipc-btn" data-act="undo" data-fk="undo"${busy ? ' aria-disabled="true"' : ""}>${icon("fa-solid fa-rotate-left")} ${esc(t("IPC.Result.Undo"))}</button>` : ""}
         <button type="button" class="ipc-btn ipc-btn-quiet" data-act="close">${esc(t("IPC.Result.Close"))}</button>
       </div>
+      ${artFlow() ? `<p class="ipc-muted ipc-res-note" id="ipc-art-note">${esc(t("IPC.Result.ArtNote"))}</p>` : ""}
       <p class="ipc-muted ipc-res-note" id="ipc-roll-note">${esc(t("IPC.Result.RollNote"))}</p>
       <p class="ipc-muted ipc-res-note" id="ipc-share-note">${esc(t("IPC.Result.ShareNote"))}</p>
       ${d.rollError ? `<p class="ipc-error" role="alert">${icon("fa-solid fa-triangle-exclamation")} ${esc(d.rollError)}</p>` : ""}
@@ -387,6 +405,13 @@ export default {
         case "share": await doShare(ctx); break;
         case "copy-code": await copyCode(ctx, root); break;
         case "open-sheet": ctx.actor.sheet.render({ force: true }); break;
+        case "art-next": {   // the generate window opens with the sheet's description; the wizard has done its job and closes
+          const flow = artFlow();
+          if (!flow) break;
+          await flow(ctx.actor, { description: artDescription(ctx.actor) });
+          ctx.app.close({ force: true });
+          break;
+        }
         case "close": ctx.app.close({ force: true }); break;
         case "replan":
           await refreshPlan(ctx);
