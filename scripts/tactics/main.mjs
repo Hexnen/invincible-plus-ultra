@@ -18,6 +18,7 @@
      (a stored value, chosen()): a world that merely has the default is not nagged about a module it uses on purpose. The same rule
      holds for the note about the card initiative being switched off.
    Everything is in try / catch: a failure here must not break the tracker. */
+import { atPhase } from "../sync-local.mjs";
 import * as Store from "./store.mjs";
 import * as Relay from "./relay.mjs";
 import * as Engine from "./engine.mjs";
@@ -161,7 +162,7 @@ async function startRunning() {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", () => {
     try {
       if (game.system.id !== Sys.SYSTEM_ID) { setLive(false); return; }

@@ -3,6 +3,7 @@
      Maintenance  health, limits and the per-log manage rows (ui/maint-view.mjs)
    Opened from the module settings menu ("Table log"), a button in the Actors directory header (with an unseen badge), an optional unbound keybinding and
    api.log.open("all", {filters}). Staff only: a player gets a warning and nothing opens. The window never writes by itself. */
+import { role } from "../../sync-local.mjs";
 import * as E from "../events.mjs";
 import * as X from "../export.mjs";
 import * as Store from "../store.mjs";
@@ -15,7 +16,7 @@ import { MaintView } from "./maint-view.mjs";
 const MOD = E.MOD_ID;
 const ID = "ipl-table-log";
 const { ApplicationV2 } = foundry.applications.api;
-const isStaff = (u = game.user) => !!u && (u.isGM === true || u.hasRole?.(CONST.USER_ROLES.ASSISTANT) === true);
+const isStaff = (u = game.user) => role.isStaff(u);      // cleanup C6 (IPU-2); no user = this one
 const logApi = () => game.modules.get(MOD)?.api?.log ?? null;
 const offsetMin = () => -new Date().getTimezoneOffset();
 

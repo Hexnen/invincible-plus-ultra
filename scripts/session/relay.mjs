@@ -4,6 +4,7 @@
    is used for nothing but a log hint; a request whose server id is missing is "untrusted" and refused for every action (a session has no harmless action).
    The executor (gm.mjs) does the real work: whitelist, ownership, rate limit, size cap, reducer. Protocol number: ops-pure.PROTO (an older GM tab answers "stale").
    No GM connected: the call fails at once with noGM (no queue: a silently lost check is worse than a retry). */
+import { bus } from "../sync-local.mjs";
 import * as OP from "./ops-pure.mjs";
 import * as Store from "./store.mjs";
 import * as GM from "./gm.mjs";
@@ -47,7 +48,7 @@ function send(req) {
 export function start() {
   if (started) return;
   started = true;
-  game.socket.on(CHANNEL, async (msg, senderId) => {
+  bus.on(async (msg, senderId) => {      // cleanup C6 (IPU-7): the module's one socket listener (sync-local.mjs)
     if (!msg || typeof msg !== "object") return;
     if (msg.k === "ssreq") {
       if (!Store.iAmActiveGM()) return;

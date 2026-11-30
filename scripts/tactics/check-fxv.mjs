@@ -197,10 +197,10 @@ const answerAll = async (T) => { for (let i = 0; i < 12 && T.prompts().length; i
 /* ================================================================== Z36 (P8g-6): a surface start that fails half way leaves nothing on */
 {
   const s = src("ui/main.mjs"), a = s.indexOf("export function start() {"), b = s.indexOf("\n}\n", a), body = s.slice(a, b);
-  ok(/const Hooks = \{ on: \(hk, fn\) => \{ const id = globalThis\.Hooks\.on\(hk, fn\); offs\.push\(\(\) => globalThis\.Hooks\.off\(hk, id\)\)/.test(body), "Z36: inside start() every Hooks.on is start()'s own, which keeps the way to take it off");
+  ok(/const bag = scope\("tactics surfaces"\), keep = \(off\) => bag\.add\(off\);/.test(body) && /const Hooks = \{ on: \(hk, fn\) => bag\.on\(hk, fn\) \};/.test(body) && /const listen = \(el, ev, fn, o\) => bag\.listen\(el, ev, fn, o\);/.test(body),      /* cleanup C6: the kept list is sync-local's scope() */ "Z36: inside start() every Hooks.on is start()'s own, which keeps the way to take it off");
   eq([(body.match(/(?<![\w.])on\(/g) ?? []).length, (body.match(/(window|document)\.addEventListener\(/g) ?? []).length], [0, 0], "Z36: no hook or page listener of start() bypasses the kept list");
   ok(/keep\(Store\.subscribe\(schedule\)\)/.test(body) && /keep\(Zones\.onEvent\(moved\)\)/.test(body) && /keep\(\(\) => Mv\.setDragSurface\(null\)\)/.test(body), "Z36: the store, the map's events and the drag surface too");
-  ok(/catch \(e\) \{[\s\S]*for \(const off of offs\.reverse\(\)\)[\s\S]*Dock\.destroy\(\)[\s\S]*Desk\.destroy\(\)[\s\S]*started = false;/.test(body), "Z36: a failure takes them off, removes the half-built surfaces and lets a later start() try again");
+  ok(/catch \(e\) \{[\s\S]*bag\.dispose\(\);[\s\S]*Dock\.destroy\(\)[\s\S]*Desk\.destroy\(\)[\s\S]*started = false;/.test(body), "Z36: a failure takes them off, removes the half-built surfaces and lets a later start() try again");
 }
 
 /* ================================================================== Z22 (P9-13): without a map a chip out of reach is marked at once */

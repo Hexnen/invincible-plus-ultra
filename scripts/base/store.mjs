@@ -4,6 +4,7 @@
    (flags[...].base.team = the base actor id), members are derived. Ownership of the actor = who may edit (policy). No UI here.
    Why "vehicle": smallest data model of the system (health, type, a few numbers, no attributes / resolve / items logic), its own sheet class (so ours replaces it
    only for flagged actors through the native per-document sheet override flags.core.sheetClass), not touched by the party panel (superhero) or the challenges HUD (challenge). */
+import { role, docWrite } from "../sync-local.mjs";
 import * as P from "./pure.mjs";
 import { t } from "./lang.mjs";
 import { MOD } from "../util.mjs";
@@ -32,7 +33,7 @@ export class BaseError extends Error {
 export const bridge = { request: null };
 
 const clone = (o) => foundry.utils.deepClone(o);
-export const isStaff = (user = game.user) => !!user && (user.isGM === true || user.hasRole?.(CONST.USER_ROLES.ASSISTANT) === true);
+export const isStaff = (user = game.user) => role.isStaff(user);      // cleanup C6 (IPU-2): the module's one staff test (sync-local.mjs); no user = this one
 
 /* ------------------------------------------------------------------ resolve / read */
 /** A team base actor: world actor of the host type carrying the marker. */
@@ -263,11 +264,10 @@ export async function createLocal(opts = {}, by = game.user) {
 
 /** B13: Foundry v14 deprecates the legacy "-=key": null deletion syntax (removed in v16). Converts every such key of a document update (nested or dotted) to the ForcedDeletion operator. */
 export function modernDeletes(obj) {
-  const FD = globalThis.foundry?.data?.operators?.ForcedDeletion;
-  if (!FD || !obj || typeof obj !== "object" || Array.isArray(obj)) return obj;
+  if (!docWrite.hasDeletion() || !obj || typeof obj !== "object" || Array.isArray(obj)) return obj;      // cleanup C6 (IPU-9): the module's one deletion (sync-local.mjs)
   const out = {};
   for (const [k, v] of Object.entries(obj)) {
-    if (/(^|\.)-=[^.]+$/.test(k) && v === null) out[k.replace(/-=([^.]+)$/, "$1")] = new FD();
+    if (/(^|\.)-=[^.]+$/.test(k) && v === null) out[k.replace(/-=([^.]+)$/, "$1")] = docWrite.deletion();
     else out[k] = (v && typeof v === "object" && v.constructor === Object) ? modernDeletes(v) : v;
   }
   return out;

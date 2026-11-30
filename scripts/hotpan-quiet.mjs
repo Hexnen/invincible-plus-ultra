@@ -5,6 +5,7 @@
    error all go through it, client/applications/ui/notifications.mjs) and drops ONLY a notice whose text is exactly one of those hand-over
    messages. The texts are built at call time from Hot Pan's own localization (game.i18n "hot-pan.*", as its Config.localize does), so a
    language change or an edited translation keeps matching. Everything else passes through untouched (same this, args and return value). */
+import { setting, atPhase } from "./sync-local.mjs";
 import { MOD } from "./util.mjs";
 const HOTPAN = "hot-pan";
 const KEY = "hotpanQuiet";
@@ -19,7 +20,7 @@ const tr = (k) => { const l = globalThis.game?.i18n?.lang === "pl" ? "pl" : "en"
 
 let started = false;
 
-const enabled = () => { try { return game.settings.get(MOD, KEY) !== false; } catch { return true; } };
+const enabled = () => setting(KEY, true) !== false;      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 const loc = (key) => { try { const k = `${HOTPAN}.${key}`; return game.i18n.has(k) ? game.i18n.localize(k) : ""; } catch { return ""; } };
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, (c) => "\\" + c);
 
@@ -74,7 +75,7 @@ function registerSettings() {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", registerSettings);
   run("ready", install);
 }

@@ -1,5 +1,6 @@
 /* Activity log: entry point (phase L3, no UI). start() is called from a guarded dynamic import at the tail of scripts/module.js: registers the settings (init), hides the
    log journals in the sidebar, attaches api.log (ready), starts the relay and elects the scribe (the active GM client). Spec 7. */
+import { atPhase } from "../sync-local.mjs";
 import * as E from "./events.mjs";
 import * as Store from "./store.mjs";
 import * as Scribe from "./scribe.mjs";
@@ -44,7 +45,7 @@ function registerSettings() {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", () => {
     try {
       if (game.system.id !== "invincible") return;

@@ -3,6 +3,7 @@
    its first tool, api.stats and api.menu, and on the active GM's client the capture (and the catch-up of the chat written while no GM was
    connected). Nothing here costs a frame during play: the capture does a little work per event or chat card on one client, and the store
    writes at most once per 0.8 s; the other clients only mark their cache stale until the window is opened. */
+import { atPhase } from "../sync-local.mjs";
 import * as Store from "./store.mjs";
 import * as Capture from "./capture.mjs";
 import * as P from "./pure.mjs";
@@ -32,7 +33,7 @@ async function evaluate() {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", () => {
     try {
       if (game.system.id !== "invincible") return;

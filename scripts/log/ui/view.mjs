@@ -5,6 +5,7 @@
    `actorSource(actor)` builds one from api.log. View state (filters, density, expanded rows, scroll) lives in a STATE object kept per source key by the caller
    (`stateFor`), so a re-render of the host sheet never loses it. The view never writes anything itself: notes go through source.note (relay), annotate and
    redact through source.annotate / source.redact. Secrecy note: GM-only rows are hidden by this interface, they are NOT protected by it. */
+import { settings } from "../../sync-local.mjs";
 import * as E from "../events.mjs";
 import * as F from "../filter.mjs";
 import { t, tn } from "../lang.mjs";
@@ -21,7 +22,7 @@ const logApi = () => globalThis.game?.modules?.get(MOD)?.api?.log ?? null;
 const offsetMin = () => -new Date().getTimezoneOffset();
 
 /* ------------------------------------------------------------------ client settings (density, minor) */
-function clientSetting(key, fallback) { try { return game.settings.get(MOD, key); } catch { return fallback; } }
+function clientSetting(key, fallback) { return settings.get(`${MOD}.${key}`, fallback); }      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 function setClient(key, value) { try { game.settings.set(MOD, key, value); } catch { /* not registered */ } }
 
 /* ------------------------------------------------------------------ persisted view state (per source key) */
@@ -70,7 +71,7 @@ export function actorSource(actor) {
 
 /* ------------------------------------------------------------------ the view */
 export class LogView {
-  #ro = null; #unsub = null; #timer = null; #changeTimer = null; #io = null; #hooks = []; #seq = 0;
+  #ro = null; #unsub = null; #timer = null; #changeTimer = null; #io = null; #hooks = []; #offSetting = null; #seq = 0;
   constructor(source, state, opts = {}) {
     this.src = source; this.s = state; this.o = opts;
     this.id = uid("ipl");
@@ -92,7 +93,7 @@ export class LogView {
     this.#build();
     this.#unsub = source.subscribe((info) => this.#onChange(info));
     for (const hk of ["userConnected", "updateUser", "updateActor", `${MOD}.logQueue`]) { const fn = () => { if (hk === "updateUser" || hk === "updateActor") R.resetSentenceCache(); this.#renderBanner(); }; Hooks.on(hk, fn); this.#hooks.push([hk, fn]); }
-    { const fn = (setting) => { if (String(setting?.key ?? "").startsWith(`${MOD}.log`)) setTimeout(() => this.#load(false), 400); }; Hooks.on("updateSetting", fn); this.#hooks.push(["updateSetting", fn]); }   // switched off / read access changed
+    this.#offSetting = settings.watch(`${MOD}.log*`, () => setTimeout(() => this.#load(false), 400), { on: ["updateSetting"] });      // cleanup C6 (IPU-11, sync-local.mjs)   // switched off / read access changed
     this.#renderAll();
     setTimeout(() => { if (!this.destroyed) this.#load(true); }, 30);   // not rAF: a hidden browser tab never fires it
   }
@@ -126,6 +127,7 @@ export class LogView {
     this.scroller?.removeEventListener("scroll", this.#onScroll);
     for (const [hk, fn] of this.#hooks) Hooks.off(hk, fn);
     this.#hooks = [];
+    this.#offSetting?.(); this.#offSetting = null;
     this.el.remove();
   }
   /** Apply filters from outside (api.log.open): {cats, users, search, showMinor, preset, onlyMine}. */

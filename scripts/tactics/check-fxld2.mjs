@@ -414,7 +414,7 @@ for (const layer of ["screen", "tokens"]) {
   ok(solo !== null && solo <= 5000 + A.CAP + A.MARGIN, `N8: a missing seat delays the start by at most ${A.CAP} ms (${solo - 5000} ms)`);
   const m = src("../splash/main.mjs");
   ok(/hook\('createChatMessage', \(message\) => \{\s*try \{ if \(game\.system\.id === SYSTEM && readRoll\(message\) && visibleToMe\(message\)\) settled\(message\)/.test(m), "N8: every seat reports its dice, also one with the splash off");
-  ok(/await Beat\.start\(id, game\.user\.id, own, seatsFor\(message\)/.test(m) && /game\.socket\?\.on\?\.\(CHANNEL/.test(m), "N8: a real roll waits for the shared start (the module's socket)");
+  ok(/await Beat\.start\(id, game\.user\.id, own, seatsFor\(message\)/.test(m) && /bus\.on\(\(msg, senderId\) =>/.test(m) && /\bbus\b[^;]*from "\.\.\/sync-local\.mjs"/.test(m), "N8: a real roll waits for the shared start (the module's socket)");
 }
 
 /* ================================================================== N9: Polish copy */

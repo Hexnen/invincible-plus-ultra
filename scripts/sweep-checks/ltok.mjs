@@ -144,7 +144,8 @@ ck("F3 the surface asks after it marked the blow's loss (a later Hit of that blo
 /* G: wiring */
 const main = rd("../tokenreact/main.mjs"), store = rd("../tactics/store.mjs"), mod = rd("../module.js");
 ck("G1 the tactics hook names are the store's", store.includes("export const HOOK = `${MOD}.tactics`;") && store.includes("export const HOOK_GM = `${MOD}.tacticsGm`;") && main.includes("TAC_HOOK = `${MOD}.tactics`, TAC_HOOK_GM = `${MOD}.tacticsGm`"));
-ck("G2 module.js starts it with the recorded phases, guarded", /import\("\.\/tokenreact\/main\.mjs"\)\s*\.then\(\(react\) => react\.start\(\{ \.\.\.SPLASH_PHASES \}\)\)\s*\.catch/.test(mod));
+{ const L = await import("../loader.mjs"), e = L.AREAS.filter((a) => a.path === "./tokenreact/main.mjs");      // cleanup C6 (IPU-18): the loader's table
+  ck("G2 module.js starts it with the recorded phases, guarded", e.length === 1 && e[0].call === "start" && e[0].phases === true && /\bloadAreas\(SPLASH_PHASES\);/.test(mod) && /m\[a\.call\]\(\{ \.\.\.phases \}\)[\s\S]*\.catch\(/.test(mod)); }
 ck("G3 world space at the token, through the shared engine only", main.includes('space: "world", token: tok.document') && main.includes("at: follow(tok, plan, -1)") && main.includes('from "../letters/index.mjs"') && !/PIXI\.Text|createScrollingText/.test(main));
 ck("G4 a player never gets a hidden token", main.includes("staff || doc?.hidden !== true"));
 ck("G5 waits for the dice and the camera's blow", main.includes("Gate.after(") && main.includes("Moment.landing("));

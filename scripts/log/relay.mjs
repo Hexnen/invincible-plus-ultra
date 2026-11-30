@@ -5,6 +5,7 @@
    plain entry); the payload time is clamped; senders have rate limits (notes: per user, per minute and day, and per actor per day).
    Own message kinds ("ilreq" / "ilres") on the module channel: the base relay ignores them. OPTIONAL layer: while no GM is connected a player's own record calls are queued in
    localStorage (ring buffer of 40, entries flagged approximate + relayed = unverified) and flushed when a GM is present. */
+import { role, bus } from "../sync-local.mjs";
 import * as E from "./events.mjs";
 import * as M from "./model.mjs";
 import * as CO from "./coalesce.mjs";
@@ -23,7 +24,7 @@ const pending = new Map(), seen = new Map();
 export class LogError extends Error {
   constructor(code, params = {}) { super(`IPL.Err.${code}`); this.code = code; this.params = params; }
 }
-const isStaff = (u) => !!u && (u.isGM === true || u.hasRole?.(CONST.USER_ROLES.ASSISTANT) === true);
+const isStaff = role.isStaff;      // cleanup C6 (IPU-2)
 const ABSORB_TYPES = ["item.", "stat.", "team.", "upgrade.", "crate.", "member.", "card."];
 const ABSORB_MAX_MS = 6000;
 /** [allowed calls, window ms]. Staff are exempt. Change here only. */
@@ -196,7 +197,7 @@ export async function flushQueue() {
 export function start() {
   if (started) return;
   started = true;
-  game.socket.on(CHANNEL, async (msg, senderId) => {
+  bus.on(async (msg, senderId) => {      // cleanup C6 (IPU-7): the module's one socket listener (sync-local.mjs)
     if (!msg || typeof msg !== "object") return;
     if (msg.k === "ilreq") {
       if (!Scribe.isScribe()) return;

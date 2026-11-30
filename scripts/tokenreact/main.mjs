@@ -15,6 +15,7 @@
        wait for the 3D dice of a roll in flight (tactics/ui/dicegate.mjs) and the action camera's blow (moment.mjs), as the numbers over
        tokens always did; in a tactical fight these reactions take the numbers' place (owner.mjs).
    Never over a token this user does not see (hidden, out of sight, another scene). Every hook body is guarded: nothing here may throw. */
+import { setting, atPhase } from "../sync-local.mjs";
 import * as P from "./pure.mjs";
 import * as RG from "../impact-rungs.mjs";      // IMPCALL2: the second beat of one event (beatFrames)
 import * as Lay from "./layout.mjs";      // CROWDKO: clean places for a moment's lettering
@@ -89,7 +90,7 @@ let storyHeard = false;
 const struck = new Map();     // IMPCALL2: token id -> { step, until } a roll's impact landed on it (the splash's landing: targets + the table's step)
 let timer = 0;
 
-const get = (key, fallback) => { try { return game.settings.get(MOD, key); } catch { return fallback; } };
+const get = (key, fallback) => setting(key, fallback);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 const enabled = () => get(KEY.enabled, true) !== false;
 /* the language of the sound words: ONE for the world, chosen by the GM (FXLT2, ADVT2 2: each client lettered its own interface language,
    so the GM saw "TRRACH!" where the player saw "WHAMMM!" for one blow, and the different widths stood on different sides) */
@@ -1502,7 +1503,7 @@ export function start(phases = {}) {
   try {
     if (started) return true;
     started = true;
-    const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+    const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
     run("init", () => { try { registerSettings(); registerHooks(); } catch (err) { once(err); } });
     run("ready", () => { syncOwner(); if (canvas?.ready) rememberAll(); Clock.start(); });
     /* for a look from the console: api.tokenReact.test(token, { stat, from, to }) plays a change on this client alone */

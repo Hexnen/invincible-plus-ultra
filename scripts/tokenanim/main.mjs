@@ -22,6 +22,7 @@
      look (`_mmDead`) = nothing of ours lies (the map owns the body and the look).
    Settings (all the GM's, for the table; GMALL): world tokenAnimOn, world tokenAnimEvents (per event: animation, intensity), world tokenAnimMine
    (full / gentle / off). */
+import { setting, atPhase } from "../sync-local.mjs";
 import * as P from "./pure.mjs";
 import * as S from "./state.mjs";
 import { t } from "./lang.mjs";
@@ -43,7 +44,7 @@ const stats = { frames: 0, applied: 0, restored: 0, healed: 0, ms: 0, maxMs: 0 }
 const recent = [];             // the last reactions started on this seat (api state: live checks compare seats on the shared clock)
 
 const once = warnOnce(LOG, "a failure here never affects the canvas:");
-const get = (key, fallback) => { try { return game.settings.get(MOD, key); } catch { return fallback; } };
+const get = (key, fallback) => setting(key, fallback);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 export const worldOn = () => get(KEY.on, true) !== false;
 export const events = () => P.cleanEvents(get(KEY.events, null));
 export const mine = () => { const v = get(KEY.mine, "full"); return MINE.includes(v) ? v : "full"; };
@@ -303,7 +304,7 @@ export function start(phases = {}) {
   try {
     if (started) return true;
     started = true;
-    const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+    const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
     run("init", () => { try { registerSettings(); registerHooks(); } catch (err) { once(err); } });
     run("ready", () => {
       try { if (canvas?.ready && !known.size) lieScan("instant"); } catch (err) { once(err); }      // KODOWN: loaded after the scene was

@@ -23,6 +23,7 @@
    WHEN THE MESSAGE FIRES: updateCombat on every client (like combat/main.mjs), debounced, and only when combat.combatant really becomes the user's:
    no message while yze's initiative is null / being redrawn (yzeWaiting), de-duplicated per (combat id, round, combatant id), a new message only
    after the current combatant was someone else (or nobody) in between. */
+import { setting, scope, atPhase } from "../sync-local.mjs";
 import * as Msg from "./message.mjs";
 import * as Tray from "./tray.mjs";
 import { t } from "./lang.mjs";
@@ -37,7 +38,7 @@ const LOG = `${MOD} (turn) |`;
 const KEY = { message: "turnMessage", tray: "turnTray", confirm: "turnConfirm", askAll: "turnAskAll", gm: "turnGm", sound: "turnSound", playersEnd: "turnPlayersEnd" };
 
 let started = false, ready = false, down = false;
-const hookIds = [];
+const hookBag = scope("turn");      // cleanup C6 (IPU-12): every Hooks.on made here, so stop() can take them off (sync-local.mjs)
 const lastKey = new Map();      // combat id -> the (round:combatant) key last seen as the turn, or null (nobody / waiting)
 const quiet = new Set();        // combat ids where the user ticked "don't ask again" (session only)
 let pinned = null;              // { key, turnKey, at }: the character tab the user picked, valid while the turn stays where it was
@@ -45,7 +46,7 @@ const pinAt = (c) => (c ? `${c.id}|${c.round}` : "");   // sweep S092: a pin is 
 let model = null, askCtx = null, ending = false, busy = false, sock = null;
 let timer = 0, evalTimer = 0, raf = 0, waitAt = 0, ro = null;
 
-const get = (key) => { try { return game.settings.get(MOD, key); } catch { return undefined; } };
+const get = (key) => setting(key);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 const msgOn = () => get(KEY.message) !== false;
 const trayOn = () => get(KEY.tray) !== false;
 const gmOn = () => get(KEY.gm) === true;
@@ -346,9 +347,9 @@ async function relay(combat) {
 }
 
 /* ---------- hooks ---------- */
-function on(name, fn) { hookIds.push([name, Hooks.on(name, fn)]); }
+function on(name, fn) { hookBag.on(name, fn); }
 function registerHooks() {
-  if (hookIds.length) return;
+  if (hookBag.size) return;
   on("updateCombat", (combat, changes) => {
     schedule();
     if (changes && ("turn" in changes || "round" in changes || "active" in changes)) scheduleTurn();
@@ -409,7 +410,7 @@ function preview(name = "Preview Hero", entry = "") {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", () => {
     try {
       if (game.system.id !== SYSTEM) return;
@@ -421,7 +422,7 @@ export function start(phases = {}) {
 }
 
 export function stop() {
-  for (const [name, id] of hookIds.splice(0)) { try { Hooks.off(name, id); } catch { /* gone */ } }
+  hookBag.dispose();
   window.removeEventListener("resize", onResize);
   clearTimeout(timer); clearTimeout(evalTimer); cancelAnimationFrame(raf); raf = 0;
   ro?.disconnect(); ro = null;

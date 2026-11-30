@@ -3,6 +3,7 @@
    - MOD  = this module's id: settings live here (keys prefixed "splash", e.g. splashEnabled) and so does the module api.
    - FLAG = the OLD standalone module's id, kept ONLY as the flag namespace of message flags (flags['invincible-splash'].ev) and actor flags
             (flags['invincible-splash'].state), so rolls and heroes saved by the standalone module keep working. Do not rename it. */
+import { docWrite, bus, atPhase } from "../sync-local.mjs";
 import { buildEvent, sanitizeState, hashString, mulberry32, hueOf, inkAccent, fmtOdds, oddsText, oddsLabel, LBL, setLabels, SAYS, say, SFX_KEYS, sfxWord, holdFor, playsAfter, wordFits, ACTIONS, FAIL, SOFTFAIL, PUSHFAIL, PUSHPRE, WRECK, SHAPE_RANGE } from './logic.mjs';
 import { readRoll, classify, heroSpeaker, publicResolve } from './reader.mjs';
 import * as S from './splash.mjs';
@@ -145,8 +146,8 @@ function onReady() {
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => Stage.refreshArea(), 120); });
   Hooks.on('collapseSidebar', () => { setTimeout(() => Stage.refreshArea(), 60); setTimeout(() => Stage.refreshArea(), 500); });
   /* FXLD2 (ADVD2 8): each seat says when its dice stopped (beat.mjs); the module's own socket channel, a message kind of its own */
-  /* hunt-r3: a report speaks only for its sender (the server's sender id), never for another user */
-  try { game.socket?.on?.(CHANNEL, (msg, senderId) => { if (typeof senderId === 'string' && msg?.u !== senderId) return; if (msg?.k === BEAT_K && typeof msg.id === 'string' && typeof msg.u === 'string') Beat.note(msg.id, msg.u, Number(msg.at), Number(msg.x) || 0, msg.p2 === true, msg.h === true); else if (msg?.k === SHARE_K) Share.note(msg.id, msg.u, msg.r); }); } catch (e) { /* no socket: each seat starts on its own dice */ }
+  /* hunt-r3: a report speaks only for its sender (the server's sender id), never for another user. cleanup C6 (IPU-7): through the module's one socket listener (sync-local.mjs bus) */
+  try { bus.on((msg, senderId) => { if (typeof senderId === 'string' && msg?.u !== senderId) return; if (msg?.k === BEAT_K && typeof msg.id === 'string' && typeof msg.u === 'string') Beat.note(msg.id, msg.u, Number(msg.at), Number(msg.x) || 0, msg.p2 === true, msg.h === true); else if (msg?.k === SHARE_K) Share.note(msg.id, msg.u, msg.r); }); } catch (e) { /* no socket: each seat starts on its own dice */ }
   Clock.start();   // SYNC: the table's clock (the first pings now, so the first roll already has it)
   const api = { preview, resetState, clear: Stage.clearAll, impacts: Stage.impactLog };
   const mod = game.modules.get(MOD);
@@ -162,7 +163,7 @@ let started = false;
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run('init', () => {
     if (game.system.id !== SYSTEM) return;
     if (game.modules.get(STANDALONE)?.active) {
@@ -726,7 +727,6 @@ function preview(opts = {}) {
 async function resetState(actor) {
   actor ??= canvas?.tokens?.controlled?.[0]?.actor;
   if (!actor) return ui.notifications.warn('Select a token or pass an actor.');
-  const FD = foundry.data?.operators?.ForcedDeletion;   // v14: the legacy "-=key" deletion syntax is deprecated; ForcedDeletion where it exists
-  await actor.update(FD ? { [`flags.${FLAG}.state`]: new FD() } : { [`flags.${FLAG}.-=state`]: null });
+  await actor.update(docWrite.del(`flags.${FLAG}`, "state"));   // v14: the legacy "-=key" deletion syntax is deprecated; ForcedDeletion where it exists (cleanup C6, IPU-9: sync-local.mjs)
   ui.notifications.info(`${LOG} state reset for ${actor.name}`);
 }

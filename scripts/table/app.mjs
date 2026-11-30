@@ -6,6 +6,7 @@
    UNMIRROR: the lettering rows are the engine's own table (L.table, written with L.setTable, followed through the engine's hook
    "moinenLettersTable"); this window keeps no copy of them. An older engine copy (no L.setTable) shows its own screen's values read-only
    under a note (defs.engineMode, UNMIRROR-1). */
+import { settings } from "../sync-local.mjs";
 import * as D from "./defs.mjs";
 import { t } from "./lang.mjs";
 import * as T from "./main.mjs";
@@ -187,9 +188,9 @@ function appClass() {
          (a first change from the default CREATES the world Setting document and "Defaults" deletes it: all three hooks, not only update)
          and the engine's table (its hook, on every seat, also when this screen's own reduced motion or photosensitive mode changes) */
       const follow = (s) => { try { if (String(s?.key ?? "").startsWith(`${MOD}.`)) this.refresh(); } catch { /* closed */ } };
-      const hooks = ["createSetting", "updateSetting", "deleteSetting"].map((h) => [h, Hooks.on(h, follow)]);
-      hooks.push(["moinenLettersTable", Hooks.on("moinenLettersTable", () => { try { this.refresh(); } catch { /* closed */ } })]);
-      this._off = () => { result.removeEventListener("input", onInput); result.removeEventListener("change", onChange); for (const [h, id] of hooks) Hooks.off(h, id); for (const off of offs) try { off?.(); } catch { /* gone */ } };
+      const offSettings = settings.watch(`${MOD}.*`, follow);      // cleanup C6 (IPU-11): created, updated and deleted (sync-local.mjs)
+      const hooks = [["moinenLettersTable", Hooks.on("moinenLettersTable", () => { try { this.refresh(); } catch { /* closed */ } })]];
+      this._off = () => { result.removeEventListener("input", onInput); result.removeEventListener("change", onChange); offSettings(); for (const [h, id] of hooks) Hooks.off(h, id); for (const off of offs) try { off?.(); } catch { /* gone */ } };
     }
     async close(o) { this._off?.(); this._off = null; return super.close(o); }
 

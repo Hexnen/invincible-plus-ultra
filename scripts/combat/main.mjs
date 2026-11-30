@@ -19,6 +19,7 @@
    DEDUPE: the remembered round per combat id (an update that does not change the round is ignored) plus a last-event key per combat
    (kind + round + direction) that ignores an identical event within 1.5 s. MERGE: start carries "Round 1" in the same banner; a round event
    while a round banner is up updates that banner in place; anything else waits in one pending slot (banner.mjs). */
+import { role, setting, scope, atPhase } from "../sync-local.mjs";
 import * as Banner from "./banner.mjs";
 import * as ChatPark from "./chat-park.mjs";   // FXX (U185): the popped-out chat parks in the right column while a fight is shown
 import * as Bar from "./bar.mjs";   // the initiative bar (bar.mjs): hooks and settings are registered below, next to the banners'
@@ -34,13 +35,13 @@ const KEY = { enabled: "combatBannerEnabled", size: "combatBannerSize", rounds: 
 const DEDUPE_MS = 1500;
 
 let started = false, ready = false;
-const hookIds = [];          // [name, id] of every Hooks.on made here, so stop() can remove them
+const hookBag = scope("combat");      // cleanup C6 (IPU-12): every Hooks.on made here, so stop() can take them off (sync-local.mjs)
 const known = new Map();     // combat id -> the round this client last saw
 const lastEvent = new Map(); // combat id -> { key, at }
 const heard = new Set();     // sweep S035: scene-less combats this client last found relevant (deleteCombat runs after game.combat moved on)
 let onResize = null, raf = 0;
 
-const get = (key) => { try { return game.settings.get(MOD, key); } catch { return undefined; } };
+const get = (key) => setting(key);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 const enabled = () => get(KEY.enabled) !== false;
 const edgesOnly = () => get(KEY.rounds) === "edges";
 
@@ -150,10 +151,10 @@ function onDeleteCombat(combat) {
   } catch (e) { console.warn(LOG, "deleteCombat failed", e); }
 }
 
-function on(name, fn) { hookIds.push([name, Hooks.on(name, fn)]); }
+function on(name, fn) { hookBag.on(name, fn); }
 
 function registerHooks() {
-  if (hookIds.length) return;   // registered once
+  if (hookBag.size) return;   // registered once
   on("createCombat", (combat) => { try { known.set(combat.id, Number(combat.round) || 0); } catch { /* ignore */ } });
   on("updateCombat", onUpdateCombat);
   on("deleteCombat", onDeleteCombat);
@@ -196,7 +197,7 @@ function registerBarHooks() {
 const groupMembers = (cb) => { const a = cb?.actor; if (a?.type !== "minions") return null; const v = Number(a.system?.derived?.health?.value); return Number.isFinite(v) ? Math.max(0, Math.round(v)) : null; };
 function groupStarts(combat, all = false) {
   try {
-    if (!combat || !game.users?.activeGM?.isSelf) return;
+    if (!combat || !role.isWriter()) return;      // cleanup C6 (IPU-1): the active GM's client
     const up = [];
     for (const cb of combat.combatants ?? []) {
       const n = groupMembers(cb), had = cb.flags?.[MOD]?.groupStart;
@@ -243,7 +244,7 @@ function preview(kind = "round", n = 2) {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", () => {
     if (game.system.id !== SYSTEM) return;
     registerSettings();
@@ -253,7 +254,7 @@ export function start(phases = {}) {
 }
 
 export function stop() {
-  for (const [name, id] of hookIds.splice(0)) { try { Hooks.off(name, id); } catch { /* gone */ } }
+  hookBag.dispose();
   if (onResize) { window.removeEventListener("resize", onResize); window.removeEventListener(ChatPark.MOVED, onResize); onResize = null; }
   cancelAnimationFrame(raf); raf = 0;
   Banner.destroy();

@@ -195,7 +195,8 @@ ck("E10 splash effects: a photosensitive seat gets at most the gentle ones", /ph
 /* the token animations' motion: the table's, read by every seat */
 { const appSrc = readFileSync(join(root, "table/app.mjs"), "utf8");
   const all3 = (src) => ["createSetting", "updateSetting", "deleteSetting"].every((h) => src.includes(`"${h}"`));
-  ck("C9 the table window and the animations panel follow a GM change live also when it creates or deletes the world doc (first change, defaults)", all3(appSrc) && all3(panelSrc)); }
+  const sync = readFileSync(join(root, "sync-local.mjs"), "utf8"), watched = (src) => /settings\.watch\([^\n]*\bfollow\);/.test(src) && /import \{[^}]*\bsettings\b[^}]*\} from "\.\.\/sync-local\.mjs";/.test(src);      // cleanup C6 (IPU-11): settings.watch, all three hooks by default
+  ck("C9 the table window and the animations panel follow a GM change live also when it creates or deletes the world doc (first change, defaults)", all3(sync) && /watch\(keys, fn, \{ on = WORLD_HOOKS \} = \{\}\)/.test(sync) && watched(appSrc) && watched(panelSrc)); }
 ck("C8 token animations' motion is the table's (world) and a seat with reduced motion stays still", registry.get(`${MOD}.tokenAnimMine`)?.scope === "world");
 console.log(`sweep gmall: ${n} checks, ${f} failed`);
 process.exit(f ? 1 : 0);

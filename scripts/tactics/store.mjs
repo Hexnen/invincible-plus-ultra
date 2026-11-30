@@ -10,6 +10,8 @@
    combat.combatant stay right: Combatant.initiative = the card, flags.<module>.pos = the place inside a shared card, Combat.round, and
    Combat.turn = the index of the member whose turn it is (null while nobody has it).
    Every document update made here carries the option { ipuTactics: true }. */
+import { subscribers } from "../util.mjs";
+import { role, settings, docWrite, page } from "../sync-local.mjs";
 import * as S from "./state-pure.mjs";
 import * as I from "./initiative-pure.mjs";
 import * as J from "./journal-pure.mjs";
@@ -21,21 +23,21 @@ export const HOOK = `${MOD}.tactics`;          // every client: one public event
 export const HOOK_GM = `${MOD}.tacticsGm`;     // executor only: every event, unfiltered (spec 16)
 export const UPDATE_OPT = { ipuTactics: true };
 
-const subs = new Set();
-const TAB = Math.random().toString(36).slice(2, 10);
+const subs = subscribers("tactics subscriber failed", { check: true });      // cleanup C6 (IPU-13): util.mjs
+const TAB = page.id;      // cleanup C6 (IPU-3): this page's one id (sync-local.mjs page.id)
 let settleMs = SETTLE_MS;
 /** Test helper: how long a claim waits before it reads itself back. */
 export const _setSettle = (ms) => { settleMs = Math.max(0, Number(ms) || 0); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ------------------------------------------------------------------ settings, identity */
-export const setting = (key, fallback) => { try { return game.settings.get(MOD, key); } catch { return fallback; } };
+export const setting = (key, fallback) => settings.get(`${MOD}.${key}`, fallback);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 /* U64: what a user set up for themselves (the layout of the tactical surfaces) lives in a flag on that user's own document, which every
    user may write. Kept as one string so a write replaces the whole of it. Nothing of the fight goes here. */
 export const userPref = (key) => { try { const raw = game.user?.flags?.[MOD]?.[key] ?? null; return typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return null; } };
 export async function saveUserPref(key, value) { try { await game.user?.update({ [`flags.${MOD}.${key}`]: JSON.stringify(value ?? {}) }); return true; } catch (e) { console.warn(`${MOD} | tactics: preference not saved`, e); return false; } }
-export const isStaff = (u) => !!u && (u.isGM === true || u.hasRole?.(CONST.USER_ROLES.ASSISTANT) === true);
-export const iAmExecutor = () => !!game.user?.isGM && game.users.activeGM?.id === game.user.id;
+export const isStaff = role.isStaff;
+export const iAmExecutor = role.isWriter;      // cleanup C6 (IPU-1, IPU-2): the module's one writer / staff helpers (sync-local.mjs)
 export const ownerLevel = () => CONST.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
 
 /* ------------------------------------------------------------------ reads */
@@ -65,20 +67,13 @@ export function currentCombat() {
 
 /* ------------------------------------------------------------------ subscriptions: "the state (or the journal) of a combat changed", for the
    widgets of this client. fn({ kind: "state" | "deleted", combat, state }). The EVENTS of a fight are on the two hooks above. */
-export function subscribe(fn) { if (typeof fn !== "function") return () => {}; subs.add(fn); return () => subs.delete(fn); }
+export function subscribe(fn) { return subs.subscribe(fn); }
 export function notify(info) {
-  for (const fn of [...subs]) { try { fn(info); } catch (e) { console.warn(`${MOD} | tactics subscriber failed`, e); } }
+  subs.emit(info);
 }
 
 /* ------------------------------------------------------------------ the queue (one job at a time on this client; staff before players) */
-const lanes = { hi: [], lo: [] };
-let pumping = false;
-async function pump() {
-  if (pumping) return;
-  pumping = true;
-  try { for (;;) { const job = lanes.hi.shift() ?? lanes.lo.shift(); if (!job) break; try { job.res(await job.fn()); } catch (e) { job.rej(e); } } } finally { pumping = false; }
-}
-export const queue = (fn, { low = false } = {}) => new Promise((res, rej) => { (low ? lanes.lo : lanes.hi).push({ fn, res, rej }); pump(); });
+export const queue = docWrite.queue();      // cleanup C6 (IPU-8): the module's one two-lane queue (sync-local.mjs docWrite.queue); this store's own instance
 
 /* ------------------------------------------------------------------ writes (executor only) */
 /** Bring the core documents in line with `state` and store it, with the journal when one is given (it is written only when it changed).

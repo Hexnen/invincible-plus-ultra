@@ -20,6 +20,7 @@
    Combat. In a combat that carries the module's own state a challenge has no card and no turn [R22] [I12]; its time limit counted in rounds
    runs down by one at the END of every round. The tactics engine does that itself (scripts/tactics/engine-pure.mjs challengeClock): the tick
    is an entry of its journal the GM can undo, and at 0 the engine raises the "time is up" card. Nothing here touches such a combat. */
+import { setting } from "../sync-local.mjs";
 import * as Camera from "./camera.mjs";
 import { t, unitOf, DEFAULT_UNIT } from "./lang.mjs";
 import { yzeWaiting } from "../yze.mjs";
@@ -39,7 +40,7 @@ const known = new Map();        // combat id -> the flag (JSON) as this client l
 const flagJson = (combat) => { let v = null; try { v = combat.getFlag?.(MOD, KEYS_FLAG); } catch { /* no flag */ } return JSON.stringify(Array.isArray(v) ? v : []); };
 let started = false, chain = Promise.resolve();
 
-const enabled = () => { try { return game.settings.get(MOD, COMBAT_KEY) !== false; } catch { return true; } };
+const enabled = () => setting(COMBAT_KEY, true) !== false;      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 
 export function registerCombatSettings() {
   if (game.settings.settings.has(`${MOD}.${COMBAT_KEY}`)) return;

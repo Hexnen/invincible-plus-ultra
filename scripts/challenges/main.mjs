@@ -4,6 +4,7 @@
    sidebar) shows one card per token. How the numbers are read (core rulebook, "Challenges"): a challenge has a Challenge Rating (CR,
    system.derived.health) and a Time Limit (TL, system.derived.resolve). Each success lowers CR by 1; CR 0 before TL runs out = overcome,
    TL 0 with CR above 0 = failed. So progress = 1 - CR / max CR and the time bar is TL / max TL. The DOM layer is hud.mjs. */
+import { setting, atPhase } from "../sync-local.mjs";
 import * as HUD from "./hud.mjs";
 import { rightWall, MOVED as CHAT_MOVED } from "../combat/chat-park.mjs";   // FXX (U185): a popped-out chat parked in the right column
 import * as Camera from "./camera.mjs";
@@ -28,7 +29,7 @@ const MOVE_ONLY = new Set(["x", "y", "elevation", "rotation", "sort", "_id", "_s
 
 let started = false, ready = false, down = false, quietNext = false, timer = 0;
 
-const get = (key) => { try { return game.settings.get(MOD, key); } catch { return undefined; } };
+const get = (key) => setting(key);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 const enabled = () => get(KEY.enabled) !== false;
 const readView = () => ({ visible: get(KEY.visible), compact: get(KEY.compact) });
 
@@ -396,7 +397,7 @@ function onReady() {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", () => {
     if (game.system.id !== SYSTEM) return;
     registerSettings(); registerCombatSettings();

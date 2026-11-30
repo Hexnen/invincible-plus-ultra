@@ -1,6 +1,8 @@
 /* Activity log - STORE (phase L3). Hidden world JournalEntry per logged actor (public log, id-keyed chunk pages in page flags) + ONE GM-only journal (secret entries,
    annotations, per-actor snapshots). Writes are partial diffs, never touch an Actor document, and are done by the scribe only (GM). Reads work on every client for the
    journals it may see. Spec 3.2, 3.5, 3.6, 4. Journal ids are deterministic (= the actor id; GM journal and folder fixed) so two scribe tabs collide instead of duplicating. */
+import { subscribers } from "../util.mjs";
+import { docWrite } from "../sync-local.mjs";
 import { MOD_ID as MOD, retentionFor, POLICY } from "./events.mjs";
 import * as M from "./model.mjs";
 import * as P from "./prune.mjs";
@@ -57,11 +59,11 @@ export function pagesOf(journal, secretFor = null) {
 
 /* ------------------------------------------------------------------ read cache */
 const cache = new Map();   // key -> {n, entries}
-const listeners = new Set();
+const listeners = subscribers("log subscriber failed", { live: true });      // cleanup C6 (IPU-13): util.mjs
 let version = 0;
 export function invalidate(actorId) { version++; if (actorId) cache.delete(actorId); else cache.clear(); }
-export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-export function emitChange(info) { for (const fn of listeners) { try { fn(info); } catch (e) { console.warn(`${MOD} | log subscriber failed`, e); } } }
+export function subscribe(fn) { return listeners.subscribe(fn); }
+export function emitChange(info) { listeners.emit(info); }
 
 /** Merged, sorted entries of an actor visible to the current user: public pages, plus the secret pages for a GM. */
 export function readEntries(actorId, { secret = game.user?.isGM } = {}) {
@@ -145,15 +147,15 @@ export async function reconcile(actor) {
   return true;
 }
 /* v14 deprecates the legacy "-=key": null deletion syntax (a compatibility warning per use): the ForcedDeletion operator where it exists (14), the legacy key on 13 */
-const del = (parent, key) => { const FD = globalThis.foundry?.data?.operators?.ForcedDeletion; return FD ? { [`${parent}.${key}`]: new FD() } : { [`${parent}.-=${key}`]: null }; };
+const del = docWrite.del;      // cleanup C6 (IPU-9): the module's one deletion (sync-local.mjs)
 export async function flagJournal(actorId, patch) {
   const j = actorJournal(actorId);
   if (!j) return;
   /* v14 deprecates the legacy "-=key": null deletion syntax: a "-=key" of the patch becomes the ForcedDeletion operator where it exists (14) */
-  const FD = globalThis.foundry?.data?.operators?.ForcedDeletion;
+  const FD = docWrite.hasDeletion();
   const upd = {};
   for (const [k, v] of Object.entries(patch)) {
-    if (FD && k.startsWith("-=") && v === null) upd[`flags.${MOD}.log.${k.slice(2)}`] = new FD();
+    if (FD && k.startsWith("-=") && v === null) upd[`flags.${MOD}.log.${k.slice(2)}`] = docWrite.deletion();
     else upd[`flags.${MOD}.log.${k}`] = v;
   }
   stats.journalUpdates++;

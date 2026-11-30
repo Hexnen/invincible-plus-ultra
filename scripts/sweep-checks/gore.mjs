@@ -645,7 +645,8 @@ const T = P.TICK_MS;
 /* ---------------- wiring (source pins) ---------------- */
 {
   const src = (p) => readSource(join(root, p));
-  ck("module.js starts the area by a guarded import", /import\("\.\/gore\/main\.mjs"\)\s*\.then\(\(gore\) => gore\.start/.test(src("module.js")));
+  { const L = await import("../loader.mjs"), e = L.AREAS.filter((a) => a.path === "./gore/main.mjs");      // cleanup C6 (IPU-18): the loader's table
+    ck("module.js starts the area by a guarded import", e.length === 1 && e[0].call === "start" && e[0].phases === true && /\bloadAreas\(SPLASH_PHASES\);/.test(src("module.js")) && /\.catch\(\(err\) => console\.warn\(/.test(src("module.js"))); }
   const D = await import("../table/defs.mjs");
   ck("the Comic effects window has the tab with the four options", JSON.stringify(D.TABS.find((t) => t.id === "gore")?.sections.flatMap((s) => s.rows.map((r) => r.key))) === JSON.stringify(["goreBlood", "goreCracks", "goreWho", "goreHold"]));
   ck("the window's Preview plays it, and says so when both levels are 0", /tab === "gore"\) \{ if \(\(game\.modules\.get\(MOD\)\?\.api\?\.gore \?\? globalThis\.PlusUltraGore\)\?\.preview\?\.\(\) === 0\) ui\.notifications\?\.info\(t\("IPT\.Notice\.goreOff"\)\)/.test(src("table/app.mjs")));

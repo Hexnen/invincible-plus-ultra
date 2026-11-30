@@ -10,6 +10,7 @@
    Nothing is shown for a token this user cannot see (token.visible false: hidden, fogged, other level) or whose disposition is secret for them.
    Disposition colours: dots.mjs PALETTE (FRIENDLY cyan, NEUTRAL yellow, HOSTILE red-ink, SECRET violet-grey), the combat bar's palette.
    Every hook body is wrapped: a failure here logs once and never touches the canvas. */
+import { setting, scope, atPhase } from "../sync-local.mjs";
 import * as Halo from "./halo.mjs";
 import { PALETTE } from "./dots.mjs";
 import { t } from "./lang.mjs";
@@ -23,10 +24,10 @@ const KEY = { enabled: "tokenHaloEnabled", hover: "tokenHaloHover", selected: "t
 const RING = { small: 0.85, normal: 1, large: 1.2 };
 
 let started = false, ready = false;
-const hookIds = [];
+const hookBag = scope("token halo");      // cleanup C6 (IPU-12): every Hooks.on made here, so stop() can take them off (sync-local.mjs)
 const outTimers = new Map();   // token id -> pending hover-out
-const get = (key) => { try { return game.settings.get(MOD, key); } catch { return undefined; } };
-const on = (name, fn) => hookIds.push([name, Hooks.on(name, fn)]);
+const get = (key) => setting(key);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
+const on = (name, fn) => hookBag.on(name, fn);
 const once = warnOnce(LOG, "a failure here never affects the canvas:");
 
 /* ---------- settings (GMGOVERN: the table's: world scope, the GM chooses in the table settings window; registered in init) ---------- */
@@ -115,7 +116,7 @@ function syncAll() {
 
 /* ---------- hooks (registered once) ---------- */
 function registerHooks() {
-  if (hookIds.length) return;
+  if (hookBag.size) return;
   on("refreshToken", (token, flags) => {
     if (!ready) return;
     if (Halo.has(token.id) || flags?.refreshState || flags?.refreshTurnMarker || flags?.refreshVisibility) sync(token);
@@ -148,7 +149,7 @@ function onReady() {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", () => {
     try {
       if (game.system.id !== SYSTEM) return;
@@ -160,7 +161,7 @@ export function start(phases = {}) {
 }
 
 export function stop() {
-  for (const [name, id] of hookIds.splice(0)) { try { Hooks.off(name, id); } catch { /* gone */ } }
+  hookBag.dispose();
   try { Halo.destroyAll(true); } catch { /* canvas gone */ }
   clearTimeout(waitTimer); waitTimer = 0;
   for (const id of outTimers.values()) clearTimeout(id);

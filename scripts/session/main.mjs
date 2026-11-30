@@ -1,6 +1,7 @@
 /* End-of-session panel: entry point (phase S2, data layer, no window). start() is called from a guarded dynamic import at the tail of scripts/module.js:
    registers the settings and the (unbound) keybinding at init, attaches api.session, starts the relay, and at ready wires the change notifications: world-setting changes,
    GM connect / disconnect (banner state), hero deletion and ownership changes, and the "the GM started the review" notice for players (an Open button). */
+import { atPhase } from "../sync-local.mjs";
 import * as Store from "./store.mjs";
 import * as Relay from "./relay.mjs";
 import { attach, sessionApi } from "./api.mjs";
@@ -36,7 +37,7 @@ function cueOnLoad() {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", () => {
     try {
       if (game.system.id !== "invincible") return;

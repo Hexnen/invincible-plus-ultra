@@ -4,6 +4,7 @@
    L8 TRUST: update options (ipLogCause / ipLogSrc / ipbSync) are honoured only for an update made by a staff user; chat-derived entries (rolls, damage cards) take the
    server time of the message, need an owner of the speaker as author and carry `ua` (unattested: content written by a player's browser); a push patches the roll by
    the deleted card id (lineage), not by flavour; an explicit record swallows only drafts of its own user. */
+import { role, page } from "../sync-local.mjs";
 import * as E from "./events.mjs";
 import * as M from "./model.mjs";
 import * as D from "./diff.mjs";
@@ -22,7 +23,7 @@ const S = {
   on: false, hooked: false, states: new Map(), snaps: new Map(),
   co: new CO.Coalescer(), ab: new CO.AbsorbBuffer(), thr: new CO.Throttle(), edits: new C.EditBuffer(),
   direct: [], rollsById: new Map(), delRolls: new Map(), lost: new Set(), runHold: new Map(), recent: new Map(), init: new Map(),
-  dirty: new Set(), gen: new Map(), held: new Map(), timer: 0, chain: Promise.resolve(), skew: 0, lease: true, reconcileTimers: new Map(), cid: Math.random().toString(36).slice(2, 10),
+  dirty: new Set(), gen: new Map(), held: new Map(), timer: 0, chain: Promise.resolve(), skew: 0, lease: true, reconcileTimers: new Map(), cid: page.id,      /* cleanup C6 (IPU-3): this page's one id (sync-local.mjs) */
   counts: { hooks: 0, drafts: 0, entries: 0, batches: 0, dropped: 0, failures: 0, gaps: 0, starts: 0, refused: 0 }
 };
 export const state = S;
@@ -668,7 +669,7 @@ function lease() {
   return ![...peers.keys()].some((c) => c < S.cid);
 }
 export async function evaluate() {
-  const eligible = Store.enabled() && game.user.isGM && game.users.activeGM?.id === game.user.id;
+  const eligible = Store.enabled() && role.isWriter();      // cleanup C6 (IPU-1)
   const should = eligible && lease();
   if (should && !S.on) {
     S.on = true; registerHooks();

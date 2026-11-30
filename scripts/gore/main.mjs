@@ -25,6 +25,7 @@
        zone badges and the note pins (markShapes); a splash is also laid out clear of them, as of the other tokens and round every control
        of the interface (uiRects: much of it is see-through, so being under it is not enough);
      - the public API (game.modules.get("invincible-plus-ultra").api.gore, also globalThis.PlusUltraGore). Nothing here throws. */
+import { role, setting, bus, atPhase } from "../sync-local.mjs";
 import * as P from "./plan.mjs";
 import * as R from "./raster.mjs";
 import * as Clock from "../shared-clock.mjs";
@@ -606,7 +607,7 @@ function changed(tok, options) {
     }
   } catch (err) { once(err); }
 }
-function reactionsOn() { try { return game.settings.get(MOD, "tokenReactEnabled") !== false; } catch { return false; } }
+function reactionsOn() { return setting("tokenReactEnabled", false) !== false; }      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 function settle(id) {
   const e = pending.get(id);
   if (!e) return;
@@ -717,7 +718,7 @@ function send(op, o = {}) {
     return receive(msg);
   } catch (err) { once(err); return null; }
 }
-const staffSender = (id) => { try { const u = game.users?.get?.(id); return !!u && (u.isGM === true || u.hasRole?.(CONST.USER_ROLES.ASSISTANT) === true); } catch { return false; } };
+const staffSender = (id) => { try { return role.isStaff(game.users?.get?.(id)); } catch { return false; } };      // cleanup C6 (IPU-2)
 function receive(msg) {
   if (!msg || msg.k !== "gore") return null;
   if (msg.op === "clear") { clear(msg.o ?? {}); return null; }
@@ -812,13 +813,13 @@ export function start(phases = {}) {
   try {
     if (started) return true;
     started = true;
-    const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+    const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
     run("init", () => { try { registerSettings(); registerHooks(); } catch (err) { once(err); } });
     run("ready", () => {
       try {
         if (canvas?.ready) rememberAll();
         Promise.resolve(globalThis.MoinenLetters?.engine?.()).then((L) => { engineL = L ?? null; }).catch(() => {});
-        game.socket?.on(CHANNEL, (msg, senderId) => { try { if (msg?.k === "gore" && !staffSender(senderId)) return; receive(msg); } catch (err) { once(err); } });      // hunt-r5: only a GM / assistant puts blood on every screen
+        bus.on((msg, senderId) => { try { if (msg?.k === "gore" && !staffSender(senderId)) return; receive(msg); } catch (err) { once(err); } });      // hunt-r5: only a GM / assistant puts blood on every screen
         const mod = game.modules.get(MOD);
         if (mod) mod.api = Object.assign(mod.api ?? {}, { gore: api });
         globalThis.PlusUltraGore = api;

@@ -190,7 +190,7 @@ const sides = (aid) => (aid.startsWith("A_N") ? "n" : "h");
   const ep = read("tactics/engine-pure.mjs"), kit = read("tactics/flows/kit.mjs"), mod = read("module.js"), menu = read("menu.mjs"), main = read("stats/main.mjs"), store = read("stats/store.mjs"), css = fs.readFileSync(path.join(here, "..", "..", "styles", "sheet-plus.css"), "utf8");
   ok(/at: X\.host\.now\(\), \.\.\.\(inst\?\.tx \? \{ itx: inst\.tx \} : \{\}\) \}\);/.test(ep), "G: emit tags every event of an instance with its transaction");
   ok(/R\.events\.push\(\{ type: "minions", target: t, n: dm\.minions\.removed/.test(kit), "G: a minion group's losses are an event");
-  eq((mod.match(/import\(\s*["']\.\/stats\/main\.mjs["']\s*\)/g) ?? []).length, 1, "G: module.js loads the statistics with one guarded import");
+  eq([(await import("../loader.mjs")).AREAS.filter((a) => a.path === "./stats/main.mjs").length, /\bloadAreas\(SPLASH_PHASES\);/.test(mod)], [1, true], "G: module.js loads the statistics with one guarded import");      // cleanup C6 (IPU-18): the loader's table
   ok(/getSceneControlButtons/.test(menu) && /button: true/.test(menu) && !/layer:/.test(menu), "G: the menu is a scene-controls group of buttons that takes no canvas layer");
   ok(/Menu\.add\(\{ name: "stats"/.test(main), "G: the statistics are the menu's first tool");
   ok(/renderJournalDirectory", Store\.hideInDirectory/.test(main) && /data-entry-id/.test(store), "G: the store's journal never shows in the Journals sidebar");

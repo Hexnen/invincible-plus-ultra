@@ -13,6 +13,7 @@
      U53  first-fight hints      one line over the bar, each once per user and device (the setting tacticsHintsSeen), gone once the
                                  thing was used or the line was put away; the switch is the setting tacticsHints
    Nothing is written to the fight, nothing is sent to anybody. Everything is in try / catch: feedback must never break the dock. */
+import { settings } from "../../sync-local.mjs";
 import * as Store from "../store.mjs";
 import { tacticsApi as Api } from "../api.mjs";
 import * as FP from "./feedback-pure.mjs";
@@ -119,7 +120,7 @@ const who = (id) => snap[id] ?? null;
 /* ---------- U58: the two sounds ---------- */
 function play(cue) {
   try {
-    const volume = FP.seatVolume(setting("tacticsSoundVolume", 0.5), (() => { try { return game.settings.get("core", "globalInterfaceVolume"); } catch { return undefined; } })()), now = Date.now();
+    const volume = FP.seatVolume(setting("tacticsSoundVolume", 0.5), settings.get("core.globalInterfaceVolume")), now = Date.now();
     if (!cue || !(volume > 0) || now - cueAt < CUE_GAP) return;
     cueAt = now;
     foundry.audio.AudioHelper.play({ src: FP.SOUNDS[cue], volume, autoplay: true, loop: false }, false);      // false: this client only

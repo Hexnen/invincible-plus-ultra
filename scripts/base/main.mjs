@@ -2,6 +2,7 @@
    import at the tail of scripts/module.js: registers the settings (init) and the base actor sheet (sheet.mjs, chosen only for flagged actors), adds the
    Actors-directory button, keeps base ownership in line with the heroes (active GM only), migrates old journal cards (GM), registers the GM relay
    and attaches api.base. Does nothing heavy until the API is used. */
+import { role, atPhase } from "../sync-local.mjs";
 import * as S from "./store.mjs";
 import * as Cat from "./catalog.mjs";
 import * as Relay from "./relay.mjs";
@@ -46,7 +47,7 @@ function registerSettings() {
   }
 }
 
-const iAmActiveGM = () => game.user?.isGM && game.users.activeGM?.id === game.user.id;
+const iAmActiveGM = role.isWriter;      // cleanup C6 (IPU-1): the module's one writer helper (sync-local.mjs)
 let reconcileTimer = 0;
 function scheduleReconcile() {
   if (!iAmActiveGM()) return;
@@ -66,7 +67,7 @@ async function registerSheet() {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", () => {
     try {
       if (game.system.id !== "invincible") return;

@@ -8,6 +8,7 @@
    local ones) are "trusted".
    Every op except `reconcile` (idempotent, computed from real documents, harmless for any claimed user) needs a trusted sender; on the plain channel they
    answer code "untrusted" instead of acting on a claim. B11 (A9): staff are never limited, everybody else has a per-op quota (QUOTA below). */
+import { role, page, bus } from "../sync-local.mjs";
 import * as P from "./pure.mjs";
 import * as S from "./store.mjs";
 import * as Join from "./join.mjs";
@@ -18,7 +19,7 @@ const CHANNEL = `module.${MOD}`;
 const TIMEOUT = 8000;
 export const PROTO = 3;                 // relay protocol number: bump when a handler's meaning changes; older GM tabs then answer "stale" (B11: 3, requestJoin + trust)
 let sock = null, started = false, seq = 0;
-const TAB = Math.random().toString(36).slice(2, 8);   // per-tab nonce: two tabs of one user must not share request ids
+const TAB = page.id.slice(0, 6);   // per-tab nonce: two tabs of one user must not share request ids (cleanup C6, IPU-3: this page's one id, sync-local.mjs)
 const pending = new Map();
 
 /** Per sender and op: [allowed calls, window in ms]. Change here only. Staff are exempt. */
@@ -28,7 +29,7 @@ const hits = new Map();
 const recentNotices = new Map();         // coalescing: the same notice (sender|team|text) within NOTICE_MS shows once
 const NOTICE_MS = 15000;
 
-const iAmActiveGM = () => game.user.isGM && game.users.activeGM?.id === game.user.id;
+const iAmActiveGM = role.isWriter;      // cleanup C6 (IPU-1): the module's one writer helper (sync-local.mjs)
 
 /** Is the sender a member of the team (owns a hero linked to it) or an editor of its card? */
 const involved = (sender, e) => S.canEdit(e, sender) || S.members(e, { all: true }).some((a) => a.testUserPermission(sender, "OWNER"));
@@ -209,7 +210,7 @@ export function start() {
       return;
     }
   } catch (e) { console.warn(`${MOD} | base relay: socketlib not usable, using the module channel`, e); sock = null; }
-  game.socket.on(CHANNEL, async (msg, senderId) => {
+  bus.on(async (msg, senderId) => {      // cleanup C6 (IPU-7): the module's one socket listener (sync-local.mjs)
     if (!msg || typeof msg !== "object") return;
     if (msg.k === "req") {
       if (!iAmActiveGM()) return;

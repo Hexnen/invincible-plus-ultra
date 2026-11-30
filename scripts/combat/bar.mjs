@@ -22,6 +22,7 @@
    MOTION: transform / opacity / clip-path only (Web Animations on the individual translate / scale properties), nothing per frame. One
    choreography, morph() below, serves every change: FLIP for the tiles, the chrome and the ring, the camera (auto-centring) folded into the
    same FLIP, expand / collapse of the active tile, rapid-click hold, round-chip digit slide. */
+import { setting } from "../sync-local.mjs";
 import { costClasses } from "../kit.mjs";      // U93: an action of the turn is the kit's mark (one drawing on every surface)
 /* which mark an action of the turn is: Invincible's full / quick; Year Zero's slow / fast and a single action take the same two shapes */
 const PIP_MARK = { full: "full", quick: "quick", fast: "quick", slow: "full", one: "full" };
@@ -65,7 +66,7 @@ const MISS_MS = 350;      // a tile missing from the model for less than this st
 const BACK_AT = 0.85;     // compact -> full tiles only below this share of the room, and only after BACK_MS of it
 const tiles = new Map();   // combatant id -> { li, tile, refs, prev, item, leaving }
 
-const get = (key) => { try { return game.settings.get(MOD, key); } catch { return undefined; } };
+const get = (key) => setting(key);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 const enabled = () => get(KEY.enabled) !== false;
 const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const mk = (tag, cls, text) => {

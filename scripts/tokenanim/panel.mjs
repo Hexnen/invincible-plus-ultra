@@ -6,6 +6,7 @@
    on the selected tokens (this screen only), defaults; and the table's motion of the animations (full / gentle / off; GMALL: no longer each screen's own). Players see the table settings
    read-only and can preview them. Look and pattern: the dock's own form rows (label column, the control filling the rest, explanations
    in tooltips, the actions in a row at the bottom), compact like the tactical UI (icon buttons, text in tooltips). */
+import { settings } from "../sync-local.mjs";
 import * as P from "./pure.mjs";
 import * as R from "./main.mjs";
 import { t } from "./lang.mjs";
@@ -125,8 +126,8 @@ export function mount(host) {
       else if (s?.key === `${MOD}.${R.KEY.mine}`) { const sel = root.querySelector('[data-k="mine"]'); if (sel?.tagName === "OUTPUT") sel.textContent = t(`ITA.Mine.${R.mine()}`); else if (sel && document.activeElement !== sel) sel.value = R.mine(); }
     } catch { /* the panel is gone */ }
   };
-  const hooks = ["createSetting", "updateSetting", "deleteSetting"].map((h) => [h, Hooks.on(h, follow)]);
-  return () => { root.removeEventListener("input", onInput); root.removeEventListener("change", onChange); root.removeEventListener("click", onClick); for (const [h, id] of hooks) Hooks.off(h, id); };
+  const offSettings = settings.watch([`${MOD}.${R.KEY.events}`, `${MOD}.${R.KEY.on}`, `${MOD}.${R.KEY.mine}`], follow);      // cleanup C6 (IPU-11): created, updated and deleted (sync-local.mjs)
+  return () => { root.removeEventListener("input", onInput); root.removeEventListener("change", onChange); root.removeEventListener("click", onClick); offSettings(); };
 }
 
 /* ---------- the look: the map dock's form rows (inherits its variables there), the same in the window ---------- */

@@ -7,6 +7,7 @@
    blocks Apply while rules.validate has errors (decision: all attribute points must be spent). The wizard NEVER writes to the actor:
    only apply() (called from the Review step) does. Closing a touched, not applied wizard asks first (the draft is kept).
    Strings: lang.mjs (IPC.*). Style: styles/chargen.css (root .ipc-app). Interface for step modules: steps/index.mjs. */
+import { settings } from "../sync-local.mjs";
 import { t } from "./lang.mjs";
 import * as S from "./state.mjs";
 import { newSeed } from "./rng.mjs";
@@ -25,7 +26,7 @@ const LIVE_THROTTLE = 700;
 const MARK = { current: "fa-solid fa-caret-right", done: "fa-solid fa-circle-check", issue: "fa-solid fa-triangle-exclamation", todo: "fa-regular fa-circle" };
 
 const chargenApi = () => game.modules.get(MOD)?.api?.chargen;
-const setting = (key, fallback) => { try { return game.settings.get(MOD, key); } catch { return fallback; } };
+const setting = (key, fallback) => settings.get(`${MOD}.${key}`, fallback);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 const idFor = (actor) => `ipc-chargen-${String(actor.uuid ?? actor.id).replace(/[^A-Za-z0-9_-]/g, "-")}`;
 const draftKey = (actor) => `ipc-chargen-draft:${actor.uuid}`;
 

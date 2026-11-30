@@ -1,4 +1,5 @@
 /* Activity log - API (phase L3): game.modules.get("invincible-plus-ultra").api.log. No UI yet. Spec 5. Methods never throw unless documented; null = not logged / not allowed. */
+import { role } from "../sync-local.mjs";
 import * as E from "./events.mjs";
 import * as M from "./model.mjs";
 import * as D from "./diff.mjs";
@@ -25,7 +26,7 @@ function resolve(target) {
   return game.actors.get(target) ?? null;
 }
 const scopeOfActor = (a) => (Scribe.isBaseCard(a) ? "base" : "hero");
-const isStaff = (u) => !!u && (u.isGM === true || u.hasRole?.(CONST.USER_ROLES.ASSISTANT) === true);
+const isStaff = role.isStaff;      // cleanup C6 (IPU-2)
 
 export const isScribe = () => Scribe.isScribe();
 export const scribe = () => (game.users.activeGM ?? null);

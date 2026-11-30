@@ -23,6 +23,7 @@
    more than WATCHDOG_MS (it jumps to the final frame, then ends the transition), whatever duration the scene asks for.
    World setting "Comic slash: default scene transition" (GM): a scene whose own transition is None uses it (set in memory on canvasInit only).
    Test hook: game.modules.get("invincible-plus-ultra").api.slash.preview("top" | "bottom" | "right" | "random", { progress, duration }). */
+import { setting, settings, scope, atPhase } from "../sync-local.mjs";
 import { t } from "./lang.mjs";
 import { MOD } from "../util.mjs";
 
@@ -48,13 +49,13 @@ const msOf = (id) => STYLES[id.replace(/(Top|Bottom|Right|Random)$/, "")] ?? DUR
 
 let runDuration = 0;   // duration (ms) the transition being played was started with (canvas.transition.run), 0 when unknown
 let started = false, previewMode = false, frozenTimer = 0, restoreScene = null, lastRun = -1e9;
-const hookIds = [];
-const get = (key) => { try { return game.settings.get(MOD, key); } catch { return undefined; } };
-const on = (name, fn) => hookIds.push([name, Hooks.on(name, fn)]);
+const hookBag = scope("slash");      // cleanup C6 (IPU-12): every Hooks.on made here, so stop() can take them off (sync-local.mjs)
+const get = (key) => setting(key);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
+const on = (name, fn) => hookBag.on(name, fn);
 const reduced = () => { try { return !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 /* GMGOVERN: the plain fade is the table's choice (slashCalm, world); what a seat may still differ in is its own safeguard: the system's
    reduced motion or Foundry's photosensitive mode gives that seat the plain fade whatever the table chose */
-const photosensitive = () => { try { return game.settings.get("core", "photosensitiveMode") === true; } catch { return false; } };
+const photosensitive = () => settings.get("core.photosensitiveMode", false) === true;
 export const calmHere = (table, seat = { reduced: reduced(), photosensitive: photosensitive() }) => table === true || !!seat.reduced || !!seat.photosensitive;
 
 /* ---------- the shader ---------- */
@@ -530,7 +531,7 @@ export async function preview(variant = "random", opts = {}) {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", () => {
     try {
       registerSettings();
@@ -550,7 +551,7 @@ export function start(phases = {}) {
 }
 
 export function stop() {
-  for (const [name, id] of hookIds.splice(0)) { try { Hooks.off(name, id); } catch { /* gone */ } }
+  hookBag.dispose();
   clear();
   unwrapRun();
   unregister();

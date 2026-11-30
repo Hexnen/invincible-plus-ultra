@@ -28,6 +28,7 @@
    at the patched Komikah files (mixed glyph styles for those letters, a documented fallback).
    ABSENT / UNREADABLE FILE. Komikah stays, one ui.notifications.warn (EN / PL) names the path relative to the module folder, the setting is
    not reset. The negative probe result is cached for the session; changing the setting counts as a retry (it clears the cache). */
+import { setting, atPhase } from "./sync-local.mjs";
 import { MOD } from "./util.mjs";
 const KEY = "comicFont";
 const STYLE_ID = "isp-font-style";
@@ -128,8 +129,8 @@ const loadCache = new Map();    // bundled url -> Promise<boolean> (does the fil
 const warned = new Set();       // one warning per kind per session
 let polishLogged = false;
 
-const mode = () => { try { const v = game.settings.get(MOD, KEY); return MODES.includes(v) ? v : "komikah"; } catch { return "komikah"; } };
-const capMode = () => { try { const v = game.settings.get(MOD, CAPKEY); return CAPS.includes(v) ? v : "default"; } catch { return "default"; } };
+const mode = () => { const v = setting(KEY); return MODES.includes(v) ? v : "komikah"; };      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
+const capMode = () => { const v = setting(CAPKEY); return CAPS.includes(v) ? v : "default"; };
 const bundledUrl = (id) => new URL(BUNDLED[id], ROOT).href;
 const route = (p) => { try { return foundry.utils.getRoute(p); } catch { return `/${p}`; } };
 
@@ -291,7 +292,7 @@ function registerSettings() {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", registerSettings);
   run("ready", () => { if (!warnedStartup) { warnedStartup = true; apply(); } });
 }

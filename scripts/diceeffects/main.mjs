@@ -20,6 +20,7 @@
    LIMITS: the dice canvas is one WebGL layer, so the effect can never be "between" two dice, only under all of them; with ghost dice (hidden rolls) or a
    different 3D layout (rolling area) the position still follows the canvas rectangle. Dice that are thrown again by the user (persistent dice) are skipped.
    If Dice So Nice is missing or its internals change, nothing is drawn and nothing throws (every body is wrapped and logs once). */
+import { setting, scope, atPhase } from "../sync-local.mjs";
 import { t } from "./lang.mjs";
 import { svg } from "./art.mjs";
 import { MOD, warnOnce } from "../util.mjs";
@@ -30,8 +31,8 @@ const KEY = { enabled: "diceFxEnabled", strength: "diceFxStrength", sixes: "dice
 const LAYER_ID = "isp-dice-fx";
 
 let started = false;
-const hookIds = [];
-const get = (key) => { try { return game.settings.get(MOD, key); } catch { return undefined; } };
+const hookBag = scope("dice effects");      // cleanup C6 (IPU-12): every Hooks.on made here, so stop() can take them off (sync-local.mjs)
+const get = (key) => setting(key);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 const once = warnOnce(LOG, "a failure here never affects the dice:");
 const strength = () => { const s = get(KEY.strength); return s === "off" || s === "bold" ? s : "subtle"; };
 const active = () => get(KEY.enabled) !== false && strength() !== "off";
@@ -275,18 +276,18 @@ function onRollStart(messageId, context) {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", () => {
     try {
       if (game.system.id !== SYSTEM) return;
       registerSettings();
-      hookIds.push(["diceSoNiceRollStart", Hooks.on("diceSoNiceRollStart", onRollStart)]);
+      hookBag.on("diceSoNiceRollStart", onRollStart);
     } catch (e) { console.warn(LOG, "start failed", e); }
   });
 }
 
 export function stop() {
-  for (const [name, id] of hookIds.splice(0)) { try { Hooks.off(name, id); } catch { /* gone */ } }
+  hookBag.dispose();
   stopPoll();
   for (const fx of pending) clearTimeout(fx.timer);
   pending.clear();

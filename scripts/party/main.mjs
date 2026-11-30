@@ -7,6 +7,7 @@
    PRIVACY. The panel is party information: every client sees the bars of every party member. A token that is hidden (or secret) is not listed
    for players. The world setting "Party: show to players" hides the panel for players (the GM keeps it). Numbers come only from
    actor.system.derived; nothing is read that the client may not already read. */
+import { setting, scope, atPhase } from "../sync-local.mjs";
 import * as Panel from "./panel.mjs";
 import { placeColumn } from "./place.mjs";
 import { groupsFor, isTurnOf, pickCombat, isActionStatus } from "./actions.mjs";
@@ -21,12 +22,12 @@ const MOVE_ONLY = new Set(["x", "y", "elevation", "rotation", "sort", "_id", "_s
 const VIDEO = /\.(webm|mp4|m4v|ogv)(\?.*)?$/i;
 
 let started = false, ready = false, down = false, timer = 0, quietNext = false;
-const hookIds = [];
+const hookBag = scope("party");      // cleanup C6 (IPU-12): every Hooks.on made here, so stop() can take them off (sync-local.mjs)
 const cursor = new Map();   // actor id -> index of the token the next click selects
 let hovered = null;
 
-const get = (key) => { try { return game.settings.get(MOD, key); } catch { return undefined; } };
-const on = (name, fn) => hookIds.push([name, Hooks.on(name, fn)]);
+const get = (key) => setting(key);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
+const on = (name, fn) => hookBag.on(name, fn);
 const displayMode = () => { const v = get(KEY.display); return ["hidden", "peek", "full"].includes(v) ? v : "peek"; };
 const allowed = () => !!game.user.isGM || get(KEY.players) !== false;
 
@@ -262,7 +263,7 @@ function watch() {
 
 /* ---------- hooks (registered once) ---------- */
 function registerHooks() {
-  if (hookIds.length) return;
+  if (hookBag.size) return;
   on("canvasReady", () => { down = false; watch(); schedule(true); });
   on("canvasTearDown", () => { down = true; clearTimeout(timer); timer = 0; cursor.clear(); hoverCard(null, false); Panel.destroy(); });
   on("createToken", (td) => { if (mine(td)) schedule(); });
@@ -312,7 +313,7 @@ function onReady() {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   run("init", () => {
     try {
       if (game.system.id !== SYSTEM) return;
@@ -324,7 +325,7 @@ export function start(phases = {}) {
 }
 
 export function stop() {
-  for (const [name, id] of hookIds.splice(0)) { try { Hooks.off(name, id); } catch { /* gone */ } }
+  hookBag.dispose();
   window.removeEventListener("resize", scheduleMeasure);
   cancelAnimationFrame(raf); raf = 0;
   ro?.disconnect(); ro = null; mo?.disconnect(); mo = null; for (const o of extraMos.splice(0)) o.disconnect(); seen.clear();

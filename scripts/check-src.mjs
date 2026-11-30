@@ -17,7 +17,7 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 
 /** area (its original file, relative to scripts/) -> the files that hold its code now, original first. */
 export const AREAS = {
-  "module.js": ["module.js"],                                   // IPU-25: + damage-undo.mjs, stunts-inline.mjs, loader.mjs
+  "module.js": ["module.js", "loader.mjs"],                     // IPU-18 (C6): + loader.mjs; IPU-25: + damage-undo.mjs, stunts-inline.mjs
   "tactics/engine-pure.mjs": ["tactics/engine-pure.mjs"],       // IPU-26
   "splash/stage.mjs": ["splash/stage.mjs"],                     // IPU-27
   "tactics/ui/model-pure.mjs": ["tactics/ui/model-pure.mjs"],   // IPU-28

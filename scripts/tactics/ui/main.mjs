@@ -11,6 +11,7 @@
    reaches (zones-adapter.pick; shown to this client only); a token dragged into another zone lands in the same panel with that zone
    chosen (movement.setDragSurface), so the price is confirmed in one place. The move itself is a request like any other.
    Everything is in try / catch: a failure here must not break the tracker. */
+import { scope } from "../../sync-local.mjs";
 import * as Store from "../store.mjs";
 import * as Sys from "../system-adapter.mjs";
 import * as Engine from "../engine.mjs";
@@ -779,9 +780,9 @@ export function start() {
   if (typeof document === "undefined") return false;      // no page (the node checks load main.mjs): no surfaces
   /* FXV (P8g-6): what start() hooks up is kept, and taken off again when it fails half way: before, `started` stayed true with half the
      listeners on, so a second start() did nothing and the half that was on kept firing into surfaces that never came up */
-  const offs = [], keep = (off) => { if (typeof off === "function") offs.push(off); };
-  const Hooks = { on: (hk, fn) => { const id = globalThis.Hooks.on(hk, fn); offs.push(() => globalThis.Hooks.off(hk, id)); return id; } };      // start()'s own: every hook it adds is kept
-  const listen = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); offs.push(() => el.removeEventListener(ev, fn, o)); };
+  const bag = scope("tactics surfaces"), keep = (off) => bag.add(off);      // cleanup C6 (IPU-12): start()'s own scope (sync-local.mjs)
+  const Hooks = { on: (hk, fn) => bag.on(hk, fn) };      // start()'s own: every hook it adds is kept
+  const listen = (el, ev, fn, o) => bag.listen(el, ev, fn, o);
   try {
     started = true;
     down = !globalThis.canvas?.scene;        // this can run before Foundry made the canvas: canvasReady lifts it
@@ -851,7 +852,7 @@ export function start() {
     return true;
   } catch (e) {
     console.warn(LOG, "start failed", e);
-    for (const off of offs.reverse()) { try { off(); } catch { /* the rest still goes */ } }
+    bag.dispose();      // last in, first out; an error in one never stops the rest
     for (const gone of [() => Dock.destroy(), () => Desk.destroy(), () => Board.reset()]) { try { gone(); } catch { /* the rest still goes */ } }      // no half-built surface left in the page
     started = false;
     return false;

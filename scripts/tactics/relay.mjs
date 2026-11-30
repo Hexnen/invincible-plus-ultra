@@ -8,6 +8,7 @@
    TRUST: the socket listener's second argument (the server-supplied sender id) is the only identity. A request whose server id is
    missing is dropped. The reply is bound to the request id plus a nonce only the executor and the asking client saw, and counts only
    from a GM sender. No GM connected: the call fails at once with noGM (nothing is queued). */
+import { bus } from "../sync-local.mjs";
 import * as R from "./relay-pure.mjs";
 import * as Store from "./store.mjs";
 import * as Engine from "./engine.mjs";
@@ -111,7 +112,7 @@ function onMessage(msg, senderId) {
 export function start() {
   if (started) return;
   started = true;
-  game.socket.on(CHANNEL, onMessage);
+  bus.on(onMessage);      // cleanup C6 (IPU-7): the module's one socket listener (sync-local.mjs)
 }
 export const isStarted = () => started;
 /** Test helper (executor only, as in the session relay): run a request exactly as if `userId` had sent it through the relay: the same

@@ -11,6 +11,7 @@
    it overridden: when LockView is active and the viewed scene has lockPan / lockZoom set, the players are left alone (GM-only glide).
    Only the GM client that made the change runs it (userId check), at most once per COOLDOWN, bursts are coalesced into one shot (the strongest
    event wins), everything is try / catch: a failing camera never touches the HUD. ez-glide (smooth wheel zoom) has no API and needs nothing. */
+import { setting, page } from "../sync-local.mjs";
 import { MOD } from "../util.mjs";
 
 export const CAMERA_KEY = "challengesCamera";   // "off" | "lifecycle" (enter / leave only) | "all" (also progress and time changes)
@@ -22,13 +23,13 @@ const PRIORITY = { progress: 1, state: 2, leave: 3, enter: 3 };
 
 let lastShot = -Infinity, running = false, pending = null, timer = 0;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const mode = () => { try { return game.settings.get(MOD, CAMERA_KEY) || "off"; } catch { return "off"; } };
+const mode = () => setting(CAMERA_KEY) || "off";      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /* may this client run a shot for a change it made itself? hunt-r5: a userId names a USER, and one GM may have several tabs open: every tab of that
    user gets the same hook with the same userId. The pre* hooks below run only in the tab that SENT the change, so that tab notes the document ids
    and only it shoots (one glide, one HotPan relay; the dropping tab's hush covers its own shot). */
-const TAB = Math.random().toString(36).slice(2, 10), TAB_OPT = "ipuCamTab";
+const TAB = page.id, TAB_OPT = "ipuCamTab";      // cleanup C6 (IPU-3): this page's one id (sync-local.mjs page.id)
 const sentHere = new Map();        // document id -> ms until which a change this tab sent may still arrive (the tactics dice gate can hold it a while)
 const SENT_MS = 30000;
 const note = (...ids) => { const until = Date.now() + SENT_MS; for (const id of ids) if (id) sentHere.set(id, until); if (sentHere.size > 200) for (const [k, v] of sentHere) if (v < Date.now()) sentHere.delete(k); };

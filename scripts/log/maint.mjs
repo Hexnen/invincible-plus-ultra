@@ -2,6 +2,7 @@
    preview, delete a log, export per log or all, IMPORT of a previously exported file (single log or bundle), retention overrides. Everything here is STAFF ONLY
    (GM / assistant): each function starts with assertStaff() and throws LogError("noPermission") for anybody else, so a player console call does nothing. Writes are
    plain world document operations (the same ones the scribe uses); none touches an Actor. The pure planning lives in maint-pure.mjs (tested in node). */
+import { role } from "../sync-local.mjs";
 import * as E from "./events.mjs";
 import * as M from "./model.mjs";
 import * as X from "./export.mjs";
@@ -11,7 +12,7 @@ import * as Scribe from "./scribe.mjs";
 import * as Relay from "./relay.mjs";
 
 const MOD = E.MOD_ID;
-const isStaff = (u) => !!u && (u.isGM === true || u.hasRole?.(CONST.USER_ROLES.ASSISTANT) === true);
+const isStaff = role.isStaff;      // cleanup C6 (IPU-2)
 export function assertStaff(user = game.user) { if (!isStaff(user)) throw new Relay.LogError("noPermission"); }
 const finite = (n, d = 0) => (Number.isFinite(n) ? n : d);
 const usersMap = () => Object.fromEntries(game.users.map((u) => [u.id, u.name]));

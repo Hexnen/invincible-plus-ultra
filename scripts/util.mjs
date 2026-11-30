@@ -2,7 +2,9 @@
    MOD       the module id, written in this one place (an area may still re-export it under its old name: MODULE_ID, MOD_ID).
    esc       HTML escape of & < > " ' (null and undefined give ""); the copy the areas used to carry each on its own, same output.
              Areas that escape through foundry.utils.escapeHTML, or escape fewer characters, keep their own on purpose (cleanup IPU-16, ZM).
-   warnOnce  a reporter that writes its first error to the console and stays silent afterwards ("a failure here never affects ..."). */
+   warnOnce  a reporter that writes its first error to the console and stays silent afterwards ("a failure here never affects ...").
+   subscribers  an area's listener set (C6, IPU-13).
+   The helpers that touch Foundry (writer, settings, socket, queue, deletion, hooks, start phases, page id) are in sync-local.mjs. */
 export const MOD = "invincible-plus-ultra";
 
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -12,4 +14,17 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 export function warnOnce(...prefix) {
   let warned = false;
   return (e) => { if (!warned) { warned = true; console.warn(...prefix, e); } };
+}
+
+/** subscribers(label, {check, live}) -> {subscribe(fn) -> off, emit(...args), size}: an area's listeners (cleanup C6, IPU-13).
+    A listener's error goes to the console as `${MOD} | ${label}` and never stops the others.
+    check: subscribe() of a non-function adds nothing and returns a no-op off.  live: emit() walks the live set (a listener removed during
+    an emit is not called); otherwise it walks a copy taken when the emit starts. Each area keeps the two options its own copy had. */
+export function subscribers(label, { check = false, live = false } = {}) {
+  const subs = new Set();
+  return {
+    subscribe(fn) { if (check && typeof fn !== "function") return () => {}; subs.add(fn); return () => subs.delete(fn); },
+    emit(...args) { for (const fn of (live ? subs : [...subs])) { try { fn(...args); } catch (e) { console.warn(`${MOD} | ${label}`, e); } } },
+    get size() { return subs.size; }
+  };
 }

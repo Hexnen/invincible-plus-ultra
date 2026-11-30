@@ -15,6 +15,7 @@
      sheets ...: defs.GOVERNED) is the table's too: the GM's own earlier browser value of each becomes the table's the same way; a player
      is told once more. What stays a seat's own is listed in defs.SEAT_MEMORY (its own folded panels and the like, never an option).
    The window itself is app.mjs (loaded on first open). */
+import { atPhase } from "../sync-local.mjs";
 import * as D from "./defs.mjs";
 import { t } from "./lang.mjs";
 import { warnOnce } from "../util.mjs";
@@ -190,7 +191,7 @@ export function start(phases = {}) {
   try {
     if (started) return true;
     started = true;
-    const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+    const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
     run("init", () => {
       try { registerSettings(); } catch (err) { once(err); }
     });

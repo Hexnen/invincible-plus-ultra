@@ -8,6 +8,7 @@
    The view itself is created lazily the first time the tab is active, kept per sheet instance and re-attached after every render; filters, density, expanded
    rows and scroll live in the per-actor state of view.mjs. Visible only for the GM and for readers per the read-access setting (api.log.canView).
    Secrecy: the tab is a display gate, not a security boundary (see the settings text). */
+import { settings } from "../../sync-local.mjs";
 import * as E from "../events.mjs";
 import { t } from "../lang.mjs";
 import { LogView, actorSource, stateFor } from "./view.mjs";
@@ -217,7 +218,7 @@ export function install() {
   logApi()?.subscribe?.("*", (info) => refreshSheets(info?.actorId ?? null));
   Hooks.on("updateJournalEntry", (j) => { if (j?.flags?.[MOD]?.log) refreshSheets(j.id); });
   Hooks.on("createJournalEntry", (j) => { if (j?.flags?.[MOD]?.log) refreshSheets(j.id); });
-  Hooks.on("updateSetting", (s) => { if (String(s?.key ?? "").startsWith(`${MOD}.log`)) refreshSheets(); });
+  settings.watch(`${MOD}.log*`, () => refreshSheets(), { on: ["updateSetting"] });      // cleanup C6 (IPU-11, sync-local.mjs)
   Hooks.on("updateActor", (a, ch) => { if (ch && "ownership" in ch) refreshSheets(a.id); });
   refreshSheets();
 }

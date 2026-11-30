@@ -9,6 +9,7 @@
    Who: the GM always; a player only for an actor they OWN, and only while the world setting "Character generator: players" is on.
    Settings: chargenButton (client, default on), chargenPlayers (world, default on), chargenRank (client, hidden: last used rank),
    chargenRoll (client, hidden: the roll settings of the roll board, JSON). Phase 6: a third 3-dot entry "Surprise me" opens the wizard and rolls a hero at once. */
+import { setting, scope, atPhase } from "../sync-local.mjs";
 import { t } from "./lang.mjs";
 import { MOD } from "../util.mjs";
 
@@ -18,9 +19,9 @@ export const KEY = { button: "chargenButton", players: "chargenPlayers", rank: "
 const ICON = "fa-solid fa-wand-magic-sparkles";
 
 let started = false;
-const hookIds = [];
-const on = (name, fn) => hookIds.push([name, Hooks.on(name, fn)]);
-const get = (key) => { try { return game.settings.get(MOD, key); } catch { return undefined; } };
+const hookBag = scope("chargen");      // cleanup C6 (IPU-12): every Hooks.on made here, so stop() can take them off (sync-local.mjs)
+const on = (name, fn) => hookBag.on(name, fn);
+const get = (key) => setting(key);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 const chargenApi = () => game.modules.get(MOD)?.api?.chargen;
 
 /** may this user open the generator for this actor? */
@@ -123,7 +124,7 @@ function attachApi() {
 export function start(phases = {}) {
   if (started) return;
   started = true;
-  const run = (name, fn) => { if (phases[name]) fn(); else Hooks.once(name, fn); };
+  const run = atPhase(phases);      // cleanup C6 (IPU-18): the one phase runner (sync-local.mjs)
   const attach = () => { try { attachApi(); } catch (e) { console.warn(LOG, "api not attached", e); } };
   run("init", () => {
     try {
@@ -137,7 +138,7 @@ export function start(phases = {}) {
 }
 
 export function stop() {
-  for (const [name, id] of hookIds.splice(0)) { try { Hooks.off(name, id); } catch { /* gone */ } }
+  hookBag.dispose();
   document.querySelectorAll("[data-ipc-chargen]").forEach((el) => el.remove());
   started = false;
 }

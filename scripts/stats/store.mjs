@@ -7,6 +7,8 @@
    the entry. Every client READS: all() parses the pages once per change (cached), the window asks for it only while it is open.
    Secrecy: as the activity log found (log-spec 4, L3), Foundry sends every world document to every client; what a player may not know is
    kept out of what the window SHOWS (pure.visible, pure.fightSummary), the same boundary as the tactical state on the Combat flags. */
+import { subscribers } from "../util.mjs";
+import { role, docWrite } from "../sync-local.mjs";
 import * as P from "./pure.mjs";
 
 export const MOD = P.MOD;
@@ -15,15 +17,15 @@ export const pageId = (n) => `IPUStatsPage${String(n).padStart(4, "0")}`;
 /* a FRESH options object per call: Foundry writes parent, pack and more into the operation it is given, and a shared one turned the
    next journal update into an "embedded" one (live: fight records and late registry lines were never saved) */
 const OPT = () => ({ render: false, ipuStats: true });
-const subs = new Set();
+const subs = subscribers("stats subscriber");      // cleanup C6 (IPU-13): util.mjs
 let version = 0, cache = null, timer = 0, chain = Promise.resolve();
 const Q = { put: new Map(), drop: new Set(), fights: new Map(), dropFights: new Set(), actors: new Map(), hw: 0 };
 
 export const journal = () => { try { return game.journal?.get(JOURNAL_ID) ?? null; } catch { return null; } };
 export const isStats = (doc) => doc?.id === JOURNAL_ID || doc?.parent?.id === JOURNAL_ID;
-export const isWriter = () => { try { return !!game.user?.isGM && game.users.activeGM?.id === game.user.id; } catch { return false; } };
-export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
-export function changed() { version++; cache = null; for (const fn of [...subs]) { try { fn(version); } catch (e) { console.warn(`${MOD} | stats subscriber`, e); } } }
+export const isWriter = role.isWriter;      // cleanup C6 (IPU-1): the module's one writer helper (sync-local.mjs)
+export const subscribe = (fn) => subs.subscribe(fn);
+export function changed() { version++; cache = null; subs.emit(version); }
 export const ver = () => version;
 
 /** everything, parsed once per change: { facts, fights, actors, hw } (never mutate) */
@@ -57,7 +59,7 @@ export const actorRec = (id) => Q.actors.get(id) ?? all().actors[id] ?? null;
 export const fightsAll = () => { const o = { ...all().fights }; for (const k of Q.dropFights) delete o[k]; for (const [k, r] of Q.fights) o[k] = r; return o; };
 
 /* v14 deprecates the legacy "-=key": null deletion syntax (a compatibility warning per use): the ForcedDeletion operator where it exists (14), the legacy key on 13 */
-const del = (parent, key) => { const FD = globalThis.foundry?.data?.operators?.ForcedDeletion; return FD ? { [`${parent}.${key}`]: new FD() } : { [`${parent}.-=${key}`]: null }; };
+const del = docWrite.del;      // cleanup C6 (IPU-9): the module's one deletion (sync-local.mjs)
 
 function arm() { if (!timer) timer = setTimeout(() => { timer = 0; chain = chain.then(flush).catch((e) => console.warn(`${MOD} | stats not saved`, e)); }, 800); }
 export const settle = () => { if (timer) { clearTimeout(timer); timer = 0; chain = chain.then(flush).catch((e) => console.warn(`${MOD} | stats not saved`, e)); } return chain; };

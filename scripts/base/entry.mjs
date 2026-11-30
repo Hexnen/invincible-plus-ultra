@@ -10,6 +10,7 @@
      5. the chat card button data-action="ipb-open-team" (base event cards);
      6. api.base.open(team | actor | nothing), openFor(actor), pick().
    Repaint triggers (hooks below) refresh open windows, the sheet rows and the picker. */
+import { settings, scope } from "../sync-local.mjs";
 import * as S from "./store.mjs";
 import { t, tn } from "./lang.mjs";
 import { esc, icon } from "./util.mjs";
@@ -20,9 +21,9 @@ const MOD = S.MODULE_ID;
 const ICON = "fa-solid fa-people-roof";
 let BaseSheet = null, NewTeamApp = null, PickerApp = null;
 let started = false;
-const hooks = [];
-const on = (name, fn) => hooks.push([name, Hooks.on(name, fn)]);
-const setting = (key, fallback) => { try { return game.settings.get(MOD, key); } catch { return fallback; } };
+const hookBag = scope("base entry");      // cleanup C6 (IPU-12): every Hooks.on made here, so stop() can take them off (sync-local.mjs)
+const on = (name, fn) => hookBag.on(name, fn);
+const setting = (key, fallback) => settings.get(`${MOD}.${key}`, fallback);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 
 async function loadSheet() { return (BaseSheet ??= (await import("./sheet.mjs")).BaseSheet); }
 async function loadWindow() { return (NewTeamApp ??= (await import("./window.mjs")).NewTeamApp); }
@@ -270,7 +271,7 @@ export function start() {
   syncSheets();
 }
 export function stop() {
-  for (const [name, id] of hooks.splice(0)) { try { Hooks.off(name, id); } catch { /* gone */ } }
+  hookBag.dispose();
   partyWatch?.disconnect();
   document.querySelectorAll("[data-ipb-open], .ipb-personal, .ipb-party-btn").forEach((el) => el.remove());
   started = false;

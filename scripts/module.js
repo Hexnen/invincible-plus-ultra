@@ -7,6 +7,8 @@ import "./i18n/early-lang.mjs";   // FIRST: the client's language before the ini
 import { isLabel } from "./i18n/sys-labels.mjs";
 import "./letters-api.mjs";   // LETR: the comic sound-effect lettering engine (scripts/letters/, shared with moinen-maps): api.letters()
 import { MOD as MODULE_ID } from "./util.mjs";
+import { setting, docWrite } from "./sync-local.mjs";      // cleanup C6: the module's one settings read and deletion
+import { loadAreas } from "./loader.mjs";      // cleanup C6 (IPU-18): the areas loaded after this script's own code
 
 const T0 = performance.now(); // shared clock: looping animations keep their phase when the system re-renders the whole sheet
 const LAST = new Map();       // `${uuid}:${kind}` -> last fill (0-100), so bars animate between values
@@ -46,7 +48,7 @@ function registerLegacyFlags() {
 Hooks.once("init", registerLegacyFlags);
 
 const experimental = () => {
-  try { return !!game.settings.get(MODULE_ID, EXPERIMENTAL); } catch { return false; }
+  return !!setting(EXPERIMENTAL, false);      // cleanup C6 (IPU-10)
 };
 
 const reduced = (el) => !!el.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1306,8 +1308,7 @@ async function runUndo(attackId, uid, btn) {
         else {
           /* nothing left: clear the ledger, also a legacy one (otherwise the fallback would bring the old entries back) */
           /* v14 deprecates the legacy "-=key" deletion syntax: the ForcedDeletion operator where it exists (14), the legacy key on 13 */
-          const FD = foundry.data?.operators?.ForcedDeletion;
-          const drop = (scope) => (FD ? [`flags.${scope}.applied`, new FD()] : [`flags.${scope}.-=applied`, null]);
+          const drop = (scope) => Object.entries(docWrite.del(`flags.${scope}`, "applied"))[0];      // cleanup C6 (IPU-9): the module's one deletion (sync-local.mjs)
           const clear = Object.fromEntries([drop(MODULE_ID)]);
           if (message.flags?.[LEGACY_ID]?.applied !== undefined) { const [k, v] = drop(LEGACY_ID); clear[k] = v; }
           await message.update(clear);
@@ -1452,7 +1453,7 @@ const canPickStunts = (message) => {
     return message.speakerActor?.testUserPermission?.(game.user, "OWNER") === true;
   } catch { return false; }
 };
-const inlineStuntsOn = () => { try { return game.settings.get(MODULE_ID, INLINE_STUNTS) === true; } catch { return false; } };
+const inlineStuntsOn = () => setting(INLINE_STUNTS, false) === true;      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 
 function loadStuntDialog() {
   STUNT_DLG_LOAD ??= (async () => {
@@ -1796,167 +1797,14 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
 });
 
 /* =====================================================================================================================
-   SPLASH (self-contained feature, code in scripts/splash/, CSS in styles/splash.css, strings in scripts/splash/lang.mjs)
-   The former standalone module "Invincible: Comic Splash": comic splash words, rarity ribbon, sixes / stress badges after every Year Zero
-   roll, and the rarity badge on roll cards. Loaded with a dynamic import from this already registered script (a file added to
-   module.json's esmodules would need a server restart), inside try / catch: if the splash fails to load, the sheets and chat cards above
-   are not affected. The phases that Foundry's start-up already passed are recorded from this line on, because the import may finish after
-   them; start() runs a passed phase at once and waits for the others. start() does nothing when the standalone module is active. */
+   THE AREAS (scripts/loader.mjs; cleanup C6, IPU-18: one table, one loop): the splash, the challenges HUD, the combat banners, the token
+   reactions, the tactical combat and every other self-contained area, each loaded with a dynamic import from this already registered script
+   (a file added to module.json's esmodules would need a server restart), inside its own catch: if one fails to load, the sheets, the chat
+   cards above and every other area are not affected. The phases that Foundry's start-up already passed are recorded from this line on,
+   because an import may finish after them; an area's start() runs a passed phase at once and waits for the others (sync-local.mjs atPhase).
+   The splash's start() does nothing when the standalone module is active. */
 const SPLASH_PHASES = { init: false, setup: false, ready: false };
 for (const phase of Object.keys(SPLASH_PHASES)) Hooks.once(phase, () => { SPLASH_PHASES[phase] = true; });
-/* SYSTEM TEXTS (scripts/i18n/system-texts.mjs, lang/pl.json): Polish for the system's texts that have no language key. */
-import("./i18n/system-texts.mjs")
-  .then((sys) => sys.init())
-  .catch((err) => console.warn(`${MODULE_ID} | system texts not loaded (the system's keyless texts stay English)`, err));
-/* ITEM NAMES (scripts/i18n/item-names.mjs): a Polish client sees the Polish names of powers, talents, gear; the data stays English. */
-import("./i18n/item-names.mjs")
-  .then((names) => names.init())
-  .catch((err) => console.warn(`${MODULE_ID} | item names not loaded (items keep their stored names)`, err));
-
-import("./splash/main.mjs")
-  .then((splash) => splash.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | splash feature not loaded (sheets and chat cards are unaffected)`, err));
-
-/* CHALLENGES HUD (scripts/challenges/, styles/challenges.css): the same mechanism and the same recorded phases as the splash above. */
 /* One-time copy of the settings stored under the old module id (scripts/migrate-id.mjs); the splash awaits the same promise before its own copy. */
 Hooks.once("ready", () => { import("./migrate-id.mjs").then((m) => m.migrateFromSheetPlus()).catch((err) => console.warn(`${MODULE_ID} | settings migration`, err)); });
-
-import("./challenges/main.mjs")
-  .then((challenges) => challenges.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | challenges HUD not loaded (sheets, chat cards and the splash are unaffected)`, err));
-
-/* HOT PAN QUIET NOTICES (scripts/hotpan-quiet.mjs): hides Hot Pan & Zoom!'s "control taken / released" toasts; same mechanism and phases. */
-import("./hotpan-quiet.mjs")
-  .then((quiet) => quiet.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | hot-pan quiet notices not loaded (everything else is unaffected)`, err));
-
-/* COMBAT BANNERS (scripts/combat/, styles/combat.css): banners that slide in from the top when a combat starts, a round begins and a combat ends;
-   same mechanism and the same recorded phases as the blocks above. */
-import("./combat/main.mjs")
-  .then((combat) => combat.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | combat banners not loaded (everything else is unaffected)`, err));
-
-/* THE SHARED KIT (scripts/kit.mjs, styles/kit.css; ledger U65): the module's tooltip panel for every surface outside the fight. */
-import("./kit.mjs")
-  .then((kit) => kit.start())
-  .catch((err) => console.warn(`${MODULE_ID} | shared kit not loaded (tooltips keep Foundry's default look, everything else is unaffected)`, err));
-
-/* THE SYSTEM'S ROLL DIALOG in the module's look (scripts/rolldialog.mjs, styles/rolldialog.css; ledger U69): the window keeps the system's
-   template and buttons; this names the main way to roll and opens it at the width of a caption card. */
-import("./rolldialog.mjs")
-  .then((rd) => rd.start())
-  .catch((err) => console.warn(`${MODULE_ID} | roll dialog look not loaded (the dialog keeps four worded buttons, everything else is unaffected)`, err));
-
-/* COMIC FONT OPTION (scripts/fontoption.mjs, fonts/user/): client setting "Font: comic lettering" (Komikah / ActionFigure BB from the user's own
-   file / condensed sans); injects a <style id="isp-font-style"> redefining the family Comic. Same mechanism and recorded phases as above. */
-import("./fontoption.mjs")
-  .then((fontoption) => fontoption.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | comic font option not loaded (everything else is unaffected)`, err));
-
-/* TOKEN HALO (scripts/tokenhalo/): an irregular ring of comic halftone dots under a token on hover, selection and the active combat turn
-   (client settings "Token halo: ..."). Same mechanism and recorded phases as above; it draws in canvas.primary, no stylesheet needed. */
-import("./tokenhalo/main.mjs")
-  .then((halo) => halo.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | token halo not loaded (everything else is unaffected)`, err));
-
-/* TOKEN REACTIONS (scripts/tokenreact/, LTOK): a token answers a change of its Health or Resolve with comic lettering on the map (the
-   shared engine, scripts/letters/; client settings "Token reactions: ..."). Same mechanism and recorded phases as above. */
-import("./tokenreact/main.mjs")
-  .then((react) => react.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | token reactions not loaded (everything else is unaffected)`, err));
-
-/* TOKEN ANIMATIONS (scripts/tokenanim/, TOKANIM): the token's own picture moves with its reaction (knocked back, toppling, getting up), on
-   the word's blow, for one drawing at a time (never its document). Options in the map's Tokens dock and the Plus Ultra menu. */
-import("./tokenanim/main.mjs")
-  .then((anim) => anim.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | token animations not loaded (everything else is unaffected)`, err));
-
-/* GORE (scripts/gore/): pixel-art blood splashing onto the screen when a character loses Health, glass cracks when it loses Resolve to an
-   attack; the table's options (tab "Blood and cracks" of the Comic effects window), api.gore. Same mechanism and recorded phases as above. */
-import("./gore/main.mjs")
-  .then((gore) => gore.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | blood and cracks not loaded (everything else is unaffected)`, err));
-
-/* TABLE SETTINGS (scripts/table/, GMALL): the owner, 2026-11-15, «wszystko mg wybiera dla stołu»: one window for every option of the
-   lettering, the roll splash, the token reactions and their animations, chosen by the GM for the table (players read-only), and the
-   mirror of the table's lettering preferences into each seat's engine. Same mechanism and recorded phases as the blocks above. */
-import("./table/main.mjs")
-  .then((table) => table.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | table settings not loaded (everything else is unaffected)`, err));
-
-/* PARTY CARDS (scripts/party/, styles/party.css): slide-out cards of the player characters on the viewed scene at the bottom left (client
-   setting "Party: display" Hidden / Peek / Full). Same mechanism and recorded phases as the blocks above. */
-import("./party/main.mjs")
-  .then((party) => party.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | party cards not loaded (everything else is unaffected)`, err));
-
-/* PLAYER TURN UX (scripts/turn/, styles/turn.css): a "your turn" message in the middle of the screen, an action tray above the macro bar
-   (mark actions used, End turn) and the end-turn confirmation dialogs. Same mechanism and recorded phases as the blocks above. */
-import("./turn/main.mjs")
-  .then((turn) => turn.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | player turn UX not loaded (everything else is unaffected)`, err));
-
-/* DICE EFFECTS (scripts/diceeffects/, styles/diceeffects.css): a golden halftone burst under a rolled 6 and a cracked scorch under a rolled 1 on the
-   Dice So Nice dice, drawn on a layer just under the dice canvas. Same mechanism and recorded phases as the blocks above; does nothing without Dice So Nice. */
-import("./diceeffects/main.mjs")
-  .then((diceeffects) => diceeffects.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | dice effects not loaded (everything else is unaffected)`, err));
-
-/* COMIC SLASH TRANSITION (scripts/slash/): registers "Comic slash" scene transitions (from the top / bottom / right / random) in
-   CONFIG.Canvas.sceneTransitions, so they show up in Scene configuration > Transition. Same mechanism and recorded phases as the blocks above. */
-import("./slash/main.mjs")
-  .then((slash) => slash.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | comic slash transition not loaded (everything else is unaffected)`, err));
-
-/* CHARACTER GENERATOR, TABLES BUILDER (scripts/chargen/tables.mjs): builds the book's creation lists (archetypes, occupations, ...) into the module
-   compendium "chargen-tables" at runtime from the installed core book; exposed as api.chargen.tables. Does nothing until called. */
-import("./chargen/tables.mjs")
-  .then((tables) => tables.start())
-  .catch((err) => console.warn(`${MODULE_ID} | chargen tables builder not loaded (everything else is unaffected)`, err));
-
-/* CHARACTER GENERATOR, DATA LAYER (scripts/chargen/catalog.mjs + apply.mjs): runtime catalogue of the core book content, the combined provider for the
-   random generator and the plan / apply / undo functions that write a finished hero to a sheet; exposed as api.chargen.{catalog, provider, apply}.
-   Does nothing until called. */
-import("./chargen/apply.mjs")
-  .then((apply) => apply.start())
-  .catch((err) => console.warn(`${MODULE_ID} | chargen data layer not loaded (everything else is unaffected)`, err));
-
-/* CHARACTER GENERATOR, WIZARD (scripts/chargen/main.mjs + wizard.mjs, styles/chargen.css): the header button of superhero sheets (+ a 3-dot menu entry), the
-   settings, and api.chargen.open(actor). The wizard window itself is imported on the first click. Same mechanism and recorded phases as the blocks above. */
-import("./chargen/main.mjs")
-  .then((chargen) => chargen.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | chargen wizard not loaded (everything else is unaffected)`, err));
-
-/* TEAM & BASE CARD, DATA LAYER (scripts/base/): world JournalEntry team cards (flags), runtime catalog of the book's base upgrades / Base Events /
-   City Locations, hero text sync, GM relay and the API exposed as api.base. No UI yet. Same mechanism and recorded phases as the blocks above. */
-import("./base/main.mjs")
-  .then((base) => base.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | team & base card not loaded (everything else is unaffected)`, err));
-
-/* ACTIVITY LOG (scripts/log/): capture (the active GM client = the scribe), storage in hidden world journals, relay for player notes, api.log. No UI yet (L4).
-   Same mechanism and recorded phases as the blocks above. */
-import("./log/main.mjs")
-  .then((log) => log.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | activity log not loaded (everything else is unaffected)`, err));
-
-/* END-OF-SESSION PANEL, DATA LAYER (scripts/session/): shared session state in a world setting (GM client = sole writer), relay for the players' own checks,
-   karma award / undo, api.session. No window yet (S3). Same mechanism and recorded phases as the blocks above. */
-import("./session/main.mjs")
-  .then((session) => session.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | end-of-session panel not loaded (everything else is unaffected)`, err));
-
-/* TACTICAL COMBAT (scripts/tactics/): the module's own card initiative (replaces Year Zero Engine: Combat), the action ledger, the trigger scheduler with the
-   end-of-scene procedure, the action engine (stack, prompts, reaction windows, GM overrides, journal with undo), the per-observer view, the executor + relay,
-   the system and zones adapters, api.tactics. With the world setting tacticsEnabled (on by default) switched off only the settings and an idle api.tactics exist: no Combat
-   class, no socket listener, no hook. With yze-combat still enabled the tracker is not touched. Same mechanism and recorded phases as the blocks above. */
-import("./tactics/main.mjs")
-  .then((tactics) => tactics.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | tactical combat not loaded (everything else is unaffected)`, err));
-
-/* THE PLUS ULTRA MENU AND THE STATISTICS (scripts/menu.mjs, scripts/stats/, styles/stats.css): the module's own group in the scene controls
-   (its tools: the statistics now, the players' and the GM's settings later) and the statistics of players and characters, counted from the
-   tactical engine's events and the loose roll cards by the active GM's client into one hidden journal. Same mechanism and recorded phases
-   as the blocks above. */
-import("./stats/main.mjs")
-  .then((stats) => stats.start({ ...SPLASH_PHASES }))
-  .catch((err) => console.warn(`${MODULE_ID} | statistics not loaded (everything else is unaffected)`, err));
+loadAreas(SPLASH_PHASES);

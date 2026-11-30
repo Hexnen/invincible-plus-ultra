@@ -7,6 +7,7 @@
    Message flags are NOT migrated here: module.js reads flags['invincible-plus-ultra'] first and falls back to the old namespace.
    Order: this runs BEFORE the splash's copy of the standalone "invincible-splash" values (splash/main.mjs awaits it), whose copy skips
    every key that already holds a non-default value; so the (newer) Sheet Plus values win over the standalone ones. */
+import { settings } from "./sync-local.mjs";
 import { coerce } from './splash/migrate.mjs';
 import { MOD } from "./util.mjs";
 
@@ -54,7 +55,7 @@ async function run() {
       pending.push(game.settings.set(MOD, key, old).then(() => copied.push(key)).catch((e) => console.warn(`${LOG} migrate ${key} failed`, e)));
     } catch (e) { console.warn(`${LOG} migrate ${key} failed`, e); }
   };
-  const done = (flag) => { try { return game.settings.get(MOD, flag); } catch (e) { return true; } };
+  const done = (flag) => settings.get(`${MOD}.${flag}`, true);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 
   try {
     if (game.settings.settings.has(`${MOD}.migratedFromSheetPlus`) && !done('migratedFromSheetPlus')) {

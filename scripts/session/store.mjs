@@ -4,6 +4,8 @@
    WRITER: only a GM client writes (the active GM, or a GM tab running a local click). Writes go through commit(): a per-client queue, the pure reducer, then
    a compare-and-swap by VERIFICATION: after our write we wait a moment and re-read; if another GM tab overwrote it (the request id is not in `seen`), the
    action is applied again to the newer state (rid dedupe makes a double application a no-op). */
+import { subscribers } from "../util.mjs";
+import { role, settings, docWrite } from "../sync-local.mjs";
 import * as P from "./pure.mjs";
 import * as OP from "./ops-pure.mjs";
 import { t } from "./lang.mjs";
@@ -18,7 +20,7 @@ export const SETTLE_MS = 150;
 export const CAS_TRIES = 6;
 const HOOK = `${MOD}.session`;
 
-const subs = new Set();
+const subs = subscribers("session subscriber failed", { check: true });      // cleanup C6 (IPU-13): util.mjs
 let cache = { raw: undefined, value: null };
 /** The cached session is shared by every caller: frozen, so nobody can corrupt it by accident (P functions never mutate). */
 function deepFreeze(o) { if (o && typeof o === "object" && !Object.isFrozen(o)) { Object.freeze(o); for (const k of Object.keys(o)) deepFreeze(o[k]); } return o; }
@@ -33,11 +35,11 @@ export function registerSettings() {
   reg(SETTING_CHAT, { name: t("IPL.Session.Settings.chatSummary.Name"), hint: t("IPL.Session.Settings.chatSummary.Hint"), scope: "world", config: true, type: Boolean, default: false });
   reg(SETTING_AUTO, { name: t("IPL.Session.Settings.autoOpen.Name"), hint: t("IPL.Session.Settings.autoOpen.Hint"), scope: "world", config: false, type: Boolean, default: true });
 }
-export const setting = (key, fallback) => { try { return game.settings.get(MOD, key); } catch { return fallback; } };
+export const setting = (key, fallback) => settings.get(`${MOD}.${key}`, fallback);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 
 /* ------------------------------------------------------------------ identity / roles */
-export const isStaff = (u) => !!u && (u.isGM === true || u.hasRole?.(CONST.USER_ROLES.ASSISTANT) === true);
-export const iAmActiveGM = () => !!game.user?.isGM && game.users.activeGM?.id === game.user.id;
+export const isStaff = role.isStaff;
+export const iAmActiveGM = role.isWriter;      // cleanup C6 (IPU-1, IPU-2): the module's one writer / staff helpers (sync-local.mjs)
 export const ownerLevel = () => CONST.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
 /** Does `user` own the actor (explicit ownership table only; the GM role of a CLAIMED id never counts)? */
 export const owns = (actor, user) => !!actor && !!user && OP.ownsFrom(actor.ownership, user.id, ownerLevel());
@@ -54,34 +56,17 @@ export const archive = () => OP.parseArchive(setting(SETTING_ARCHIVE, ""));
 
 /* ------------------------------------------------------------------ subscriptions */
 /** subscribe(fn) -> unsubscribe. fn(info) with info = { kind: "state"|"archive"|"status"|"actor", session, status }. Listener errors never break the others. */
-export function subscribe(fn) {
-  if (typeof fn !== "function") return () => {};
-  subs.add(fn);
-  return () => subs.delete(fn);
-}
+export function subscribe(fn) { return subs.subscribe(fn); }
 export function notify(kind = "state", extra = {}) {
   const info = { kind, session: current(), ...extra };
-  for (const fn of [...subs]) { try { fn(info); } catch (e) { console.warn(`${MOD} | session subscriber failed`, e); } }
+  subs.emit(info);
   try { Hooks.callAll(HOOK, info); } catch { /* hook listener */ }
 }
 
 /* ------------------------------------------------------------------ writes (GM clients only) */
 /** One job at a time on THIS client, in two lanes: staff work (default) always goes before queued player work (S4-09: a flooding player cannot delay the GM).
     Errors never break the chain. */
-const lanes = { hi: [], lo: [] };
-let pumping = false;
-async function pump() {
-  if (pumping) return;
-  pumping = true;
-  try {
-    for (;;) {
-      const job = lanes.hi.shift() ?? lanes.lo.shift();
-      if (!job) break;
-      try { job.res(await job.fn()); } catch (e) { job.rej(e); }
-    }
-  } finally { pumping = false; }
-}
-export const queue = (fn, { low = false } = {}) => new Promise((res, rej) => { (low ? lanes.lo : lanes.hi).push({ fn, res, rej }); pump(); });
+export const queue = docWrite.queue();      // cleanup C6 (IPU-8): the module's one two-lane queue (sync-local.mjs docWrite.queue); this store's own instance
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Raw write of the live slot (null clears it). Only GM clients may call this (the server refuses others). */

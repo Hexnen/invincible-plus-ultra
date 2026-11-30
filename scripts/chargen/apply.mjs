@@ -20,6 +20,7 @@
    module flag + backup) -> Health/Resolve current = derived max LAST. Transfer-effect bonuses (Windfall, Hard Times, Renowned ...) ride along
    in the copied items and are never pre-added. Empty text values are never written (existing text is not blanked). Karma is not touched.
    Undo: created items are deleted again and the wiped ones are re-created with their OLD ids (keepId), so powerSource/power links survive. */
+import { docWrite } from "../sync-local.mjs";
 import { t } from "./apply-lang.mjs";
 import * as Catalog from "./catalog.mjs";
 import { RANKS, ATTRS, validate } from "./rules.mjs";
@@ -39,7 +40,7 @@ const clock = () => { try { const t = Number(globalThis.game?.time?.serverTime);
 const inflight = new Set();   // actor.uuid of applies / undos running in THIS client
 const lockPath = `flags.${MODULE_ID}.chargenLock`;
 /** P11-6: Foundry 14 deprecates the "-=key" deletion syntax; ForcedDeletion where it exists (14), the legacy key on 13 */
-const dropKey = (parent, key) => { const FD = globalThis.foundry?.data?.operators?.ForcedDeletion; return FD?.create ? [`${parent}.${key}`, FD.create()] : [`${parent}.-=${key}`, null]; };
+const dropKey = (parent, key) => Object.entries(docWrite.del(parent, key))[0];      // cleanup C6 (IPU-9): the module's one deletion (sync-local.mjs)
 
 const msg = (kind, code, params = {}, extra = {}) => ({ code, key: `IPCA.${kind}.${code}`, params, message: t(`IPCA.${kind}.${code}`, params), ...extra });
 const getp = (obj, path) => foundry.utils.getProperty(obj, path);

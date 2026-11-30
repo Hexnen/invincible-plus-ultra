@@ -9,6 +9,7 @@
    A missing marker no longer means "restored": the stored row (before / after) decides, with the same drift guard. Undo is also how an interrupted (applying) award is aborted.
    SIDE EFFECTS (chat card, log rows) run in exactly one tab: the one whose `awardFx` claim the session recorded. The chat choice of the confirm dialog wins over the world setting.
    `_failAt` ({ row: index, phase: "actor" | "row" }) throws on purpose, for the crash-resume test (local calls only). */
+import { docWrite, page } from "../sync-local.mjs";
 import * as P from "./pure.mjs";
 import * as OP from "./ops-pure.mjs";
 import * as Store from "./store.mjs";
@@ -18,7 +19,7 @@ import { esc } from "../util.mjs";
 const MOD = Store.MOD;
 let busy = false;
 /** This browser tab: the side effects of one award are claimed by exactly one tab through the `awardFx` action (S4-04). */
-const TAB = `t${Math.random().toString(36).slice(2, 10)}`;
+const TAB = `t${page.id}`;      // cleanup C6 (IPU-3): this page's one id (sync-local.mjs page.id)
 
 const err = (code, params = {}) => ({ ok: false, changed: false, error: { key: `IPL.Session.err.${code}`, code, params } });
 const ctxOf = (user) => ({ user: { id: user.id, staff: true }, owns: () => true });
@@ -26,8 +27,8 @@ const ctxOf = (user) => ({ user: { id: user.id, staff: true }, owns: () => true 
 const karmaOf = (actor) => Math.max(0, Math.trunc(Number(actor?._source?.system?.karma) || 0));
 const flagsOf = (actor) => actor?.flags?.[MOD]?.sessionAwards ?? {};
 /** v14 ForcedDeletion operator factory (the legacy "-=key" syntax logs a deprecation warning there); null on v13. */
-const del = () => globalThis.foundry?.data?.operators?.ForcedDeletion?.create?.();
-const delFactory = () => (typeof globalThis.foundry?.data?.operators?.ForcedDeletion?.create === "function" ? del : null);
+const del = docWrite.deletion;      // cleanup C6 (IPU-9): the module's one deletion (sync-local.mjs)
+const delFactory = () => (docWrite.hasDeletion() ? del : null);
 
 /** One karma writer at a time per hero on this client (S4-13). Other writers (the base karma purchase) can adopt it through api.session._internal.Award.withActorLock. */
 const actorLocks = new Map();

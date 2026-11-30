@@ -11,6 +11,7 @@
    - events (spec 16): every one, unfiltered, on "invincible-plus-ultra.tacticsGm" here; filtered by the public view on
      "invincible-plus-ultra.tactics" here and, through the relay's `tcev`, on every other client.
    Everything is in try / catch: a failure answers `internal` and never breaks the table. NOT VERIFIED LIVE (see the handoff). */
+import { settings } from "../sync-local.mjs";
 import * as D from "./director-pure.mjs";
 import * as S from "./state-pure.mjs";
 import * as V from "./view-pure.mjs";
@@ -132,7 +133,7 @@ async function perform(combat, e) {
 /** the host of director-pure.mjs for one combat */
 const hostFor = (combat) => ({
   facts: () => makeFacts(combat), perform: (e) => perform(combat, e), now: () => Date.now(),
-  setting: (key) => { try { return game.settings.get(MOD, key); } catch { return undefined; } },
+  setting: (key) => settings.get(`${MOD}.${key}`),      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
   /* `warn` (D90): a failure the engine contained (a step that threw, an inverse the documents refused): the fight goes on, the console keeps the trace */
   parts: () => Sys.participants(combat), rng, sceneFacts: () => Sys.sceneFacts(combat), warn: (what, err, more) => { try { console.warn(`${MOD} | tactics: ${what} failed`, more ?? {}, err); } catch { /* no console */ } },
 });
