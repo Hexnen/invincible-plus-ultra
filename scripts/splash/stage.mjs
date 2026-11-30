@@ -8,6 +8,12 @@ import { seesToken } from './seen.mjs';
 import * as SP from '../same-picture.mjs';   // SAMEPIC: one picture for the table
 import * as Dir from '../direct.mjs';   // DIRECT: the lettering goes the way of the action
 import * as Share from './seat-share.mjs';   // SPLASHSEAT: what stands on every seat's screen, told round the table
+import { toScene, toClient, memoKey, measureFn, engineOpts, SIDE_FROM, GRID_VH, docOf, docBox, grow, noteBox, sameTok } from "./stage-measure.mjs";      // cleanup C7 (IPU-27): measuring helpers and the scene boxes of documents
+import { sharedFrame, seenEl, UI_AVOID, uiAvoid, UI_WEIGHT, diceRects, starAvoid, meet, diceZ } from "./stage-avoid.mjs";      // cleanup C7 (IPU-27): what a moment avoids
+import { SNAP, CANON_FREE, CANON_COVER, CELL_HOLD, quantZoom, planView, planClient, canonSeat, NUDGE, NUDGE_MAX, PART_NUDGE_MAX, shiftPart, shiftLay, partBoxes, sharedTokenBox, mapScaleOk, boardInView, standardSafe, sharedScreenAvoid, OWN_W } from "./stage-place.mjs";      // cleanup C7 (IPU-27): where the table's block is placed on a seat
+export { memoKey, GRID_VH, MAPSEAT_WIDE, noteBox } from "./stage-measure.mjs";      // cleanup C7 (IPU-27): the old import path keeps these names
+export { BADGE_W, zoneBadges, sharedFrame, UI_AVOID, UI_WEIGHT, DIE_R, diceRects, diceZ } from "./stage-avoid.mjs";      // cleanup C7 (IPU-27): the old import path keeps these names
+export { SNAP, SHARE_REACH, RIM_W, ZOOM_STEP, quantZoom, planView, NUDGE, NUDGE_MAX, PART_NUDGE_MAX, partBoxes, mapScaleOk, boardInView, standardSafe, OWN_W } from "./stage-place.mjs";      // cleanup C7 (IPU-27): the old import path keeps these names
 
 const active = new Map();   // key -> ctl
 const MAX_STAGES = 4;
@@ -136,12 +142,6 @@ export function setLayer(v) {
   if (layer) layer.dataset.layer = LAYER;
 }
 export function layerOf() { return LAYER; }
-function toScene(p) {
-  try { const r = canvas.app.view.getBoundingClientRect(), q = canvas.stage.toLocal({ x: p.x - r.left, y: p.y - r.top }); return { x: Math.round(q.x), y: Math.round(q.y) }; } catch (e) { return null; }
-}
-function toClient(q) {
-  try { const r = canvas.app.view.getBoundingClientRect(), g = canvas.stage.toGlobal(q); return { x: r.left + g.x, y: r.top + g.y }; } catch (e) { return null; }
-}
 /* FXLD (ADVD 14): the engine's master switch (TOOL, contract v6) off = its words never show: then the classic splash plays */
 export function lettersOn() { return !!LE && LE.prefs?.enabled !== false; }
 const onMap = () => WORLD_LAYERS.includes(LAYER) && !!globalThis.canvas?.ready;
@@ -281,18 +281,6 @@ function* measureSteps(items, base) {
     yield;
   }
 }
-/* CRITLATE: a key that only equal inputs share (non-finite numbers kept apart; functions, DOM nodes and tokens make the input unkeyable: null) */
-export function memoKey(v) {
-  let bad = false;
-  const s = JSON.stringify(v, (k, x) => {
-    if (typeof x === 'number') return Number.isFinite(x) ? (Object.is(x, -0) ? '§-0' : x) : `§n:${x}`;
-    if (x === undefined) return '§u';
-    if (typeof x === 'function' || typeof x === 'symbol' || typeof x === 'bigint') { bad = true; return null; }
-    if (x && typeof x === 'object' && !Array.isArray(x) && Object.getPrototypeOf(x) !== Object.prototype && Object.getPrototypeOf(x) !== null) { bad = true; return null; }
-    return x;
-  });
-  return bad ? null : s;
-}
 /* CALLERS2 (engine 1.9.18, L.measure standBox): a part's standing footprint past its hold box, in caps, measured by the engine at the size the
    layout tries (S px per cap: the rim's pixel floor and cap depend on it), the same on every seat: one device pixel per CSS px (view.dpr 1)
    and, on the map, the board's reference scale (view.zoom) instead of this seat's zoom. Cached per size (the layout tries a few). */
@@ -313,293 +301,6 @@ function footAt(text, o, map, sizeK = 1) {
     return f;
   };
 }
-const measureFn = (it, S) => (it._m ? { w: it._m.w * S, h: it._m.h * S, grow: it._m.grow ?? 1, ...LP.roomOf(it._m, S) } : LP.estimateBox(it, S));
-function engineOpts(it, base, hands) {
-  const o = {
-    mood: it.mood, sound: it.sound, hold: it.hold, rotation: it.rotation || 0, reduced: S.isReduced(), magnitude: it.magnitude,
-    seed: LP.seedOf(base.seed, it.role), avoid: hands.slice(), anchor: 'center'
-  };
-  if (Number.isFinite(base.from) && it.from != null) o.from = base.from;
-  else if (Number.isFinite(it.from)) o.from = it.from;
-  if (it.colors) o.colors = it.colors.slice();
-  if (it.hand) o.hand = { ...it.hand };
-  /* MAPSEAT (ADVX 18, the map word low in contrast among the map's drawings): NOT solved here. The engine's paper rim (look.outline
-     "sticker") was tried on the board's sound words: it separates them from dark and mid ground, but the engine strokes it OVER the word's
-     coloured duplicate block, which then vanishes (offline render, 2026-11-15), against the owner's look ruling (a word is set off by its
-     duplicated block more often than by a light outline). Engine request: a light rim painted UNDER the duplicate (MAPSEAT-4).
-     CALLERS: answered by engine 1.9.12 (RIMUNDER): every invincible WORLD word now gets an ink rim under its whole lettering by default
-     (look.rim "auto" = ink in world space, none on the screen), so the map block's words have it without an option here; the rim is not
-     in the measured hold box (about 0.07 of the cap + the keyline): the block's pad holds it (check-callers M). */
-  for (const k of ['in', 'out', 'holdKind']) if (it[k]) o[k] = it[k];
-  if (it.kind) o.kind = it.kind;   // WORDPOOL2: the engine's motion row of the word's own sound (letter-plan kindOf); the same on every seat
-  return o;
-}
-const SIDE_FROM = { above: 90, below: -90, right: 180, left: 0, focus: 90 };
-
-/* ---- FXLD2 (ADVD2 1, 3): ONE moment for the table.
-   On a map layer the block is laid out in SCENE units from what every seat shares: the hero token's document (not its animated mesh),
-   the scene rectangle, the grid size, the other tokens nobody hides and the map note pins. Nothing of this seat's window (size, zoom,
-   pan, bars, chat card, the engine's or our client Scale) enters that layout, so the GM and every player see the block at the same
-   scene position and size. One seat's bars are not avoided there: they differ per seat, and on the map the block is part of the board
-   (it pans and zooms with it).
-   On the screen layers what is shared is the content (the same words in the same hand: seeded by the message), the timing (the shared
-   start, beat.mjs, and the table's Duration) and the size class (a share of the window height); the place follows each seat's own
-   view: by the token where that seat sees it, off that seat's bars, panels, neighbours, pins and resting dice. */
-/* a map moment is sized as on a window GRID_VH grid squares tall: a mid roll's word is about half a square tall, a critical's more than
-   a square (live, The Warehouse: a 350 px grid seen at zoom 0.75 shows about 4 squares in 1080 px; 10.8 made the words 2.6x too big) */
-export const GRID_VH = 4.5;   // live 2026-11-13: 5 left no clean place by a roller with neighbours and a pin round him
-export const MAPSEAT_WIDE = 3;   // MAPSEAT (provisional MAPSEAT-3): how much wider than the board window a crowded board looks for room
-const docOf = (t) => t?.document ?? null;
-function docBox(t, gs) {
-  const d = docOf(t) ?? {};
-  const x0 = d.x ?? t.x ?? 0, y0 = d.y ?? t.y ?? 0, w = (d.width ?? 1) * gs, h = (d.height ?? 1) * gs;
-  const k = Math.max(1, Math.abs(d.texture?.scaleX ?? 1), Math.abs(d.texture?.scaleY ?? 1));
-  const cx = x0 + w / 2, cy = y0 + h / 2;
-  return { x: cx, y: cy, l: cx - w / 2 * k, t: cy - h / 2 * k, r: cx + w / 2 * k, b: cy + h / 2 * k };
-}
-const grow = (b, p) => ({ ...b, l: b.l - p, t: b.t - p, r: b.r + p, b: b.b + p });
-export function noteBox(n, gs = 100) {
-  const d = docOf(n) ?? n, s = Number(d.iconSize) > 0 ? Number(d.iconSize) : 40;
-  const q = { l: d.x - s * 0.6, t: d.y - s * 0.6, r: d.x + s * 0.6, b: d.y + s * 1.1 };   // the icon and its label under it
-  /* a moinen-maps pin stands on the note's point and rises about 1.1 grid squares above it, 0.8 square wide (live, The Warehouse,
-     350 px grid: the head and stem about 275 x 375 px; its container, 457 x 497 px, also holds the faint ground ripple, which a word
-     may cross; the icon size said 40). Read from the document, not from the drawing: a seat that does not draw the pin must still
-     lay the block out the same way. */
-  if (d.flags?.['moinen-maps']?.pin) { q.l = Math.min(q.l, d.x - 0.42 * gs); q.r = Math.max(q.r, d.x + 0.42 * gs); q.t = Math.min(q.t, d.y - 1.15 * gs); q.b = Math.max(q.b, d.y + 0.1 * gs); }
-  return q;
-}
-const sameTok = (a, b) => !!a && !!b && (a === b || (a.id != null && a.id === b.id));
-/* SPLASHCLEAR (ADVS2 D4: the critical's word over the map's numbered zone badges 2 and 5): the map's zone badges (moinen-maps public zones API,
-   as tokenreact reads them, CROWDKO): a badge stands on its zone's label point at a fixed size ON SCREEN (moinen-maps display: radius
-   min(19, max(8, 0.8 r zoom)) CSS px, a shaped badge up to 1.2 of that). zoom: the scale the badge is drawn at (a seat's, or the table's
-   reference scale). -> { shared: [scene boxes] }: shown to every seat = a shared obstacle (a pin's weight). Badges shown to the GM only are
-   not read (like his hidden tokens they would move the GM's picture off the players': SPLASHCLEAR-3). A badge shown under the pointer only
-   is not read (no fixed place) */
-/* a badge is a number the table reads: it weighs a few pins (a 15 px graze of it is not clean on any window) */
-export const BADGE_W = 3;
-export function zoneBadges(zoom = 1) {
-  const shared = [];
-  try {
-    const mod = globalThis.game?.modules?.get?.('moinen-maps'), api = mod?.active ? mod.api?.zones : null;
-    const Z = api?.zones?.(), lk = api?.look?.();
-    if (!Z?.zones?.length || !lk || lk.numbers !== 'always' || lk.who !== 'all') return { shared };
-    /* a badge in the zone's corner (the comic looks' default; the live Warehouse): its point as moinen-maps places it (display.mjs follow:
-       geometry.cornerPoint(zone, min(0.9 label r, 0.55 grid)), on the public API's geometry) */
-    const corner = lk.place === 'corner', cp = api?.geometry?.cornerPoint, g = globalThis.canvas?.dimensions?.size ?? globalThis.canvas?.grid?.size ?? 100;
-    if (corner && typeof cp !== 'function') return { shared };
-    const z = Math.max(0.02, Number(zoom) || 1);
-    for (const q of Z.zones) {
-      const l = q?.label;
-      if (!l || !Number.isFinite(l.x) || !Number.isFinite(l.y)) continue;
-      let p = l;
-      if (corner) { try { p = cp(q, Math.min((Number(l.r) || 40) * 0.9, g * 0.55)); } catch (e) { p = null; } }
-      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
-      const r = Math.min(19, Math.max(8, (Number(l.r) || 40) * 0.8 * z)) * 1.2 / z;
-      shared.push({ l: p.x - r, t: p.y - r, r: p.x + r, b: p.y + r });
-    }
-  } catch (e) { /* no map, no badges */ }
-  return { shared };
-}
-/* the shared frame of a map moment (scene px) */
-export function sharedFrame(hero, targets = [], star = null) {
-  const C = globalThis.canvas, gs = C?.dimensions?.size ?? C?.grid?.size ?? 100;
-  const zoom = Math.max(0.02, Number(C?.stage?.scale?.x) || 1);   // this view's zoom: for inspection and the seat's readability test only
-  const token = docBox(hero, gs);
-  const sr = C?.dimensions?.sceneRect;
-  const ins = 0.1 * gs;
-  const scene = sr ? { l: sr.x + ins, t: sr.y + ins, r: sr.x + sr.width - ins, b: sr.y + sr.height - ins }
-    : { l: token.x - 40 * gs, t: token.y - 40 * gs, r: token.x + 40 * gs, b: token.y + 40 * gs };
-  /* MAPSEAT: the block is laid out inside the BOARD WINDOW (same-picture.mjs boardWindow: the reference view centred on the roller at the
-     board's reference scale), cut by the scene; one rectangle on every seat, whatever its view. A roller at the scene's edge keeps at least
-     the part of the window inside the scene */
-  /* a roller near the scene's edge: the window slides into the scene (it keeps its size where the scene allows), as a seat's view would */
-  const inScene = (w) => { const d = SP.shiftInto(w, scene); return meet(scene, { l: w.l + d.dx, t: w.t + d.dy, r: w.r + d.dx, b: w.b + d.dy }); };
-  const q = inScene(SP.boardWindow(token, GRID_VH * gs / SP.REF_VH));
-  const safe = q.r - q.l > 2 * gs && q.b - q.t > 2 * gs ? q : scene;
-  /* the wider window a crowded board searches before the block lies on a token (LP.composeMoment, MAPSEAT_WIDE x the board window) */
-  const wq = inScene(SP.boardWindow(token, MAPSEAT_WIDE * GRID_VH * gs / SP.REF_VH)), wide = wq.r - wq.l > safe.r - safe.l || wq.b - wq.t > safe.b - safe.t ? wq : null;
-  const avoid = [];
-  for (const t of C?.tokens?.placeables ?? []) {
-    const d = docOf(t);
-    if (!d || sameTok(t, hero) || d.hidden) continue;   // a hidden token is not on every seat's board: it never moves the block
-    avoid.push({ ...grow(docBox(t, gs), 0.06 * gs), w: targets.includes(t.id) ? LP.TARGET_W : LP.OTHER_W });   // CRITPEAK: the roll's target weighs most
-  }
-  for (const n of C?.notes?.placeables ?? []) { try { if (docOf(n)) avoid.push(noteBox(n, gs)); } catch (e) { /* a pin without a place */ } }
-  for (const q of zoneBadges(SP.REF_VH / (GRID_VH * gs)).shared) avoid.push({ ...q, w: BADGE_W });   // SPLASHCLEAR: the zone badges every seat sees (at the board's scale)
-  const vh = GRID_VH * gs;
-  /* CAPSTAR: the star's cut-in on the board, as a seat at the board's reference scale draws it (its view's short side = the board height vh):
-     one scene box on every seat (the block is the board's; a seat at another zoom sees the cut-in at its own share of its view) */
-  if (star) { try { const b = docBox(star.tok, gs), s = starAvoid(star, b, Math.max(b.r - b.l, b.b - b.t), vh); if (s) avoid.push(s); } catch (e) { /* no star */ } }
-  /* CRITPEAK: nothing of this seat's view sizes the block (SAMEPIC: one scene place and one scene size on every seat, whatever its zoom):
-     the ranks' sizes are shares of the board height (vh). A seat zoomed so far out that the board word is a speck plays the moment on its
-     screen layer instead (playLetters, LP.MAP_READ) */
-  return { vh, freeW: vh * 16 / 9, safe, wide, token, avoid, gap: Math.round(0.12 * gs), focus: { x: token.x, y: token.y }, zoom };
-}
-/* the bars and panels that are not at an edge: the party cards, the map's VRAM meter and pins panel, the GM's desk, the tactics dock */
-/* SPLASHSEAT (live, the GM's seat: twelve rows of his scene list that are not drawn, visibility hidden with their folded menu, were kept
-   off as panels: 33 "own" boxes, the left third of his view, so his block went another way than a player's): only what is really shown
-   counts as a panel */
-const seenEl = (e) => { try { return typeof e.checkVisibility === 'function' ? e.checkVisibility({ visibilityProperty: true }) : true; } catch (x) { return true; } };
-export const UI_AVOID = ['#invincible-party li', '.mm-vram', '#mm-filter', '#invincible-tactics-desk:not(.igd-collapsed) .igd', '#ich-dock'];
-function uiAvoid() {
-  const out = [];
-  for (const sel of UI_AVOID) {
-    try {
-      for (const e of document.querySelectorAll(sel)) {
-        const q = e.getBoundingClientRect();
-        if (q && q.width > 0 && q.height > 0 && seenEl(e)) out.push({ l: q.left - 6, t: q.top - 6, r: q.right + 6, b: q.bottom + 6, w: UI_WEIGHT });
-      }
-    } catch (e) { /* a selector this Foundry does not know */ }
-  }
-  return out;
-}
-/* FXI-SPLASH (ADVI 11: the critical's word over the VRAM panel): a panel weighs as much as a bar would: the block shrinks (to 0.4) before
-   it lies on a panel; it gives way only where nothing at all is free */
-export const UI_WEIGHT = 20;
-/* Dice So Nice's dice still lying on the table (client px): the screen layer draws over them, so the block keeps off them (ADVD2 3:
-   the die inside the M of BAM!). Read from its dice box (each die's position projected by its camera); nothing while it is hidden. */
-export const DIE_R = 0.06;   // a resting die's half-size as a share of the dice canvas height
-export function diceRects() {
-  try {
-    if (diceZ() <= 0) return [];
-    const box = globalThis.game?.dice3d?.box, cam = box?.camera, cv = document.getElementById(DICE_CANVAS);
-    if (!box || !cam || !cv) return [];
-    const r = cv.getBoundingClientRect(), list = box.diceList;
-    const arr = Array.isArray(list) ? list : (list?.values ? [...list.values()] : []);
-    const R = DIE_R * (r.height || window.innerHeight), out = [];
-    for (const m of arr) {
-      try {
-        const p = m?.position?.clone?.();
-        if (!p?.project) continue;
-        m.getWorldPosition?.(p);
-        p.project(cam);
-        if (!(Math.abs(p.x) <= 1.2 && Math.abs(p.y) <= 1.2)) continue;
-        const x = r.left + (p.x + 1) / 2 * r.width, y = r.top + (1 - p.y) / 2 * r.height;
-        out.push({ l: x - R, t: y - R, r: x + R, b: y + R });
-      } catch (e) { /* one die */ }
-    }
-    return out;
-  } catch (e) { return []; }
-}
-/* SAMEPIC (owner, binding: the GM and the players see the SAME moment; ADVX 1: with one view at one instant the block stood right of the
-   heroes on the GM's seat and lower-left on the player's, at another size). The screen block is laid out from what every seat shares
-   (same-picture.mjs): the token's DOCUMENT box (not its animated mesh, which tips and sways per seat), the tokens nobody hides and the map
-   pins as documents (not what this seat's vision or permissions draw: a GM saw the hidden ones and avoided them), the reference height
-   SP.REF_VH (not this window's), the standard view (Foundry's bars reserved alike, the sidebar as if open). Not avoided any more by the
-   shared layout: this seat's resting dice (they rest at another time on each seat) and its own panels (the GM's desk): on the screen
-   layer the words are drawn over both; on the layers under the interface this seat's own guard (localScreen) moves the block only where it
-   would really be hidden. */
-const projBox = (b) => { const a = toClient({ x: b.l, y: b.t }), c = toClient({ x: b.r, y: b.b }); return a && c ? { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, l: a.x, t: a.y, r: c.x, b: c.y } : null; };
-const liveProj = projBox;
-/* SPLASHBLOCK (the owner: the GM and the players see the same picture at the same moment; KOSAME, repeated real fights on two seats: the
-   reaction word's size or place differed in 11 of 16, traced to the roll's screen block standing in another shape and place per seat).
-   The cause, read off the fights' logs and captured inputs: a screen moment by its roller was the table's block (tableFrame) placed by
-   LP.seatPlace on THIS seat's live view: its pan (the users' own views differ by ~190 px by the map's design, the action camera drifts while
-   it holds a shot), its own panels (the GM's scene list and desk) and the documents as that instant's view projected them. On a crowded
-   board nothing is clean, the least-covering search is chaotic in those inputs, and two seats drew two arrangements (joined at the bottom on
-   the GM, split round the fighters on the player).
-   Now the seat's block is decided in two steps:
-   1. the table's block placed on the CANONICAL seat of this seat's view (canonSeat): a window of this size at this zoom (in ZOOM_STEP
-      steps) with the roller at the middle of the SNAP px cell he stands in, and nothing of this seat in it: no panels, no sidebar state, no
-      px of camera drift. From documents, the zoom step, the window's size and the roller's cell alone, so seats whose views agree to within
-      a cell and a zoom step get one block. LP.seatPlace as before (the table's arrangement, sides, order and one factor: SPLASHSAME);
-   2. that block on THIS seat: moved with the roller by the few px he stands off his cell's middle (the usual case), else shifted as ONE
-      piece into the seat's view (LP.seatPlace rigid: a few px of view give a few px of shift, never another arrangement), and only when
-      that covers more than the canonical block does or lands on the seat's own panel, the seat's own search (as before: farther but
-      clean, then smaller).
-   The zoom and the roller's place are read off the view the moment is SHOWN on (planView): the action camera's shot while it is parked
-   away (the same shot on every seat of one window size; the live view drifts while a shot is held and differs per seat by the users' own
-   views once it goes home), else the live view. Seats that look at the board differently (another zoom, another window, another part of
-   the map) still place the one table block each on what they see: provisional SPLASHBLOCK-1 */
-export const SNAP = 64;
-const CANON_FREE = 0.01, CANON_COVER = 0.03, CELL_HOLD = 12;
-export const SHARE_REACH = SNAP / 2 + CELL_HOLD;   // SPLASHSEAT: how far a seat's roller may stand off his cell's middle (canonSeat)
-export const RIM_W = 0.1;   // SPLASHSEAT: a told box's rim, per px2 (a fifth of the box itself: a corner of it, 1600 px2, still passes as clean)
-export const ZOOM_STEP = 1.025;
-export const quantZoom = (z) => { const s = Math.log(ZOOM_STEP); return Math.exp(Math.round(Math.log(Math.max(0.02, Number(z) || 1)) / s) * s); };
-/* the view a screen moment is laid out on: { x, y, scale, shot } (scene point in the middle of the window, zoom) */
-export function planView() {
-  const C = globalThis.canvas, st = C?.stage;
-  try {
-    const mm = globalThis.game?.modules?.get?.('moinen-maps'), d = mm?.active ? mm.api?.directorStage?.status?.() : null, p = d?.parked;
-    if (p && d.home && [p.x, p.y, p.scale].every(Number.isFinite) && p.scale > 0 && st?.position && Number.isFinite(st.position.x)) return { x: p.x, y: p.y, scale: p.scale, shot: true };
-  } catch (e) { /* no map, no shot */ }
-  const z = Number(st?.scale?.x) || 1;
-  return st?.pivot && Number.isFinite(st.pivot.x) ? { x: st.pivot.x, y: st.pivot.y, scale: z } : { x: 0, y: 0, scale: z };
-}
-/* a scene point on the plan view, client px (the live view: the stage's own transform) */
-function planClient(q, pv) {
-  if (!pv?.shot) return toClient(q);
-  try { const r = canvas.app.view.getBoundingClientRect(), o = canvas.stage.position; return { x: r.left + o.x + (q.x - pv.x) * pv.scale, y: r.top + o.y + (q.y - pv.y) * pv.scale }; } catch (e) { return toClient(q); }
-}
-/* the canonical seat of a zoom step, a window size and the roller's cell (client px of this window; at = the roller's middle on the plan
-   view): { hero, safe, avoid, proj, zoom, W, H, ox, oy, scene(q) } */
-function canonSeat(hero, targets, star, zq, W, H, at, keep = null, sh = null) {
-  const C = globalThis.canvas, gs = C?.dimensions?.size ?? C?.grid?.size ?? 100;
-  /* keep: the cell this moment was laid out in a moment ago (seen live: the roller on a cell's edge, 445.9 and 448.9 px on two layouts of
-     one moment, 448 the edge: the moment's block jumped between two arrangements on one seat). It stays in that cell while the roller is
-     within CELL_HOLD px past its edge */
-  const held = keep && keep.zq === zq && Math.abs(at.x - keep.x) <= SNAP / 2 + CELL_HOLD && Math.abs(at.y - keep.y) <= SNAP / 2 + CELL_HOLD;
-  const hb = docBox(hero, gs), cx = held ? keep.x : (Math.floor(at.x / SNAP) + 0.5) * SNAP, cy = held ? keep.y : (Math.floor(at.y / SNAP) + 0.5) * SNAP;
-  const proj = (b) => ({ x: ((b.l + b.r) / 2 - hb.x) * zq + cx, y: ((b.t + b.b) / 2 - hb.y) * zq + cy, l: (b.l - hb.x) * zq + cx, t: (b.t - hb.y) * zq + cy, r: (b.r - hb.x) * zq + cx, b: (b.b - hb.y) * zq + cy });
-  const win = { l: 2, t: 2, r: W - 2, b: H - 2 };
-  const band = { l: Math.max(win.l, SP.RESERVE.l), t: Math.max(win.t, SP.RESERVE.t), r: Math.min(win.r, W - SP.RESERVE.r), b: Math.min(win.b, H - SP.RESERVE.b) };
-  if (band.r - band.l < 0.4 * W || band.b - band.t < 0.4 * H) Object.assign(band, win);      // a tiny window: the whole of it (seatBand)
-  const cv = { proj, zoom: zq, W, H, ox: 0, oy: 0 };
-  /* SPLASHSEAT: the table's list (every seat's panels, windows and chat column: seat-share.mjs) as zones of this window: each box as told
-     (OWN_W) and a rim round it SHARE_REACH wide (RIM_W). The block goes with the roller, who stands up to SHARE_REACH off his cell's
-     middle on a seat, while a panel stays where the window has it: a block clean of the rim here is off the panel itself on every seat of
-     the cell. The rim weighs little: where nothing is clean the block rather stands in a rim than on a bystander */
-  const zones = (sh?.rects ?? []).flatMap((q) => [{ ...q, w: OWN_W, at: 'seat' }, { l: q.l - SHARE_REACH, t: q.t - SHARE_REACH, r: q.r + SHARE_REACH, b: q.b + SHARE_REACH, w: RIM_W, at: 'seat', rim: true }]);
-  return { ...cv, cell: { zq, x: cx, y: cy }, hero: proj(hb), safe: band, avoid: [...sharedScreenAvoid(hero, false, targets, star, cv), ...zones], scene: (q) => ({ x: hb.x + (q.x - cx) / zq, y: hb.y + (q.y - cy) / zq }) };
-}
-/* SPLASHBLOCK: what a block really draws, part by part (the layout's px): each part's letters' boxes and their standing ink. The block's
-   outline (rect) is the union of its parts with their entrance room: a split block's outline spans whatever its parts frame (live: the
-   roll's critical framed the fighters, word above and caption below, and its outline covered the struck token and most of the view) */
-/* SPLASHSEAT: a placed block moved in one piece (its items, its parts, its outline, its gauge) */
-export const NUDGE = 16, NUDGE_MAX = 128, PART_NUDGE_MAX = 192;
-function shiftPart(lay, i, dx, dy) {
-  const mv = (q) => ({ ...q, l: q.l + dx, t: q.t + dy, r: q.r + dx, b: q.b + dy });
-  const parts = lay.parts.map((q, j) => (j === i ? mv(q) : q));
-  return { ...lay, items: lay.items.map((it, n) => (lay.pi[n] === i && it.x != null ? { ...it, x: it.x + dx, y: it.y + dy } : { ...it })), parts,
-    rect: { ...lay.rect, l: Math.min(parts[0].l, parts[1].l), t: Math.min(parts[0].t, parts[1].t), r: Math.max(parts[0].r, parts[1].r), b: Math.max(parts[0].b, parts[1].b) },
-    ...(lay.gauge && lay.gpi === i ? { gauge: { ...lay.gauge, x: lay.gauge.x + dx, y: lay.gauge.y + dy } } : {}),
-    ...(Array.isArray(lay.d) && lay.d.length === 2 ? { d: lay.d.map((d, j) => (j === i ? { dx: d.dx + dx, dy: d.dy + dy } : d)) } : {}) };
-}
-function shiftLay(lay, dx, dy) {
-  const mv = (q) => (q && Number.isFinite(q.l) ? { ...q, l: q.l + dx, t: q.t + dy, r: q.r + dx, b: q.b + dy } : q);
-  return { ...lay, items: lay.items.map((it) => (it.x == null ? { ...it } : { ...it, x: it.x + dx, y: it.y + dy })), rect: mv(lay.rect), ...(lay.parts ? { parts: lay.parts.map(mv) } : {}),
-    ...(lay.gauge ? { gauge: { ...lay.gauge, x: lay.gauge.x + dx, y: lay.gauge.y + dy } } : {}), ...(Array.isArray(lay.d) ? { d: lay.d.map((d) => ({ dx: d.dx + dx, dy: d.dy + dy })) } : {}) };
-}
-export function partBoxes(lay) {
-  if (!lay?.items?.length) return lay?.rect && Number.isFinite(lay.rect.l) ? [{ ...lay.rect }] : [];
-  const parts = lay.parts?.length === 2 ? lay.parts : [lay.rect], out = parts.map(() => ({ l: Infinity, t: Infinity, r: -Infinity, b: -Infinity }));
-  const near = (x, y) => { let bi = 0, bd = Infinity; parts.forEach((q, i) => { const dd = Math.hypot(Math.max(0, q.l - x, x - q.r), Math.max(0, q.t - y, y - q.b)); if (dd < bd) { bd = dd; bi = i; } }); return bi; };
-  const pi = parts.length === 2 && lay.pi?.length === lay.items.length ? lay.pi : null;
-  for (let n = 0; n < lay.items.length; n++) {
-    const it = lay.items[n];
-    if (!(it.w > 0) || it.x == null) continue;
-    const r = out[pi ? pi[n] : near(it.x, it.y)], st = it.room?.stand ?? { l: 2, r: 2, u: 2, d: 2 };
-    r.l = Math.min(r.l, it.x - it.w / 2 - st.l); r.r = Math.max(r.r, it.x + it.w / 2 + st.r); r.t = Math.min(r.t, it.y - it.h / 2 - st.u); r.b = Math.max(r.b, it.y + it.h / 2 + st.d);
-  }
-  if (lay.gauge) { const g = lay.gauge, r = out[pi && lay.gpi != null ? lay.gpi : near(g.x + g.w / 2, g.y + g.h / 2)]; r.l = Math.min(r.l, g.x); r.t = Math.min(r.t, g.y); r.r = Math.max(r.r, g.x + g.w); r.b = Math.max(r.b, g.y + g.h); }
-  return out.filter((r) => Number.isFinite(r.l));
-}
-function sharedTokenBox(tok) { try { const C = globalThis.canvas, gs = C?.dimensions?.size ?? C?.grid?.size ?? 100; return projBox(docBox(tok, gs)); } catch (e) { return null; } }
-/* CRITPEAK: is a token's document box (not its swaying mesh) inside the standard view of this view by at least half of it? */
-export function mapScaleOk() {
-  const C = globalThis.canvas, gs = C?.dimensions?.size ?? C?.grid?.size ?? 100;
-  const zoom = Math.max(0.02, Number(C?.stage?.scale?.x) || 1), m = GRID_VH * gs * zoom / SP.REF_VH;
-  return m >= LP.MAP_BAND[0] && m <= LP.MAP_BAND[1];
-}
-export function boardInView(tok) {
-  const q = sharedTokenBox(tok);
-  if (!q) return false;
-  const s = SP.standardRect(window.innerWidth, window.innerHeight);
-  const ix = Math.max(0, Math.min(q.r, s.r) - Math.max(q.l, s.l)), iy = Math.max(0, Math.min(q.b, s.b) - Math.max(q.t, s.t));
-  return ix * iy >= 0.5 * Math.max(1, (q.r - q.l) * (q.b - q.t));
-}
-export function standardSafe(p = null) { return SP.standardRect(window.innerWidth, window.innerHeight, p); }   // p: the client point the moment describes
 /* CAPSTAR: the star of the moment's impact cut-in (LP.starBox), from SHARED data only: the roll's first target with a token on the scene that
    the GM has not hidden, else the roller the blow comes from (the engine's starOf: target, else `from`), and the TABLE's strength of the impact
    (IP.impactFor at full Effects, the engine's stepOf). Null: no impact (a miss, an engine without the cut-in), no star token. -> { tok, step, max } */
@@ -620,27 +321,6 @@ export function starOf(ev, ctl) {
     const fig = Number(I?.limits?.figScale);   // SAKUGATOKEN: an engine that draws its figures at their tokens' size says so
     return { tok, step, max, fig: Number.isFinite(fig) && fig > 0 ? fig : null };
   } catch (e) { return null; }
-}
-/* the star's cut-in box: c = its centre, size = its drawn size, u = the view's short side (one unit); weighed STAR_W, marked star */
-const starAvoid = (st, c, size, u) => { const b = st && c ? LP.starBox(c, size, u, st.step, st.max, st.fig) : null; return b ? { ...b, w: LP.STAR_W, star: true } : null; };
-function sharedScreenAvoid(hero, full, targets = [], star = null, cv = null) {
-  const out = [];
-  const C = globalThis.canvas, gs = C?.dimensions?.size ?? C?.grid?.size ?? 100;
-  /* SPLASHBLOCK: cv = the canonical seat (canonSeat): its projection of a scene box, its zoom and its window; else this seat's live view */
-  const projBox = cv?.proj ?? liveProj, W = cv?.W ?? window.innerWidth, H = cv?.H ?? window.innerHeight, zoomNow = cv?.zoom ?? (C?.stage?.scale?.x || 1);
-  const sharedTokenBox = (tok) => { try { return projBox(docBox(tok, gs)); } catch (e) { return null; } };
-  /* CAPSTAR: on this seat's screen the engine sizes the cut-in by THIS window's short side */
-  if (star) { const q = sharedTokenBox(star.tok); const s = q && starAvoid(star, q, Math.max(q.r - q.l, q.b - q.t), Math.min(window.innerWidth, window.innerHeight)); if (s) out.push(s); }
-  for (const t of C?.tokens?.placeables ?? []) {
-    /* CRITPEAK (ADVX 3: the critical's caption lines across the target's face): the roll's target weighs as much as the hero, every other
-       token is heavy too (a pin may give way, a token never) */
-    try { const d = docOf(t); if (!d || d.hidden || sameTok(t, hero)) continue; const q = projBox(grow(docBox(t, gs), 0.06 * gs)); if (q) out.push({ ...q, w: targets.includes(t.id) ? LP.TARGET_W : LP.OTHER_W }); } catch (e) { /* one token */ }
-  }
-  for (const n of C?.notes?.placeables ?? []) { try { if (!docOf(n)) continue; const q = projBox(noteBox(n, gs)); if (q) out.push(q); } catch (e) { /* one pin */ } }
-  for (const b of zoneBadges(zoomNow).shared) { const q = projBox(b); if (q) out.push({ ...q, w: BADGE_W }); }   // SPLASHCLEAR: the zone badges every seat sees
-  for (const z of SP.panelZones(W, H)) out.push({ ...(cv ? { ...z, l: z.l + cv.ox, t: z.t + cv.oy, r: z.r + cv.ox, b: z.b + cv.oy } : z), w: UI_WEIGHT });   // the party panel's corner, the same zone on every seat
-  if (full && hero) { const h = sharedTokenBox(hero); if (h) out.push({ ...grow(h, Math.max(10, 0.15 * (h.r - h.l))), w: 50 }); }   // the drawn art (hair, a fist) reaches past the token's box; the hero weighs most
-  return out;
 }
 /* SPLASHSAME: the TABLE's frame of a screen moment (table px): the reference window (SP.REF_VW x SP.REF_VH) as it would stand round the roller
    at the board's reference scale (GRID_VH squares in SP.REF_VH: the map block's scale), built from documents alone: the roller's box, the
@@ -770,13 +450,6 @@ function yieldPanels(ctl) {
   }
 }
 function unyield(ctl) { for (const e of ctl?.yielded ?? []) { try { e.classList.remove(YIELD_CLASS); } catch (e2) { /* gone */ } } ctl?.yielded?.clear?.(); }
-/* SPLASHCLEAR: a seat's own panel weighs OWN_W per px2 (a token 10 / 50, a pin 1): a panel is big, so any real overlap still is not clean and
-   moves the block, but where nothing is clean a bystander's art is spared first (tried 2: the crowded board's pushed result moved from the
-   party cards onto a bystander, 23 % -> 31 % of its box).
-   Tokens hidden from the players (and zone badges shown to the GM only) are NOT obstacles of the GM's seat: tried, they moved the GM's block
-   off the place every player kept (samepic S2: the GM's and the player's picture must be one), and the block's side on the GM's screen would
-   still tell nothing to a player, but the table's one picture is the contract. Provisional SPLASHCLEAR-3 (combat-questions) */
-export const OWN_W = 0.5;
 /* lay: the layer this moment is drawn on (a map-layer seat whose moment has no board place draws it on the screen layer: CRITPEAK) */
 function localScreen(lay = LAYER, sh = null, canon = false) {
   measureArea();
@@ -804,7 +477,6 @@ function localScreen(lay = LAYER, sh = null, canon = false) {
   const own = [...seatOwn(), ...boxesOf(UI_WINDOWS), ...diceRects()];
   return { safe: band, avoid: own, own };
 }
-const meet = (a, b) => ({ l: Math.max(a.l, b.l), t: Math.max(a.t, b.t), r: Math.min(a.r, b.r), b: Math.min(a.b, b.b) });
 /* SPLASHSEAT: what stands on THIS seat's screen that lettering must not cover nor stand under, as this seat tells the table when a roll
    arrives (seat-share.mjs; main.mjs sends it). Client px of this window:
    - its panels (the party cards, the map's meter and filter, the challenges, the scene list's rows, the GM's desk and director bar);
@@ -1355,23 +1027,6 @@ function followPan(ctl) {
   ctl.offset = { x: Math.round(tb.x - ctl.tokenAnchor.x), y: Math.round(tb.y - ctl.tokenAnchor.y) };
   for (const it of ctl.letters || []) { try { if (it.h.alive && !it.world) { const p = { x: it.base.x + ctl.offset.x, y: it.base.y + ctl.offset.y }; if (it.go) it.go(p); else it.h.moveTo(p); } } catch (e) { /* gone */ } }   // DIRECT: a travelling word keeps its travel
   if (ctl.gaugeEl) ctl.gaugeEl.style.translate = `${ctl.offset.x}px ${ctl.offset.y}px`;
-}
-/* FXLD (ADVD 9): Dice So Nice raises its dice canvas over the windows (its "auto" mode climbs with the windows' z-index), so the dice
-   still lying on the table covered the lettering for 1-2 s: our layer goes just over the dice canvas (never over tooltips) */
-const DICE_CANVAS = 'dice-box-canvas';
-/* Dice So Nice (live, lane 20): its canvas sits in <body> at z 0, raised to ApplicationV2._maxZ + 1 (101) while dice are shown, or
-   1000 with its "over" option, and fades out about 2 s after they stop. The screen layer (5000) is above either; the ui layer (80,
-   under the windows) is not, so for a moment with dice up it goes one over them; a map layer is the board itself, under any HTML,
-   so a lettered map moment waits for the dice to go (diceClear, main.mjs). ADVD 9: the dice drew over the words for 1-2 s. */
-export function diceZ() {
-  try {
-    const c = document.getElementById(DICE_CANVAS);
-    if (!c) return 0;
-    const cs = getComputedStyle(c);
-    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity ?? '1') < 0.1) return 0;
-    const z = parseInt(cs.zIndex, 10);
-    return Number.isFinite(z) ? z : 0;
-  } catch (e) { return 0; }
 }
 export function overDice() {
   try {

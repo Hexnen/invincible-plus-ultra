@@ -17,12 +17,12 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 
 /** area (its original file, relative to scripts/) -> the files that hold its code now, original first. */
 export const AREAS = {
-  "module.js": ["module.js", "loader.mjs"],                     // IPU-18 (C6): + loader.mjs; IPU-25: + damage-undo.mjs, stunts-inline.mjs
-  "tactics/engine-pure.mjs": ["tactics/engine-pure.mjs"],       // IPU-26
-  "splash/stage.mjs": ["splash/stage.mjs"],                     // IPU-27
-  "tactics/ui/model-pure.mjs": ["tactics/ui/model-pure.mjs"],   // IPU-28
-  "tokenreact/main.mjs": ["tokenreact/main.mjs"],               // IPU-28
-  "combat/bar.mjs": ["combat/bar.mjs"],                         // IPU-28
+  "module.js": ["module.js", "loader.mjs", "card-common.mjs", "damage-undo.mjs", "stunts-inline.mjs"],      // IPU-18 (C6): + loader.mjs; IPU-25 (C7): + card-common, damage-undo, stunts-inline
+  "tactics/engine-pure.mjs": ["tactics/engine-pure.mjs", "tactics/engine-requests-pure.mjs", "tactics/engine-gm-pure.mjs", "tactics/engine-round-pure.mjs"],      // IPU-26 (C7)
+  "splash/stage.mjs": ["splash/stage.mjs", "splash/stage-measure.mjs", "splash/stage-avoid.mjs", "splash/stage-place.mjs"],      // IPU-27 (C7)
+  "tactics/ui/model-pure.mjs": ["tactics/ui/model-pure.mjs", "tactics/ui/model-ask-pure.mjs", "tactics/ui/model-dock-pure.mjs", "tactics/ui/model-desk-pure.mjs"],      // IPU-28 (C7)
+  "tokenreact/main.mjs": ["tokenreact/main.mjs", "tokenreact/view.mjs"],      // IPU-28 (C7)
+  "combat/bar.mjs": ["combat/bar.mjs", "combat/bar-read.mjs", "combat/bar-tile.mjs"],      // IPU-28 (C7)
 };
 
 const norm = (p) => String(p).replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/^scripts\//, "");

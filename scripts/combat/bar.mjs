@@ -25,8 +25,8 @@
 import { setting } from "../sync-local.mjs";
 import { costClasses } from "../kit.mjs";      // U93: an action of the turn is the kit's mark (one drawing on every surface)
 /* which mark an action of the turn is: Invincible's full / quick; Year Zero's slow / fast and a single action take the same two shapes */
-const PIP_MARK = { full: "full", quick: "quick", fast: "quick", slow: "full", one: "full" };
-const pipName = (p) => t("ICB.Bar.Act.Line", { name: t(`ICB.Bar.Act.${p.lk}`), state: t(p.used ? "ICB.Bar.Act.used" : "ICB.Bar.Act.open") });
+export const PIP_MARK = { full: "full", quick: "quick", fast: "quick", slow: "full", one: "full" };
+export const pipName = (p) => t("ICB.Bar.Act.Line", { name: t(`ICB.Bar.Act.${p.lk}`), state: t(p.used ? "ICB.Bar.Act.used" : "ICB.Bar.Act.open") });
 import { t } from "./lang.mjs";
 import { freeArea, hudLimit, relayout as relayoutBanner } from "./banner.mjs";
 import { unitOf, unitName } from "../challenges/lang.mjs";
@@ -38,13 +38,16 @@ import { holdById, BAR_HELD } from "../tactics/ui/wait-pure.mjs";
 import * as AutoSkip from "../tactics/ui/autoskip-pure.mjs";      // ANSA (UXC-1, FXP-6, FXN-1): the auto-skip tick, each user's own (kept in the user's layout by tactics/ui/main.mjs)
 import { besideFloating } from "../tactics/ui/layout-pure.mjs";                       // FXR (U185, FXQ-3): the strip keeps beside a popped-out chat, as the dock does                                         // U118: who sits in a vehicle
 import { MOD, esc } from "../util.mjs";
+import { dispKey, controlledIds, seen, read } from "./bar-read.mjs";      // cleanup C7 (IPU-28): bar-read.mjs
+import { makeTile, paintActs, paintGm, paintRow, shakeTile } from "./bar-tile.mjs";      // cleanup C7 (IPU-28): bar-tile.mjs
+export { seen } from "./bar-read.mjs";      // cleanup C7 (IPU-28): the old import path keeps these names
 
 const ID = "invincible-combat-bar";
 const LOG = `${MOD} (combat bar) |`;
 export const KEY = { enabled: "combatBarEnabled", size: "combatBarSize", res: "combatBarResources", players: "combatBarPlayers" };
 const SIZES = { small: 0.85, normal: 1, large: 1.2 };
 const EASE = "cubic-bezier(.16, 1, .3, 1)";
-const VIDEO = /\.(webm|mp4|m4v|ogv)(\?.*)?$/i;
+export const VIDEO = /\.(webm|mp4|m4v|ogv)(\?.*)?$/i;
 
 let root = null, shell = null, scroller = null, list = null, roundEl = null, roundNum = null, prevB = null, nextB = null, live = null, skipB = null, skipOff = null;
 let ready = false, down = false, timer = 0, again = false, goneId = null, size = "normal", wheelOn = false;
@@ -68,28 +71,17 @@ const tiles = new Map();   // combatant id -> { li, tile, refs, prev, item, leav
 
 const get = (key) => setting(key);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
 const enabled = () => get(KEY.enabled) !== false;
-const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-const mk = (tag, cls, text) => {
+export const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+export const mk = (tag, cls, text) => {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
   if (text !== undefined) el.textContent = text;
   return el;
 };
-const anim = (el, frames, opts) => { try { return el?.animate?.(frames, { easing: EASE, ...opts }) ?? null; } catch { return null; } };
+export const anim = (el, frames, opts) => { try { return el?.animate?.(frames, { easing: EASE, ...opts }) ?? null; } catch { return null; } };
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
-const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
-const setText = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
-
-/* ---------- disposition ---------- */
-const D = () => CONST.TOKEN_DISPOSITIONS ?? { SECRET: -2, HOSTILE: -1, NEUTRAL: 0, FRIENDLY: 1 };
-function dispOf(raw) {
-  const d = D(), n = Number(raw);
-  return n === d.FRIENDLY || n === d.NEUTRAL || n === d.HOSTILE || n === d.SECRET ? n : d.NEUTRAL;
-}
-function dispKey(n) {
-  const d = D();
-  return n === d.FRIENDLY ? "friendly" : n === d.HOSTILE ? "hostile" : n === d.SECRET ? "secret" : "neutral";
-}
+export const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+export const setText = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
 
 /* ---------- which combat ---------- */
 function pick(prefer) {
@@ -98,87 +90,6 @@ function pick(prefer) {
   try { const a = game.combats?.active; if (ok(a)) return a; } catch { /* none */ }
   try { const v = game.combat; if (ok(v)) return v; } catch { /* none */ }
   return null;
-}
-
-/* ---------- reading a combatant (the privacy rules live here) ---------- */
-const normName = (s) => String(s ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
-function nameOf(c, actor) {
-  const n = normName(c.name);
-  const generic = ["", "challenge", "wyzwanie"];
-  if (actor?.type === "challenge" && generic.includes(n.toLocaleLowerCase())) return normName(actor.name) || n || "?";
-  return n || normName(actor?.name) || "?";
-}
-function pictureOf(c, td, actor) {
-  for (const src of [td?.texture?.src, c.img, actor?.img]) {
-    if (src && !String(src).includes("*") && !VIDEO.test(src)) return src;   // wildcards and videos cannot sit in an <img>
-  }
-  return "";
-}
-function controlledIds() {
-  try { return new Set((canvas?.tokens?.controlled ?? []).map((o) => o.document?.id).filter(Boolean)); } catch { return new Set(); }
-}
-const fmtInit = (n) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
-
-/** May this client see the combatant at all (a GM sees all; a player not a hidden combatant, a hidden token it does not own, a secret token)?
-    One rule for the bar's tiles and the start banner's count (sweep S034). */
-export function seen(c) {
-  if (game.user.isGM) return true;
-  const td = c?.token ?? null;
-  const actor = c?.actor ?? td?.actor ?? null;
-  const owner = !!(actor?.isOwner || c?.isOwner);
-  return !!c?.visible && !(td?.hidden && !owner) && !td?.isSecret;
-}
-function read(c, isActive, ctx) {
-  const gm = !!game.user.isGM;
-  const td = c.token ?? null;
-  const actor = c.actor ?? td?.actor ?? null;
-  const owner = gm || !!(actor?.isOwner || c.isOwner);
-  if (!seen(c)) return null;
-  /* U118: a vehicle shows the side of who sits in it (tactics/source.mjs vehicleDisp), never the token's own default; of those aboard
-     only whom this user may know of (source.aboardSeen: a concealed driver gives nothing away) */
-  const disp = actor?.type === "vehicle" ? dispOf(Tac.vehicleDisp(Tac.aboardSeen(c.parent, c.id, gm).map((id) => c.parent?.combatants?.get(id)?.token?.disposition), !!actor.hasPlayerOwner, D()))
-    : dispOf(td ? td.disposition : actor?.prototypeToken?.disposition);
-  let observer = owner;
-  if (!observer) { try { observer = !!actor?.testUserPermission?.(game.user, "OBSERVER"); } catch { observer = false; } }
-  const challenge = actor?.type === "challenge";
-  let bars = false, nums = false;
-  if (gm) { bars = true; nums = true; }
-  else {
-    if (ctx.mode === "all") bars = true;
-    else if (ctx.mode === "friendly") bars = observer || disp === D().FRIENDLY;
-    nums = observer;
-    if (challenge && !td?.hidden && ctx.mode !== "none") { bars = true; nums = true; }   // the Challenges HUD shows these to every player
-    if (!bars) nums = false;
-  }
-  const d = actor?.system?.derived ?? {};
-  const hp = { v: num(d.health?.value), max: num(d.health?.max) };
-  if (actor?.type === "minions") hp.start = num(c.flags?.[MOD]?.groupStart);      // ANSH (A8C-2): how many stood when the group entered the fight (main.mjs groupStarts)
-  const rs = { v: num(d.resolve?.value), max: num(d.resolve?.max) };
-  const known = (r) => r.v !== null && r.max !== null && r.max > 0;
-  const showHp = bars && ctx.res !== "none" && known(hp);
-  const showRs = bars && ctx.res === "both" && known(rs);
-  const init = num(c.initiative);
-  const kind = challenge ? "challenge" : actor?.type === "vehicle" ? "vehicle" : "std";
-  const onScene = !!td && td.parent === canvas?.scene;
-  let sheet = false;
-  if (actor) { sheet = gm || owner || observer; }
-  /* ACTION PIPS (YZE only): [{ k: "fast"|"slow"|"one", used }] for the entry that owns the actor's action statuses; null = draw nothing (no YZE,
-     no actions mode, defeated, an earlier duplicate of the token whose marks were already cleared). Same visibility as the tile itself. */
-  let acts = null;
-  try {
-    const g = td?.id && !c.isDefeated && !challenge ? groupsFor([td.id], td.actor ?? actor, ctx.combat)?.find((x) => x.id === c.id) : null;
-    if (g?.pips?.length && g.pips.every((p) => p.state !== "past")) acts = g.pips.map((p) => ({ k: p.k, lk: p.lk ?? p.k, used: p.state !== "open", unit: p.unit ?? null, id: g.tactics ? p.id : p.k === "fast" ? "fastAction" : p.k === "slow" ? "slowAction" : `action${g.slot}` }));   /* tactical combat (scripts/tactics/): the two slots of a turn (full, quick) with ids "tac:*"; "lost" shows as used */   // id = the status the GM buttons toggle (same ids as turn/main.mjs)
-  } catch { acts = null; }
-  return {
-    acts,
-    id: c.id, tokenId: td?.id ?? "", actorId: actor?.id ?? "",
-    name: nameOf(c, actor), img: pictureOf(c, td, actor),
-    init, initText: init === null ? "–" : fmtInit(init),
-    disp, own: !gm && owner, hidden: !!(c.hidden || td?.hidden), defeated: !!c.isDefeated, active: isActive,
-    kind, group: actor?.type === "minions", unit: challenge ? unitOf(actor) : "", nums, hp, rs, showHp, showRs,
-    canSelect: onScene && (gm || !!td?.isOwner), canPan: onScene && (gm || !td?.hidden || owner), canSheet: sheet,
-    selected: onScene && ctx.sel.has(td.id)
-  };
 }
 
 let barHeld = null, barWait = false;      // ANSC: what the tiles showed while the dice rolled (wait-pure holdById), and a redraw promised for their landing
@@ -676,184 +587,6 @@ function peekShow(tile) {
   } catch (e) { peekHide(); console.warn(LOG, "peek", e); }
 }
 
-/* ---------- one tile ---------- */
-function makeRow(kind) {
-  const el = mk("div", `icbar-row icbar-${kind}`);
-  const ico = mk("i", "icbar-ico");
-  ico.setAttribute("aria-hidden", "true");
-  const bar = mk("div", "icbar-bar");
-  const fill = mk("i", "icbar-fill");
-  const glint = mk("i", "icbar-glint");
-  bar.append(fill, glint);
-  const val = mk("span", "icbar-val");
-  val.setAttribute("aria-hidden", "true");
-  const n = mk("b", "icbar-num");
-  const max = mk("i", "icbar-max");
-  const unit = mk("small", "icbar-unit");
-  val.append(n, max, unit);
-  el.append(ico, bar, val);
-  el.hidden = true;
-  return { el, bar, fill, glint, n, max, unit, shown: false };
-}
-function makeTile(it) {
-  const li = mk("li", "icbar-item");
-  li.dataset.id = it.id;
-  const tile = mk("div", "icbar-tile");
-  tile.setAttribute("role", "button");
-  tile.tabIndex = 0;
-  const art = mk("div", "icbar-art");
-  const ph = mk("i", "icbar-ph");
-  ph.setAttribute("aria-hidden", "true");
-  const img = mk("img", "icbar-img");
-  img.alt = "";
-  img.decoding = "async";
-  img.draggable = false;
-  img.addEventListener("error", () => { img.dataset.bad = img.getAttribute("src") ?? ""; img.remove(); });   // a broken picture falls back to the glyph behind it
-  const stateI = mk("i", "icbar-state");
-  stateI.setAttribute("aria-hidden", "true");
-  art.append(ph, img, stateI);
-  const init = mk("b", "icbar-init");
-  init.setAttribute("aria-hidden", "true");
-  const disp = mk("i", "icbar-disp");
-  disp.setAttribute("aria-hidden", "true");
-  const hid = mk("i", "icbar-hid");
-  hid.setAttribute("aria-hidden", "true");
-  const name = mk("div", "icbar-name");
-  name.setAttribute("aria-hidden", "true");
-  const nameT = mk("span");
-  name.append(nameT);
-  const bars = mk("div", "icbar-bars");
-  bars.setAttribute("aria-hidden", "true");
-  const hp = makeRow("hp"), rs = makeRow("rs");
-  bars.append(hp.el, rs.el);
-  const acts = mk("div", "icbar-acts");   // action pips (YZE); empty and hidden when there is nothing to say
-  acts.setAttribute("aria-hidden", "true");
-  acts.hidden = true;
-  const dup = mk("b", "icbar-dup");   // "2/3": this tile is one of several entries of the same token (Year Zero speed); hidden when there is one
-  dup.setAttribute("aria-hidden", "true");
-  dup.hidden = true;
-  tile.append(art, init, dup, disp, hid, name, bars, acts);
-  li.append(tile);
-  /* GM only: the buttons that mark / unmark this tile's actions, hanging under the tile (a SIBLING of it, so the tile's name tooltip, its click and its
-     clip-path animation do not reach them). Shown by CSS for the active tile only. */
-  let gm = null;
-  if (game.user.isGM) {
-    gm = mk("div", "icbar-gma");
-    gm.setAttribute("role", "group");
-    gm.setAttribute("aria-label", t("ICB.Bar.Gm.Group"));
-    gm.hidden = true;
-    li.append(gm);
-  }
-  return { li, tile, refs: { art, ph, img, init, dup, name, nameT, bars, hp, rs, acts, gm }, prev: null, item: null, leaving: false, shake: 0, actsKey: "", gmKey: "", openedAt: 0 };
-}
-
-/* the pips are rebuilt only when their kinds change; a status change flips data-st in place (CSS morphs it, nothing is re-created) */
-function paintActs(card, it) {
-  const box = card.refs.acts, a = it.acts;
-  if (!a) {
-    if (!box.hidden || card.actsKey) { box.hidden = true; box.replaceChildren(); card.actsKey = ""; }
-    return;
-  }
-  const key = a.map((p) => p.lk).join("|");
-  if (key !== card.actsKey) {
-    box.replaceChildren(...a.map((p) => {
-      const el = mk("span", "icbar-act");
-      el.dataset.k = p.k;
-      el.append(mk("i", `icbar-pip ${costClasses(PIP_MARK[p.lk] ?? "full")[0]}`));      // U93: the mark alone; its name and state are the tooltip (the tile's label reads them out)
-      return el;
-    }));
-    card.actsKey = key;
-  }
-  box.hidden = false;
-  a.forEach((p, i) => {
-    const el = box.children[i];
-    if (!el) return;
-    el.dataset.st = p.used ? "used" : "open";
-    el.firstElementChild.classList.toggle("ipu-off", !!p.used);      // a spent action: the same shape, hollow
-    el.dataset.tooltip = pipName(p);
-  });
-}
-
-/* GM buttons: rebuilt only when the kinds / ids change, otherwise patched in place (hover and focus survive a status change) */
-function paintGm(card, it) {
-  const box = card.refs.gm;
-  if (!box) return;
-  const a = game.user.isGM ? it.acts : null;
-  if (!a) {
-    if (!box.hidden || card.gmKey) { box.hidden = true; box.replaceChildren(); card.gmKey = ""; }
-    return;
-  }
-  const key = a.map((p) => p.id).join("|");
-  if (key !== card.gmKey) {
-    box.replaceChildren(...a.map((p) => {
-      const b = mk("button", "icbar-gb");
-      b.type = "button";
-      b.dataset.id = p.id;
-      b.dataset.k = p.k;
-      const ico = mk("i", `icbar-gb-i ${costClasses(PIP_MARK[p.lk] ?? "full")[0]}`);      // U93: the button is the action's mark; its name and state are the tooltip and the label
-      ico.setAttribute("aria-hidden", "true");
-      b.append(ico);
-      return b;
-    }));
-    card.gmKey = key;
-  }
-  box.hidden = false;
-  a.forEach((p, i) => {
-    const b = box.children[i];
-    if (!b) return;
-    b.dataset.st = p.used ? "used" : "open";
-    b.setAttribute("aria-pressed", p.used ? "true" : "false");
-    b.firstElementChild.classList.toggle("ipu-off", !!p.used);
-    b.setAttribute("aria-label", pipName(p));
-    b.dataset.tooltip = pipName(p);
-  });
-}
-
-function paintRow(card, key, spec, first) {
-  const row = card.refs[key], prev = card.prev?.rows?.[key] ?? null;
-  row.el.hidden = !spec.show;
-  if (!spec.show) {   // nothing of a row that may not be shown stays in the DOM (not even a stale count)
-    if (row.shown || first) {
-      row.fill.style.removeProperty("--v");
-      row.n.style.removeProperty("--icbar-n");
-      row.bar.style.removeProperty("--tick");
-      setText(row.max, "");
-      setText(row.unit, "");
-    }
-    row.shown = false;
-    return null;
-  }
-  const fresh = first || !row.shown;
-  row.shown = true;
-  const segs = (m) => (m > 0 && m <= 12 ? Math.round(m) : 10);
-  /* a viewer without numbers gets ten plain segments: the count of segments would give the maximum away */
-  const max = !card.item.nums || (key === "hp" && card.item.kind === "challenge") ? 10 : key === "hp" && card.item.group ? Math.max(1, spec.top ?? spec.count) : card.item[key].max;      // U99: a group's bar has one segment a member (A8C-2: a member at the start)
-  row.bar.style.setProperty("--tick", `${(100 / segs(max)).toFixed(3)}%`);
-  row.bar.dataset.dense = segs(max) > 8 ? "1" : "";
-  row.el.classList.toggle("icbar-low", !!spec.low);
-  row.n.classList.toggle("icbar-pct", !!spec.pct);
-  setText(row.max, card.item.nums ? spec.max : "");
-  setText(row.unit, card.item.nums ? spec.unit : "");
-  const shownCount = card.item.nums ? spec.count : 0;
-  const apply = () => { row.fill.style.setProperty("--v", spec.frac.toFixed(4)); row.n.style.setProperty("--icbar-n", String(shownCount)); };
-  if (fresh) {
-    /* FXS2 (U232): the bar fills in from empty, but the NUMBER is the fact and stands at once: after a reload mid-fight (the page drawing
-       at a few frames a second) a count-up from 0 read as Health climbing (2/9 ... 6/9) */
-    row.fill.style.setProperty("--v", "0");
-    row.n.classList.add("icbar-now");
-    row.n.style.setProperty("--icbar-n", String(shownCount));
-    requestAnimationFrame(() => requestAnimationFrame(() => { apply(); row.n.classList.remove("icbar-now"); }));
-  } else apply();
-  const now = { frac: spec.frac, count: spec.count };
-  if (!fresh && prev && (prev.frac !== now.frac || prev.count !== now.count)) {
-    const good = now.frac !== prev.frac ? now.frac > prev.frac : now.count > prev.count;   // more Health / Resolve / progress / time = good
-    row.glint.classList.remove("icbar-good", "icbar-bad");
-    void row.glint.offsetWidth;   // restart the one-shot (colour only, so it also plays under reduced motion)
-    row.glint.classList.add(good ? "icbar-good" : "icbar-bad");
-  }
-  return now;
-}
-
 function paintTile(card, it, first) {
   const { tile, refs } = card;
   const wasHp = card.prev?.hpv ?? null;
@@ -903,13 +636,6 @@ function paintTile(card, it, first) {
   const hpNow = it.kind !== "challenge" && it.hp.v !== null ? it.hp.v : null;
   if (!first && wasHp !== null && hpNow !== null && wasHp > 0 && hpNow <= 0 && it.showHp) shakeTile(card);
   card.prev = { hpv: hpNow, rows: { hp: nowHp, rs: nowRs } };
-}
-
-function shakeTile(card) {
-  if (reduced()) return;
-  anim(card.tile, [
-    { translate: "0 0" }, { translate: "-5px 0" }, { translate: "4px 0" }, { translate: "-3px 0" }, { translate: "2px 0" }, { translate: "0 0" }
-  ], { duration: 420, easing: "ease-out" });
 }
 
 /* ---------- MOTION: one choreography (morph) for every change of the strip ----------
