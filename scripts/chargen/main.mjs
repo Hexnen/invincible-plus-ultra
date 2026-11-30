@@ -10,8 +10,8 @@
    Settings: chargenButton (client, default on), chargenPlayers (world, default on), chargenRank (client, hidden: last used rank),
    chargenRoll (client, hidden: the roll settings of the roll board, JSON). Phase 6: a third 3-dot entry "Surprise me" opens the wizard and rolls a hero at once. */
 import { t } from "./lang.mjs";
+import { MOD } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const SYSTEM = "invincible";
 const LOG = `${MOD} (chargen) |`;
 export const KEY = { button: "chargenButton", players: "chargenPlayers", rank: "chargenRank", roll: "chargenRoll" };

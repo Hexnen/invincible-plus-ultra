@@ -122,8 +122,6 @@ export function seenAs(hex, vision = 'normal') {
   const c = rgb(hex), M = CVD_M[vision];
   return M ? M.map((row) => Math.min(1, Math.max(0, row[0] * c[0] + row[1] * c[1] + row[2] * c[2]))) : c;
 }
-/** OKLab distance of two colours as a viewer with that vision sees them */
-export function deltaE(a, b, vision = 'normal') { const p = oklab(seenAs(a, vision)), q = oklab(seenAs(b, vision)); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
 /** heat of a face on the fight ladder: yellow, white, cold or neutral 0, orange 1, red 2 (OKLCH hue 90 -> 55 -> 27, chroma >= 0.1) */
 export function heatOf(hex) { const o = oklch(hex); if (o.C < 0.1 || o.h > 100 || o.h < 0) return 0; return Math.max(0, Math.min(2, o.h >= 55 ? (90 - o.h) / 35 : 1 + (55 - o.h) / 28)); }
 

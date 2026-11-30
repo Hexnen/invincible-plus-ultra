@@ -224,7 +224,6 @@ const PAL_OF = { hit: "health", heavy: "health", down: "down", heal: "heal", bac
    edge so it holds on any map, a short extrusion for weight; only the colour says which track and which way. Passed to the engine as
    `hand` (contract v2: pins the look; the engine merges it over its own choice). */
 /* PALETTE: "resolve-" was pink (#ff8fd2 over #d81f9a): now blood red (letter-colors.mjs NUM, with its contrast / colour-blind variants) */
-export const NUM_PAL = Object.freeze(Object.fromEntries(Object.entries(LC.NUM).map(([k, v]) => [k, v.mood])));
 export function numHand(stat, sign) {
   const p = LC.numPal(`${stat === "resolve" ? "resolve" : "health"}${sign === "+" ? "+" : "-"}`);
   return {

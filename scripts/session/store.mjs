@@ -82,7 +82,6 @@ async function pump() {
   } finally { pumping = false; }
 }
 export const queue = (fn, { low = false } = {}) => new Promise((res, rej) => { (low ? lanes.lo : lanes.hi).push({ fn, res, rej }); pump(); });
-export const queueDepth = () => lanes.hi.length + lanes.lo.length;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Raw write of the live slot (null clears it). Only GM clients may call this (the server refuses others). */

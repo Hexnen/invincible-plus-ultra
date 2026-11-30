@@ -29,8 +29,8 @@ import * as P from "./plan.mjs";
 import * as R from "./raster.mjs";
 import * as Clock from "../shared-clock.mjs";
 import { choseStress } from "../tokenreact/pure.mjs";
+import { MOD, warnOnce } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const LOG = `${MOD} (gore) |`;
 const REACT_HOOK = `${MOD}.tokenReact`, TAC_HOOK = `${MOD}.tactics`, TAC_HOOK_GM = `${MOD}.tacticsGm`;
 const CHANNEL = `module.${MOD}`;
@@ -48,8 +48,8 @@ const wlog = [];                     // GOREOWN: this seat's last answers to "is
 const glog = [];                     // this seat's last splashes: how each was placed and what of it lay on a token or on lettering
 let engineL = null;                  // the lettering engine on this page (its impact frames)
 
-let started = false, warned = false;
-const once = (e) => { if (!warned) { warned = true; console.warn(LOG, "a failure here never affects the game:", e); } };
+let started = false;
+const once = warnOnce(LOG, "a failure here never affects the game:");
 const pnow = () => performance.now();
 
 /* ---------------- options ---------------- */

@@ -3,9 +3,10 @@
 import { t } from "../lang.mjs";
 import { catalogName } from "../../i18n/item-names.mjs";
 import { ATTRS } from "../rules.mjs";
+import { esc } from "../../util.mjs";
 
 /** HTML-escape a value for a template string */
-export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+export { esc };
 
 /** localised attribute name; the SYSTEM label wins (the sheet shows it), our own table is the fallback */
 export function attrLabel(k) {

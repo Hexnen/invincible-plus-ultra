@@ -25,7 +25,6 @@ import { createState, patch, setRank, STEP_FIELDS } from "./state.mjs";
 import { RANKS, RANK_ORDER } from "./rules.mjs";
 
 export { newSeed };
-export const BOARD_ROWS = ["rank", "concept", "powers", "talents", "attributes", "life", "persona", "team"];
 export const ROLLABLE = ["concept", "powers", "talents", "attributes", "life", "persona", "team"];
 export const SPICES = ["simple", "standard", "wild"];
 export const SPICE_TOGGLES = ["drawbacks", "extraTalents", "extraSource", "limits", "heroRel"];

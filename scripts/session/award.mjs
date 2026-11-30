@@ -13,6 +13,7 @@ import * as P from "./pure.mjs";
 import * as OP from "./ops-pure.mjs";
 import * as Store from "./store.mjs";
 import { t } from "./lang.mjs";
+import { esc } from "../util.mjs";
 
 const MOD = Store.MOD;
 let busy = false;
@@ -27,7 +28,6 @@ const flagsOf = (actor) => actor?.flags?.[MOD]?.sessionAwards ?? {};
 /** v14 ForcedDeletion operator factory (the legacy "-=key" syntax logs a deprecation warning there); null on v13. */
 const del = () => globalThis.foundry?.data?.operators?.ForcedDeletion?.create?.();
 const delFactory = () => (typeof globalThis.foundry?.data?.operators?.ForcedDeletion?.create === "function" ? del : null);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
 
 /** One karma writer at a time per hero on this client (S4-13). Other writers (the base karma purchase) can adopt it through api.session._internal.Award.withActorLock. */
 const actorLocks = new Map();

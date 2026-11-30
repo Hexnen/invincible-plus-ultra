@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import * as Z from "./zones.mjs";
-import { WORLD, PLACES, encode } from "./check-places-world.mjs";
+import { WORLD, PLACES, encode } from "./fixture-places-world.mjs";
 import { ok, eq, done } from "./testkit.mjs";
 
 const args = process.argv.slice(2);
@@ -20,7 +20,7 @@ if (!fs.existsSync(path.join(root, "scripts/zones/places.mjs"))) {
   const K = await imp("scripts/zones/marks.mjs");
   const P = await imp("scripts/zones/places.mjs");
 
-  // the world of check-places-world.mjs drawn as the map draws it: a 3 x 2 grid of 100 px zones, keys a b c / d e f
+  // the world of fixture-places-world.mjs drawn as the map draws it: a 3 x 2 grid of 100 px zones, keys a b c / d e f
   const L = [[-20, 0, 320, 0], [-20, 100, 320, 100], [-20, 200, 320, 200], [0, -20, 0, 220], [100, -20, 100, 220], [200, -20, 200, 220], [300, -20, 300, 220]];
   const ZZ = G.buildZones(L, { snap: 5, minArea: 100 });
   const zoneAt = (x, y) => G.zoneAt(ZZ, x, y);

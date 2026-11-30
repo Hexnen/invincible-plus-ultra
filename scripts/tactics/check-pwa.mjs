@@ -1,9 +1,9 @@
 // node scripts/tactics/check-pwa.mjs -- fixer PWA: the confirmed findings of the powers review that are real by the book, each block
-// naming its finding ids and book lines. The powers are the COMPENDIUM's own items (check-pwa-items.mjs: the invincible-core packs as
+// naming its finding ids and book lines. The powers are the COMPENDIUM's own items (fixture-pwa-items.mjs: the invincible-core packs as
 // read on 2026-11-12) turned into the kit by the system adapter's own reader (kitSource), so what the compendium stores (a "bypass
-// armor" switch, an attack kept as a plain roll) is what is checked. Scripted table, the fake map of check-kit-map.mjs where a target moves.
+// armor" switch, an attack kept as a plain roll) is what is checked. Scripted table, the fake map of fixture-kit-map.mjs where a target moves.
 import { ok, eqc as eq, done, Table } from "./testkit.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as P1 from "./economy-pure.mjs";
 import * as M from "./mods-pure.mjs";
 import * as K from "./kit-pure.mjs";
@@ -11,7 +11,7 @@ import * as D from "./desk-pure.mjs";
 import * as UI from "./ui/model-pure.mjs";
 import { kitSource } from "./system-adapter.mjs";
 import { EN, PL, t } from "./lang.mjs";
-import { REAL } from "./check-pwa-items.mjs";
+import { REAL } from "./fixture-pwa-items.mjs";
 
 const code = (env) => env?.error?.code ?? (env?.ok ? "ok" : "?");
 const why = (env) => env?.error?.params?.reason ?? null;

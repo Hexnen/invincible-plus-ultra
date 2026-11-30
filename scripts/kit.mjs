@@ -42,13 +42,12 @@ export function tipClassFor(el) {
    INLINE. A sentence may hold a mark as a token: "[[dice:6]]", "[[stress:1]]", "[[full]]". rich(text) gives the nodes, richHtml(text) the
    escaped HTML (a tooltip), plain(text) the words (an aria-label, a notification, anything that cannot draw). */
 import * as P from "./kit-signs-pure.mjs";      // U100: the pure core (kinds, classes, names, the map's signs), shared with the tactics models
+import { esc } from "./util.mjs";
 export const { COST_KINDS, SYM_KINDS, costClasses } = P;
 const { KIND, SYM_FA, numOf } = P;
 const LANG = () => globalThis.game?.i18n?.lang ?? "en";
 /** the name of a mark in the reader's language (kit-lang.mjs) */
 export const markName = (kind, lang = LANG()) => P.markName(kind, lang);
-const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 /** what a mark with a number says: "Stress: 1", "Extra damage: +2", "Dice: 6" ("extra" damage is the damage mark with a number that starts with "+") */
 export const markSay = (kind, n = null, lang = LANG()) => P.markSay(kind, n, lang);
 const named = (name, kind, n) => { const say = name === true ? markSay(kind, n) : name ? String(name) : null; return say ? ` role="img" aria-label="${esc(say)}" data-tooltip="${esc(say)}"` : ' aria-hidden="true"'; };

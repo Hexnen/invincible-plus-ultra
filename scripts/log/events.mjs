@@ -156,7 +156,6 @@ export function categoryOf(id, scope = "hero") {
   return d.cat[scope] || d.cat.hero;
 }
 export function severityOf(id) { const d = typeDef(id); return d ? d.sev : 1; }
-export function isMinorType(id) { return severityOf(id) === 0; }
 export function iconOf(id) { const d = typeDef(id); return d ? d.icon : "fa-circle"; }
 /** Default visibility class of a type: "P" public, "G" GM only, "PG" public unless the entry carries v:1. */
 export function visibilityOf(entry) {

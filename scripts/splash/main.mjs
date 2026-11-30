@@ -15,8 +15,8 @@ import { registerMigrationSettings, migrateSettings } from './migrate.mjs';
 import { seesToken } from './seen.mjs';
 import * as Moment from '../moment.mjs';
 import * as Clock from '../shared-clock.mjs';
+import { MOD } from "../util.mjs";
 
-const MOD = 'invincible-plus-ultra';
 const FLAG = 'invincible-splash';
 const STANDALONE = 'invincible-splash';
 const SYSTEM = 'invincible';
@@ -152,7 +152,7 @@ function onReady() {
   const mod = game.modules.get(MOD);
   if (mod) mod.api = { ...(mod.api ?? {}), splash: api };   // dopisek do api modułu (module.js też składa je przez rozwinięcie, więc żadna kolejność nie gubi splash)
   globalThis.invincibleSplash = api;
-  console.log(`${LOG} ready`);
+  console.debug(`${LOG} ready`);
 }
 
 /* ------------------------------------------------------------------ start (wywoływany z module.js)

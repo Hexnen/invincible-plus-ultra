@@ -35,7 +35,6 @@ export function stateFor(key) {
   }
   return s;
 }
-export const dropState = (key) => STATES.delete(key);
 
 /* ------------------------------------------------------------------ sources */
 export function actorSource(actor) {

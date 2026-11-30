@@ -9,7 +9,7 @@
      hero tab), patched into the open sheets' tab button when the log changes (no repaint of the sheet).
    - The log module is loaded on demand (dynamic import of ../../log/ui/view.mjs, the SAME module instance as the log feature's own); when it is missing the tab says so.
    - The tab label is the literal string IPB.Tab.log in base/lang.mjs (EN "Log", PL "Dziennik"). */
-const MOD = "invincible-plus-ultra";
+import { MOD } from "../../util.mjs";
 const ID = "log";
 
 const VIEWS = new Map();                   // team id -> { view, uuid }

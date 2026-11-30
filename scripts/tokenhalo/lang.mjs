@@ -1,6 +1,7 @@
 /* Token halo strings (ITH.*), embedded because Foundry reads a module's language list only when the server starts. t() reads these tables
    directly (no game.i18n merge), same as scripts/combat/lang.mjs. Flat keys, English underneath, Polish on top. Settings names carry a
    "Token halo: " prefix because they share the Plus Ultra settings list. Parity check: node scripts/tokenhalo/check-lang.mjs */
+import { makeLang } from "../i18n/table.mjs";
 export const EN = {
   "ITH.Settings.Enabled.Name": "Token halo: enabled",
   "ITH.Settings.Enabled.Hint": "A ring of comic halftone dots under a token while you hover it, select it, or when it is the active combatant.",
@@ -51,10 +52,4 @@ export const PL = {
   "ITH.Settings.HideMarker.Hint": "Gdy widoczna jest aura aktywnej tury, ukryj własny pierścień tury Foundry. Wraca, gdy aura znika."
 };
 
-let cacheLang = null, cache = EN;
-export function t(key, data) {
-  const lang = globalThis.game?.i18n?.lang ?? "en";
-  if (lang !== cacheLang) { cacheLang = lang; cache = lang === "pl" ? { ...EN, ...PL } : EN; }
-  const s = cache[key] ?? key;
-  return data ? s.replace(/\{(\w+)\}/g, (m, k) => (data[k] === undefined ? m : String(data[k]))) : s;
-}
+export const { t } = makeLang(EN, PL);

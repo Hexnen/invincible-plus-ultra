@@ -3,7 +3,7 @@
 // (adversary 7, the consumer side of the area preview) and the items of the "unproven" list that were proved, each turned into a
 // check that fails on the tree the adversary reviewed and passes on the fix. Scripted table, no Foundry.
 import { ok, eqc as eq, done, Table } from "./testkit.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as R from "./relay-pure.mjs";
 import * as V from "./view-pure.mjs";
 import * as K from "./kit-pure.mjs";

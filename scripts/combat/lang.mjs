@@ -5,6 +5,7 @@
    Plural forms: ICB.Ctx.Combatants.* and ICB.End.After.* exist in all four CLDR categories used by Polish (one / few / many / other) in BOTH
    languages, so the parity check (tools: scripts/combat/check-lang.mjs) can demand identical key sets. */
 import { TERMS } from "../i18n/terms.mjs";
+import { makeLang } from "../i18n/table.mjs";
 export const EN = {
   "ICB.Settings.Enabled.Name": "Combat: show banners",
   "ICB.Settings.Enabled.Hint": "A banner slides in from the top of the screen when a combat starts, when a new round begins and when the combat ends (only for the combat on the scene you are viewing).",
@@ -201,13 +202,7 @@ export const PL = {
 };
 
 /* Local resolver. Language: game.i18n.lang, PL on top of EN. A missing key shows the key (never throws). */
-let cacheLang = null, cache = EN;
-export function t(key, data) {
-  const lang = globalThis.game?.i18n?.lang ?? "en";
-  if (lang !== cacheLang) { cacheLang = lang; cache = lang === "pl" ? { ...EN, ...PL } : EN; }
-  const s = cache[key] ?? key;
-  return data ? s.replace(/\{(\w+)\}/g, (m, k) => (data[k] === undefined ? m : String(data[k]))) : s;
-}
+export const { t } = makeLang(EN, PL);
 
 /* The plural form for a count: base + "." + CLDR category of the current language, falling back to "other". */
 export function tn(base, n, data) {

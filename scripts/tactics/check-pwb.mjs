@@ -4,9 +4,9 @@
 //     dice (engine-pure placement, desk-pure barModel: the field PWA gave Nullification), and
 //   - an answer to an attack is a `reaction` of the kit (kit-pure reactionOf) on the reaction card: an attack back (`action` with `vs`
 //     and `weapon`), a move away (`moveAway`), a guided defence (`guide`), an escape that makes the attack miss (`autoMiss`).
-// The powers are the COMPENDIUM's own items (check-pwb-items.mjs, read 2026-11-12) read by the system adapter's kitSource.
+// The powers are the COMPENDIUM's own items (fixture-pwb-items.mjs, read 2026-11-12) read by the system adapter's kitSource.
 import { ok, eqc as eq, done, Table } from "./testkit.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as P1 from "./economy-pure.mjs";
 import * as M from "./mods-pure.mjs";
 import * as K from "./kit-pure.mjs";
@@ -17,7 +17,7 @@ import * as UI from "./ui/model-pure.mjs";
 import { kitSource } from "./system-adapter.mjs";
 import { EN, PL, t } from "./lang.mjs";
 import { EN_PWB } from "./lang-pwb.mjs";
-import { REAL } from "./check-pwb-items.mjs";
+import { REAL } from "./fixture-pwb-items.mjs";
 
 const code = (env) => env?.error?.code ?? (env?.ok ? "ok" : "?");
 const why = (env) => env?.error?.params?.reason ?? null;

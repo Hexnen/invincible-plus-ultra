@@ -2,8 +2,8 @@
 // routes with levels, reach and talking from numbers, the graph built from the zones API's data, and agreement with the zones API.
 import * as Z from "./zones.mjs";
 import * as H from "./hazards.mjs";
-import { WORLD, PLACES, decode } from "./check-places-world.mjs";
-import { GOLDEN } from "./check-places-golden.mjs";
+import { WORLD, PLACES, decode } from "./fixture-places-world.mjs";
+import { GOLDEN } from "./fixture-places-golden.mjs";
 import { ok, eq, throws, done } from "./testkit.mjs";
 
 const g = Z.makeGraph(WORLD.graph);

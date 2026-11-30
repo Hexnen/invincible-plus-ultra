@@ -11,7 +11,7 @@
    fall      [B2391]: dice by altitude, the AGILITY roll that costs no action, damage as a hazard child, the landing.
    The stretch machinery (`travel`) is shared by move, fastball and forced; `I.data.mv` is its record:
      { who, kind, mode, zones, left, end, to, profile, group, seg, cleared, force, forced, barriers, stop, put } */
-import { zones, hazards, maneuvers, movement } from "../../rules/index.mjs";
+import { zones, hazards, maneuvers } from "../../rules/index.mjs";
 import * as P1 from "../economy-pure.mjs";
 import * as M from "../mods-pure.mjs";
 import * as ZP from "../zones-pure.mjs";
@@ -467,4 +467,3 @@ export const fall = {
     close(v, inst) { const I = K.draft(inst), R = K.result(I); R.done = true; return R; },
   },
 };
-export const altitudeNames = movement.ALTITUDE_HEIGHT;

@@ -14,8 +14,8 @@ import * as MP from "./movement-pure.mjs";
 import * as ZP from "./zones-pure.mjs";
 import { doorOptions } from "./flows/move.mjs";
 import { t, errText } from "./lang.mjs";
+import { MOD } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const keyOf = (where) => (typeof where === "string" ? where.split(":")[0] : where?.zone ?? where);
 
 /* [D26] the states of the zone ON THE COMBATANT'S LEVEL as zone properties (a token asks for its own level and the states that name

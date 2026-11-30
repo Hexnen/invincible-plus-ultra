@@ -25,14 +25,14 @@
 import * as P from "./pure.mjs";
 import * as S from "./state.mjs";
 import { t } from "./lang.mjs";
+import { MOD, warnOnce } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const LOG = `${MOD} (token animations) |`;
 export const KEY = { on: "tokenAnimOn", events: "tokenAnimEvents", mine: "tokenAnimMine" };
 export const MINE = ["full", "gentle", "off"];
 const LAYERS_MAX = 3;
 
-let started = false, warned = false, engine = null;
+let started = false, engine = null;
 const active = new Map();     // token id -> { tok, layers: [layer] } (oldest first)
 const lying = new Map();      // KODOWN: token id -> { side, fallAt, upAt } (pure LIE): a token down at 0 Health on this scene
 const known = new Map();      // KODOWN: token id -> down (this seat's last read), to tell a change from a first look
@@ -42,7 +42,7 @@ const pose = {}, basePose = {};
 const stats = { frames: 0, applied: 0, restored: 0, healed: 0, ms: 0, maxMs: 0 };
 const recent = [];             // the last reactions started on this seat (api state: live checks compare seats on the shared clock)
 
-const once = (e) => { if (!warned) { warned = true; console.warn(LOG, "a failure here never affects the canvas:", e); } };
+const once = warnOnce(LOG, "a failure here never affects the canvas:");
 const get = (key, fallback) => { try { return game.settings.get(MOD, key); } catch { return fallback; } };
 export const worldOn = () => get(KEY.on, true) !== false;
 export const events = () => P.cleanEvents(get(KEY.events, null));

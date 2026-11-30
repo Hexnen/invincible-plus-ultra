@@ -9,9 +9,8 @@
 import * as P from "./pure.mjs";
 import * as R from "./main.mjs";
 import { t } from "./lang.mjs";
+import { MOD, esc } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const isGM = () => !!game.user?.isGM;
 let uid = 0;
 

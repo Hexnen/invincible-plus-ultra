@@ -18,10 +18,10 @@ export { trace };      // D125: the engine's facts reader notes a combatant it c
 import { labelVariants } from "../i18n/sys-labels.mjs"; import { PACK_IDS, EMBEDDED_IDS } from "../i18n/item-ids.mjs";      // C8: the talents' compendium ids
 import { showKit } from "../i18n/kit-names.mjs";      // what the kit SHOWS takes the name this client displays; it is still built from the stored names
 import { cardTitle } from "./lang.mjs";
+import { MOD } from "../util.mjs";
 
 export const SYSTEM_ID = "invincible";
 export const SYSTEM_VERIFIED = "2.1.8";
-const MOD = "invincible-plus-ultra";
 const ROLL_DIALOG_PATH = "systems/invincible/system/applications/dialog/roll-dialog.mjs";
 const STUNT_DIALOG_PATH = "systems/invincible/system/applications/dialog/stunts.mjs";
 const INJURY_PACK = "invincible.critical-injuries";
@@ -165,8 +165,6 @@ export function participant(c) {
   };
 }
 export const participants = (combat) => { try { return combat.combatants.map(participant); } catch { return []; } };
-/** combatants Foundry hides from a non-GM user (spec 10) */
-export const hiddenIds = (combat) => { try { return combat.combatants.filter((c) => c.hidden).map((c) => c.id); } catch { return []; } };
 
 /** the facts of the end-of-scene plan (spec 6.8) for every combatant with an actor */
 export function sceneFacts(combat) {

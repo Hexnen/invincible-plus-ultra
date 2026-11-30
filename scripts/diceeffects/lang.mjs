@@ -1,5 +1,6 @@
 /* Dice effects strings (IDF.*), embedded like the other features' (scripts/turn/lang.mjs): Foundry reads a module's language list only when the
    server starts, so t() reads these tables directly. Flat keys, English underneath, Polish on top. Parity check: node scripts/diceeffects/check-lang.mjs */
+import { makeLang } from "../i18n/table.mjs";
 export const EN = {
   "IDF.Settings.Enabled.Name": "Dice effects: enabled",
   "IDF.Settings.Enabled.Hint": "Comic effects drawn under the Dice So Nice dice once they come to rest: a golden halftone burst under a 6, a magenta X in a halftone ring under a 1. Needs Dice So Nice.",
@@ -40,10 +41,4 @@ export const PL = {
   "IDF.Settings.OneStyle.b": "Czerwony wybuch"
 };
 
-let cacheLang = null, cache = EN;
-export function t(key, data) {
-  const lang = globalThis.game?.i18n?.lang ?? "en";
-  if (lang !== cacheLang) { cacheLang = lang; cache = lang === "pl" ? { ...EN, ...PL } : EN; }
-  const s = cache[key] ?? key;
-  return data ? s.replace(/\{(\w+)\}/g, (m, k) => (data[k] === undefined ? m : String(data[k]))) : s;
-}
+export const { t } = makeLang(EN, PL);

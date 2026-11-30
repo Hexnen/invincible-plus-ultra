@@ -4,8 +4,8 @@
    A tool is a BUTTON (it opens something; it never takes the canvas layer). The group itself changes no layer either: the canvas keeps
    the layer it had, so tokens stay selectable while the menu is open. First tool: the statistics (scripts/stats/). */
 import { t } from "./stats/lang.mjs";
+import { MOD } from "./util.mjs";
 
-const MOD = "invincible-plus-ultra";
 export const CONTROL = "plusUltra";
 const tools = new Map();
 let hooked = false;

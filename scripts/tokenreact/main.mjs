@@ -28,8 +28,8 @@ import * as TokAnim from "../tokenanim/main.mjs";      // TOKANIM: the token's o
 import { standardRect, panelZones, dockZone, REF_VW, REF_VH } from "../same-picture.mjs";      // SAMEPIC: one picture for the table
 import * as Clock from "../shared-clock.mjs";      // SYNC: the table's clock
 import * as Dir from "../direct.mjs";      // DIRECT: the lettering goes the way of the blow
+import { MOD, warnOnce } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const LOG = `${MOD} (token reactions) |`;
 const KEY = { enabled: "tokenReactEnabled", size: "tokenReactSize", layer: "tokenReactLayer", lang: "tokenReactLang" };
 const LAYERS = ["overlay", "weather", "tokens", "ground", "top"];      // the engine's world layers (contract v3 `layer`); overlay = its default
@@ -67,7 +67,7 @@ const STORY_READ = 900;
 /* the engine's impact frames play one at a time: the roll's (or the series' last) is let finish, at most this long, before the next blow's */
 const IMPACT_WAIT = 600;
 
-let started = false, engine = null, warned = false;
+let started = false, engine = null;
 /* CALLERS: the running engine (the copy rule's choice, L.build); its impact table feeds the series bounds of pure.mjs (useImpactTable) */
 async function runningEngine() {
   if (engine) return engine;
@@ -95,7 +95,7 @@ const enabled = () => get(KEY.enabled, true) !== false;
    so the GM saw "TRRACH!" where the player saw "WHAMMM!" for one blow, and the different widths stood on different sides) */
 const LANGS = ["en", "pl"];
 const worldLang = () => { const v = get(KEY.lang, "en"); return LANGS.includes(v) ? v : "en"; };
-const once = (e) => { if (!warned) { warned = true; console.warn(LOG, "a failure here never affects the canvas:", e); } };
+const once = warnOnce(LOG, "a failure here never affects the canvas:");
 const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.round(Number(v)) : null);
 
 function read(actor) {

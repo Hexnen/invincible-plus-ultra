@@ -1,4 +1,4 @@
-/* Readable summary rows of the wizard state, per step. Used by the placeholder steps (until phases 5a-5f replace them) and by the Review step.
+/* Readable summary rows of the wizard state, per step. Used by the Review step.
    Pure: state in, rows [{label, value, empty}] out. Strings via lang.mjs. */
 import { t } from "../lang.mjs";
 import { RANKS, ATTRS, attributeBudget, slots } from "../rules.mjs";

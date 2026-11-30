@@ -1,0 +1,8 @@
+# The module's own node tests stay in git but out of an archive of the module (git archive / a release zip built from it): cleanup IPU-30.
+# Nothing Foundry loads imports them (module.js and every runtime file import no check-*, fixture-* or sweep-checks file).
+scripts/sweep-checks/** export-ignore
+scripts/**/check-*.mjs export-ignore
+scripts/**/*-check-lang.mjs export-ignore
+scripts/**/fixture-*.mjs export-ignore
+# The vendored lettering engine (scripts/letters/, a byte copy of moinen-maps) ships whole, its checks included.
+scripts/letters/** -export-ignore

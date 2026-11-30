@@ -15,7 +15,7 @@ import * as D from "./desk-pure.mjs";
 import * as K from "./kit-pure.mjs";
 import * as Src from "./source.mjs";
 import { t as say, EN, PL } from "./lang.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import { readFileSync } from "node:fs";
 import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import * as Store from "./store.mjs";

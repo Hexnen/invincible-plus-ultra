@@ -227,7 +227,7 @@ const answerAll = async (T) => { for (let i = 0; i < 12 && T.prompts().length; i
 
 /* ================================================================== Z20 (CI4): the GM corrects the route of a forced move (last: the map fake sets Foundry globals) */
 {
-  const { MTable } = await import("./check-kit-map.mjs");
+  const { MTable } = await import("./fixture-kit-map.mjs");
   const mk = () => { const T = new MTable(); T.hero("H1", "p1", { attrs: { strength: 5 } }).npc("N1", { health: 5 }); T.put("H1", "z2").put("N1", "z3"); T.order(["H1", "N1"]).turn("H1"); return T; };
   const T = mk();
   eq((await T.gm({ op: "forcedMove", combatant: "N1", awayFrom: "H1", distance: 2, damage: 0, kind: "knockback" })).ok, true, "Z20: a forced move is opened");

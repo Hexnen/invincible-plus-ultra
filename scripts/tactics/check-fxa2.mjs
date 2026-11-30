@@ -17,6 +17,7 @@ import * as M from "./ui/model-pure.mjs";
 import * as SP from "./ui/slots-pure.mjs";
 import * as K from "./kit-pure.mjs";
 import { tIn, EN, PL } from "./lang.mjs";
+import { esc } from "../util.mjs";      // D195: the escape bar.mjs calls, run here
 
 const here = new URL(".", import.meta.url);
 const src = (p) => readSource(new URL(p, here));
@@ -93,9 +94,8 @@ const kact = (T, cid, k) => T.c[cid].kit.actions.find((a) => a.id.endsWith(`-${k
 {
   const bs = src("../combat/bar.mjs");
   ok(/tile\.dataset\.tooltip = esc\(it\.name\)/.test(bs) && !/tile\.dataset\.tooltip = it\.name;/.test(bs), "D195 (S087): the tile's tooltip is the ESCAPED name (Foundry reads data-tooltip as HTML)");
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   eq(esc("Doc <b>X</b> & Co"), "Doc &lt;b&gt;X&lt;/b&gt; &amp; Co", "D195: a name with markup reads as written");
-  ok(/const esc = \(s\) => String\(s \?\? ""\)\.replace\(\/\[&<>"'\]\/g/.test(bs), "D195: bar.mjs has the escape it calls");
+  ok(/^import \{[^}]*\besc\b[^}]*\} from "\.\.\/util\.mjs";/m.test(bs), "D195: bar.mjs has the escape it calls (the module's one esc in scripts/util.mjs, cleanup IPU-16)");
 }
 
 /* ================================================================== D196: amend from the dock while the exception request waits */

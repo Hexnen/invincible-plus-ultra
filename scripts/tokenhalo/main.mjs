@@ -15,19 +15,19 @@ import { PALETTE } from "./dots.mjs";
 import { t } from "./lang.mjs";
 import { yzeOn, yzeWaiting } from "../yze.mjs";
 import { tacticsState, waiting as tacticsWaiting } from "../tactics/source.mjs";   // tactical combat: the module's own card initiative
+import { MOD, warnOnce } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const SYSTEM = "invincible";
 const LOG = `${MOD} (token halo) |`;
 const KEY = { enabled: "tokenHaloEnabled", hover: "tokenHaloHover", selected: "tokenHaloSelected", turn: "tokenHaloTurn", size: "tokenHaloSize", motion: "tokenHaloMotion", hideBorder: "tokenHaloHideBorder", hideMarker: "tokenHaloHideMarker" };
 const RING = { small: 0.85, normal: 1, large: 1.2 };
 
-let started = false, ready = false, warned = false;
+let started = false, ready = false;
 const hookIds = [];
 const outTimers = new Map();   // token id -> pending hover-out
 const get = (key) => { try { return game.settings.get(MOD, key); } catch { return undefined; } };
 const on = (name, fn) => hookIds.push([name, Hooks.on(name, fn)]);
-const once = (e) => { if (!warned) { warned = true; console.warn(LOG, "a failure here never affects the canvas:", e); } };
+const once = warnOnce(LOG, "a failure here never affects the canvas:");
 
 /* ---------- settings (GMGOVERN: the table's: world scope, the GM chooses in the table settings window; registered in init) ---------- */
 function registerSettings() {
@@ -140,7 +140,7 @@ function onReady() {
   const mod = game.modules.get(MOD);
   if (mod) mod.api = { ...(mod.api ?? {}), tokenHalo: { refresh: syncAll, info: Halo.info, stop } };
   setTimeout(syncAll, 0);   // PERF: the first bake (generateTexture + shader set-up) costs ~75 ms once: off the ready path, like canvasReady above
-  console.log(`${LOG} ready`);
+  console.debug(`${LOG} ready`);
 }
 
 /* ---------- start / stop (called from module.js; both idempotent) ----------

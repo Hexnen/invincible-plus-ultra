@@ -4,8 +4,8 @@
    object and the consequence on the button, and offer a JSON download BEFORE anything is removed. */
 import { t, tn } from "../lang.mjs";
 import * as Maint from "../maint.mjs";
+import { esc } from "../../util.mjs";
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const dayOf = (ms) => { try { return new Date(ms).toLocaleDateString(game.i18n.lang === "pl" ? "pl-PL" : "en-GB"); } catch { return ""; } };
 const DV2 = () => foundry.applications.api.DialogV2;
 

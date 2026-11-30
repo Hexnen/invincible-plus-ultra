@@ -4,7 +4,7 @@
    declaration like any other action's, before the GM's card; a granted drive keeps it, a refused one gives it back. Pinned here with every
    other way an exception is granted: a held declaration, a free-standing request that names the declaration, the GM's "declare anyway". */
 import { ok, eq, done, summary } from "../tactics/testkit.mjs";
-import { MTable } from "../tactics/check-kit-map.mjs";
+import { MTable } from "../tactics/fixture-kit-map.mjs";
 import * as P1 from "../tactics/economy-pure.mjs";
 
 const car = () => ({ kind: "vehicle", npc: true, name: "Van", health: 8, vehicle: { type: "ground", speed: 3, maneuver: 1, passengers: 3, weapons: 0 } });

@@ -14,8 +14,8 @@ import { RANKS, RANK_ORDER, validateStep, normName } from "../rules.mjs";
 import { substream } from "../rng.mjs";
 import { esc, icon, msgText, delegate, rankName } from "./util.mjs";
 import { bindAutosave, chip, plain } from "./shared.mjs";
+import { MOD } from "../../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const nm = normName;
 const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 const bapi = () => globalThis.game?.modules?.get(MOD)?.api?.base ?? null;

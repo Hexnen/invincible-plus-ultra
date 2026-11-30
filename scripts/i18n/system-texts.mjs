@@ -16,7 +16,8 @@
      when the system is installed next to the module);
    - a changed template: the DOM fixes find nothing. */
 import { ATTRS, gradePl } from "./terms.mjs";
-const MOD = "invincible-plus-ultra", SYSTEM = "invincible", NS = "IPU.Sys.";
+import { MOD } from "../util.mjs";
+const SYSTEM = "invincible", NS = "IPU.Sys.";
 
 /** id -> the English text exactly as the system's code has it ({name} = any text). Wording of both languages: IPU.Sys.<id> in lang/*.json. */
 export const KEYLESS = Object.freeze({

@@ -97,7 +97,7 @@ export async function collect(root = ROOT, left = []) {
   const files = walk(join(root, "scripts")).filter((p) => /\.(mjs|js)$/.test(p));
   for (const p of files) {
     const r = rel(root, p);
-    if (/(^|\/)check[\w-]*\.mjs$/.test(r) || /(^|\/)i18n\//.test(r)) continue;
+    if (/(^|\/)(check[\w-]*|fixture-[\w-]+)\.mjs$/.test(r) || /(^|\/)i18n\//.test(r)) continue;
     if (isLangFile(r)) {
       const mod = await import(pathToFileURL(p).href);
       for (const [name, table] of Object.entries(mod)) {

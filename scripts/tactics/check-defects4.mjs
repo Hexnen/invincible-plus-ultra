@@ -7,7 +7,7 @@ import * as V from "./view-pure.mjs";
 import * as I from "./initiative-pure.mjs";
 import * as Desk from "./desk-pure.mjs";
 import * as K from "./kit-pure.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as M from "./mods-pure.mjs";
 
 const code = (env) => env?.error?.code ?? (env?.ok ? (env.changed === false ? "ok(unchanged)" : "ok") : "?");
@@ -264,7 +264,7 @@ const slots = (T) => T.state.init.slots.map((s) => `${s.members.join("+")}:${s.c
 {
   globalThis.Hooks ??= { on: () => 1, off: () => {} };
   let fake = null;
-  const game0 = globalThis.game;                 // the map table of check-kit-map.mjs put its own fake there: given back below
+  const game0 = globalThis.game;                 // the map table of fixture-kit-map.mjs put its own fake there: given back below
   globalThis.game = { ...(globalThis.game ?? {}), modules: { get: () => (fake ? { active: true, api: { zones: fake } } : null) } };
   const Z = await import("./zones-adapter.mjs");
   const place = (zone, area = null) => ({ zone, id: zone ? 1 : -1, spot: zone, area, level: area ? null : "ground" });

@@ -12,6 +12,7 @@
    Placement mirrors TokenLayer#_onDropActorData (layers/tokens.mjs): Token._getDropActorPosition with snap = !shiftKey, hidden = GM && altKey. */
 import { t, DEFAULT_UNIT } from "./lang.mjs";
 import * as Camera from "./camera.mjs";
+import { esc } from "../util.mjs";
 
 export const TYPE = "ichChallenge";
 const LOG = "invincible-plus-ultra (challenges) |";
@@ -19,7 +20,6 @@ const LOG = "invincible-plus-ultra (challenges) |";
 let hookId = null, listening = false, dragging = false;
 const asking = new Map();   // world actor id -> pending confirmation (concurrent drops of one challenge ask once)
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const msg = (e) => String(e?.message ?? e ?? "");
 const sceneOf = (data) => game.scenes.get(data?.sceneId) ?? canvas?.scene ?? null;
 const ctrl = (ev) => !!(ev?.ctrlKey || ev?.metaKey);

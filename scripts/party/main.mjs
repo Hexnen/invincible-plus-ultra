@@ -12,8 +12,8 @@ import { placeColumn } from "./place.mjs";
 import { groupsFor, isTurnOf, pickCombat, isActionStatus } from "./actions.mjs";
 import { t } from "./lang.mjs";
 import * as Tac from "../tactics/source.mjs";      // FXE3 (D206): broken is not dead (lifeOf)
+import { MOD } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const SYSTEM = "invincible";
 const LOG = `${MOD} (party) |`;
 export const KEY = { display: "partyDisplay", pips: "partyPips", size: "partySize", players: "partyPlayers", style: "partyStyle" };
@@ -304,7 +304,7 @@ function onReady() {
   const mod = game.modules.get(MOD);
   if (mod) mod.api = { ...(mod.api ?? {}), party: { refresh: () => schedule(true), stop } };
   if (canvas?.scene) { down = false; schedule(true); }   // the canvas may already be drawn by the time this runs
-  console.log(`${LOG} ready`);
+  console.debug(`${LOG} ready`);
 }
 
 /* ---------- start / stop (called from module.js; both idempotent) ----------

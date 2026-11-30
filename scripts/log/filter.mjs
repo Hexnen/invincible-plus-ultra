@@ -43,7 +43,6 @@ export function matchesSearch(entry, query, ctx = {}) {
 }
 
 /* ------------------------------------------------------------------ time helpers */
-export const defaultOffsetMin = () => -new Date().getTimezoneOffset();
 export function dayStart(t, offsetMin = 0) { return Math.floor((t + offsetMin * 60000) / DAY_MS) * DAY_MS - offsetMin * 60000; }
 export function dayKey(t, offsetMin = 0) { return new Date(t + offsetMin * 60000).toISOString().slice(0, 10); }
 

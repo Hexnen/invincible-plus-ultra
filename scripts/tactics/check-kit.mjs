@@ -9,7 +9,7 @@ import * as C from "./catalog-pure.mjs";
 import * as K from "./kit-pure.mjs";
 import * as J from "./journal-pure.mjs";
 import { ROWS, NOTES, LEVELS, WHYS } from "./kitdata-pure.mjs";
-import { NAMES } from "./check-kit-names.mjs";
+import { NAMES } from "./fixture-kit-names.mjs";
 import { EN, PL } from "./lang.mjs";
 import { KIT_KINDS } from "./flows/acts.mjs";
 import { marked } from "./flows/kit.mjs";

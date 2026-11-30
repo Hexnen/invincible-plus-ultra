@@ -4,9 +4,10 @@
    TRUST: the reducer never reads "who" from the action; the caller passes ctx.user = { id, staff } taken from the SERVER-verified sender and
    ctx.owns(heroId) answered from the real actor ownership table. A payload can therefore not claim to be someone else.
    Questions are identified by id only (labels are lang keys / own short words); the book text is never stored here. */
+import { MOD } from "../util.mjs";
 
 export const SCHEMA = 1;
-export const MOD_ID = "invincible-plus-ultra";
+export const MOD_ID = MOD;
 
 /** Ten karma questions (1 karma each) then six Bad karma questions (-1 each). `key` = last part of the lang key IPL.Session.q.<key>. */
 export const GOOD = Object.freeze([
@@ -42,7 +43,6 @@ const int = (n, lo, hi, d = lo) => { n = Number(n); return Number.isFinite(n) ? 
 /* ------------------------------------------------------------------ questions */
 export const questions = (askBad = false) => (askBad ? [...GOOD, ...BAD] : [...GOOD]);
 export const questionById = (id) => GOOD.find((q) => q.id === id) ?? BAD.find((q) => q.id === id) ?? null;
-export const isFlawQuestion = (id) => id === FLAW_ID;
 export const ALL_IDS = Object.freeze([...GOOD, ...BAD].map((q) => q.id));
 /** Number of questions in this session (summary step index = this number). */
 export const total = (s) => (s?.askBad ? GOOD.length + BAD.length : GOOD.length);

@@ -26,8 +26,8 @@ import { t } from "./lang.mjs";
 import { KEY as YZE_KEY } from "../yze.mjs";
 import * as Sides from "./sides.mjs";   // api.sides (version 1): the side of a combatant for other modules (Talking Heads' VS screen)
 import * as Gate from "./spectacle-gate.mjs";   // Talking Heads' VS screen replaces the start banner when it plays (spectacle-gate.mjs)
+import { MOD } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const SYSTEM = "invincible";
 const LOG = `${MOD} (combat banner) |`;
 const KEY = { enabled: "combatBannerEnabled", size: "combatBannerSize", rounds: "combatBannerRounds" };
@@ -224,7 +224,7 @@ function onReady() {
     ChatPark.start({ fight: () => Bar.isShowing() });
     const mod = game.modules.get(MOD);
     if (mod) mod.api = { ...(mod.api ?? {}), combatBanner: { preview, clear: () => Banner.clear(true), stop }, sides: Sides.api };
-    console.log(`${LOG} ready`);
+    console.debug(`${LOG} ready`);
   } catch (e) { console.warn(LOG, "ready failed", e); }
 }
 

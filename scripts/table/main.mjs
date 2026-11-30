@@ -17,13 +17,14 @@
    The window itself is app.mjs (loaded on first open). */
 import * as D from "./defs.mjs";
 import { t } from "./lang.mjs";
+import { warnOnce } from "../util.mjs";
 
 const { MOD, NS, MIGRATED_KEY, LEGACY_KEY } = D;
 const LOG = `${MOD} (table settings) |`;
 const NOTICED = `${MOD}.gmallNoticed`;          // localStorage: the one-time notice was shown on this browser
 const NOTICED_GOVERNED = `${MOD}.gmgovernNoticed`;      // the same for GMGOVERN's options
-let started = false, warned = false, appMod = null, engineFresh = false;
-const once = (e) => { if (!warned) { warned = true; console.warn(LOG, e); } };
+let started = false, appMod = null, engineFresh = false;
+const once = warnOnce(LOG);
 const isGM = () => !!game.user?.isGM;
 const same = (a, b) => a === b || (typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 1e-9);
 

@@ -23,8 +23,8 @@
 import { t } from "./apply-lang.mjs";
 import * as Catalog from "./catalog.mjs";
 import { RANKS, ATTRS, validate } from "./rules.mjs";
+import { MOD as MODULE_ID } from "../util.mjs";
 
-const MODULE_ID = "invincible-plus-ultra";
 const WIPE_TYPES = ["powerSource", "power", "boost", "limit", "talent", "drawback"];
 const LEVEL_WORDS = ["basic", "major", "massive", "monstrous"];
 const BACKUP_LIMIT = 150_000;

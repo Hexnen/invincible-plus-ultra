@@ -227,7 +227,6 @@ export function hide() {
 
 export const relayout = () => { if (root && shown) place(); };
 export const el = () => root;
-export const endButton = () => endBtn;
 export const isShown = () => shown;
 export const lastModel = () => last;
 export function destroy() {

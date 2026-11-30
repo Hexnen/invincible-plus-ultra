@@ -6,8 +6,9 @@
    only for flagged actors through the native per-document sheet override flags.core.sheetClass), not touched by the party panel (superhero) or the challenges HUD (challenge). */
 import * as P from "./pure.mjs";
 import { t } from "./lang.mjs";
+import { MOD } from "../util.mjs";
 
-export const MODULE_ID = "invincible-plus-ultra";
+export const MODULE_ID = MOD;
 export const HOST_TYPE = "vehicle";
 export const KIND = P.TEAM_BASE_KIND;
 export const FOLDER_NAME = "Team bases";

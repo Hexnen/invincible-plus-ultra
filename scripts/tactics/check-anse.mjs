@@ -1,6 +1,6 @@
 /* node scripts/tactics/check-anse.mjs -- ANSE: the user's answers of 2026-11-12 (dev/combat-answers-2026-11-12.md) built, and the powers
    review's PW030. One block per answer; each pins the decision as the user worded it. Fights run through the REAL director, engine and view
-   (testkit Table; the fake map of check-kit-map for a fall and a crash); the cards through the pure models (desk-pure, ui/model-pure).
+   (testkit Table; the fake map of fixture-kit-map for a fall and a crash); the cards through the pure models (desk-pure, ui/model-pure).
      U19-4                        «Tak, wszystkie»: a guardian who is held, snared or trapped cannot dive in to take the hit
      U17-1 + U17-R1 + FXF-7       «Wszystkie jak rekomendacja»: the side by the token (a friendly NPC with the heroes) for targets, cards and
                                   colours; the NPC rules unchanged; the extra opponent still of the target's side
@@ -11,7 +11,7 @@
      A17                          «Wszystkie 4 zmiany»: a zone with no terrain set may be wrecked
      PW030 (P6b-6 / K8)           Luck Control re-rolls an injury on the same card as Killer and Lucky Break: the holder picks, the GM confirms */
 import { Table, ok, eq, done } from "./testkit.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as D from "./desk-pure.mjs";
 import * as V from "./view-pure.mjs";
 import * as P1 from "./economy-pure.mjs";

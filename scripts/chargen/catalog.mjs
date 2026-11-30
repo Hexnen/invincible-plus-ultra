@@ -29,8 +29,8 @@
    Works for non-GM users (index + fromUuid only; compendia are OBSERVER for players). */
 import * as Tables from "./tables.mjs";
 import { setPowerMaxLevels, wordCase } from "./rules.mjs";
+import { MOD as MODULE_ID } from "../util.mjs";
 
-const MODULE_ID = "invincible-plus-ultra";
 const CORE = "invincible-core";
 const BOOK_ARCHETYPES = { journal: "Compendium.invincible-core.core-book.JournalEntry.Rbx4P6GQT5EoFNUG", pageName: "Archetypes", pageId: "0FCrBQzpjPzPkxWi" };
 const LEVEL_WORDS = ["basic", "major", "massive", "monstrous"];

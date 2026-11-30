@@ -2,6 +2,7 @@
    main.mjs merges them into game.i18n.translations at runtime (the same approach as scripts/splash/lang.mjs), so settings names and
    game.i18n.localize / format work as usual. Setting names carry a "Challenges: " prefix because they share the Plus Ultra settings list.
    Wording follows the core rulebook: Challenge Rating (CR) and Time Limit (TL); a success lowers CR, CR 0 before TL runs out = overcome. */
+import { makeLang } from "../i18n/table.mjs";
 export const EN = {
   "INCH.Settings.Enabled.Name": "Challenges: show HUD",
   "INCH.Settings.Enabled.Hint": "Top-right panel listing the challenges (Challenge Rating and Time Limit) on the scene you are viewing.",
@@ -204,10 +205,4 @@ export const unitLabel = (unit) => { const u = UNITS.includes(unit) ? unit : DEF
 
 /* Local resolver: the HUD never depends on game.i18n having these keys (a missing merge once showed raw "INCH.REGION" keys; a key that is
    both a leaf and a parent, like INCH.CR and INCH.CR.Hint, also breaks expandObject). Language: game.i18n.lang, PL on top of EN. */
-let cacheLang = null, cache = EN;
-export function t(key, data) {
-  const lang = globalThis.game?.i18n?.lang ?? "en";
-  if (lang !== cacheLang) { cacheLang = lang; cache = lang === "pl" ? { ...EN, ...PL } : EN; }
-  const s = cache[key] ?? key;
-  return data ? s.replace(/\{(\w+)\}/g, (m, k) => (data[k] === undefined ? m : String(data[k]))) : s;
-}
+export const { t } = makeLang(EN, PL);

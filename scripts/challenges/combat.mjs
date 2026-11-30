@@ -24,8 +24,8 @@ import * as Camera from "./camera.mjs";
 import { t, unitOf, DEFAULT_UNIT } from "./lang.mjs";
 import { yzeWaiting } from "../yze.mjs";
 import { tacticsState } from "../tactics/source.mjs";
+import { MOD } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const LOG = `${MOD} (challenges combat) |`;
 export const COMBAT_KEY = "challengesCombatTime";
 const KEYS_FLAG = "challengeCharges";   // combat flag: the charged keys survive a reload / GM handover (the Map below is rebuilt from it)

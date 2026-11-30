@@ -17,8 +17,8 @@ import { describeActor } from "./import.mjs";
 import { bonusSum, warmBonuses } from "./bonuses.mjs";
 import { ROLLABLE, rerollRow, optsFor } from "./reroll.mjs";
 import { confirmDialog } from "./dialogs.mjs";
+import { MOD } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const { ApplicationV2 } = foundry.applications.api;
 const DRAFT_TTL = 7 * 864e5;
 const LIVE_THROTTLE = 700;

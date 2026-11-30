@@ -36,8 +36,8 @@ import * as Gate from "../tactics/ui/dicegate.mjs";                             
 import { holdById, BAR_HELD } from "../tactics/ui/wait-pure.mjs";
 import * as AutoSkip from "../tactics/ui/autoskip-pure.mjs";      // ANSA (UXC-1, FXP-6, FXN-1): the auto-skip tick, each user's own (kept in the user's layout by tactics/ui/main.mjs)
 import { besideFloating } from "../tactics/ui/layout-pure.mjs";                       // FXR (U185, FXQ-3): the strip keeps beside a popped-out chat, as the dock does                                         // U118: who sits in a vehicle
+import { MOD, esc } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const ID = "invincible-combat-bar";
 const LOG = `${MOD} (combat bar) |`;
 export const KEY = { enabled: "combatBarEnabled", size: "combatBarSize", res: "combatBarResources", players: "combatBarPlayers" };
@@ -77,7 +77,6 @@ const mk = (tag, cls, text) => {
 const anim = (el, frames, opts) => { try { return el?.animate?.(frames, { easing: EASE, ...opts }) ?? null; } catch { return null; } };
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
 const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const setText = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
 
 /* ---------- disposition ---------- */

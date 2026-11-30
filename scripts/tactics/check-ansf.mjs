@@ -1,6 +1,6 @@
 /* node scripts/tactics/check-ansf.mjs -- ANSF: the user's answers of 2026-11-12 (dev/combat-answers-2026-11-12.md) built. One block per
    answer; each pins the decision as the user worded it. Fights run through the REAL director, engine and view (testkit Table; the fake map
-   of check-kit-map for falls, fire and moves).
+   of fixture-kit-map for falls, fire and moves).
      A7 + SWEEP-6 + P8-1      «Wszystkie jak rekomendacja»: a stop on a rooftop is no fall; a carried one left in the air falls by itself
      INT-10                   «Wszystkie 4 zmiany»: another level of the same burning zone is no new entering of the fire
      A11 + P7-1 + SWEEP-R7    «Wszystkie 4 zmiany»: the chase obstacles and the way out of the dark are pushed; a fall and the vacuum not
@@ -13,7 +13,7 @@
      P7-12                    «Wszystkie 6 zmian»: the powers of the book's challenges are found by the compendium identifier
      P6-5                     «Wszystkie 6 zmian»: Luck Control as an interrupt works on the roll of the action it interrupted */
 import { Table, ok, eq, done } from "./testkit.mjs";
-import { MTable, CITY } from "./check-kit-map.mjs";
+import { MTable, CITY } from "./fixture-kit-map.mjs";
 import * as M from "./mods-pure.mjs";
 import * as P1 from "./economy-pure.mjs";
 import * as KP from "./kit-pure.mjs";

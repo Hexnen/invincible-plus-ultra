@@ -6,6 +6,7 @@
 import "./i18n/early-lang.mjs";   // FIRST: the client's language before the init hooks name the settings (see the file)
 import { isLabel } from "./i18n/sys-labels.mjs";
 import "./letters-api.mjs";   // LETR: the comic sound-effect lettering engine (scripts/letters/, shared with moinen-maps): api.letters()
+import { MOD as MODULE_ID } from "./util.mjs";
 
 const T0 = performance.now(); // shared clock: looping animations keep their phase when the system re-renders the whole sheet
 const LAST = new Map();       // `${uuid}:${kind}` -> last fill (0-100), so bars animate between values
@@ -13,7 +14,6 @@ const LAST = new Map();       // `${uuid}:${kind}` -> last fill (0-100), so bars
 const isSheet = (el) => !!el?.classList?.contains("invincible") && el.classList.contains("actor");
 const isCharacter = (el) => !el.classList.contains("challenge") && !el.classList.contains("vehicle");
 /* ---------- settings: blood, cracks, the wound flash and the bloody logo are experimental and off by default ---------- */
-const MODULE_ID = "invincible-plus-ultra";
 const LEGACY_ID = "invincible-sheet-plus";   // the id this module had before it became Plus Ultra: only read from (chat message flags), never written
 const EXPERIMENTAL = "experimental";
 

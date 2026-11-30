@@ -9,11 +9,11 @@
 import * as D from "./defs.mjs";
 import { t } from "./lang.mjs";
 import * as T from "./main.mjs";
+import { esc } from "../util.mjs";
 
 const { MOD } = D;
 let L = null;                       // the engine that runs on this page (set at every render)
 const tableEngine = () => D.engineMode(L) === "table";
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const isGM = () => !!game.user?.isGM;
 const fmt = (v, step) => { const n = Number(v); if (!Number.isFinite(n)) return String(v ?? ""); const d = String(step ?? 1).split(".")[1]?.length ?? 0; return n.toLocaleString(game.i18n?.lang || "en", { minimumFractionDigits: d, maximumFractionDigits: d }); };
 

@@ -5,7 +5,7 @@
    error all go through it, client/applications/ui/notifications.mjs) and drops ONLY a notice whose text is exactly one of those hand-over
    messages. The texts are built at call time from Hot Pan's own localization (game.i18n "hot-pan.*", as its Config.localize does), so a
    language change or an edited translation keeps matching. Everything else passes through untouched (same this, args and return value). */
-const MOD = "invincible-plus-ultra";
+import { MOD } from "./util.mjs";
 const HOTPAN = "hot-pan";
 const KEY = "hotpanQuiet";
 const FLAG = Symbol.for(`${MOD}.hotpanQuiet`);

@@ -11,8 +11,9 @@
             u?:user who threw, v?:1 (GM only), vu?:user who may see a GM-only fact too, ...numbers }
    Kinds: roll act rx hit dmg str stunt down crit ctr chal mv (see factsOfEvent / factOfRoll). mv (AWRD): a move the doer made itself,
    n = the zones it crossed (the engine's `move` event); the sums do not show it, the titles do (titles-pure.mjs "Mr Everywhere"). */
+import { MOD } from "../util.mjs";
 
-export const MOD = "invincible-plus-ultra";
+export { MOD };
 export const V = 1;
 export const SESSION_GAP = 4 * 3600 * 1000;          // STAT-6: four hours without a fact end a session
 export const PAGE_MAX = 500;                         // facts per journal page

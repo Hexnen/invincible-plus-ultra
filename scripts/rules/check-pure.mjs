@@ -6,7 +6,7 @@ import * as R from "./index.mjs";
 import { ok, eq, done } from "./testkit.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const files = fs.readdirSync(here).filter((f) => f.endsWith(".mjs") && !f.startsWith("check-") && f !== "testkit.mjs");
+const files = fs.readdirSync(here).filter((f) => f.endsWith(".mjs") && !/^(check|fixture)-/.test(f) && f !== "testkit.mjs");
 const FORBIDDEN = /\b(game|ui|canvas|foundry|Hooks|CONFIG|ChatMessage|Roll|fromUuid|fromUuidSync|window|document|globalThis)\s*[.(\[]/;
 for (const f of files) {
   const src = fs.readFileSync(path.join(here, f), "utf8");

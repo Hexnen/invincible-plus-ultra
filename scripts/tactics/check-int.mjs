@@ -7,7 +7,7 @@
    E  thrown straight up or down (the map's vertical chain): a roof in the way is the GM's word, open sky is not
    F  a blast (P5) treats a minion group and a vehicle as an attack (P4, P7) does */
 import { Table, ok, eq, done } from "./testkit.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as P1 from "./economy-pure.mjs";
 import * as M from "./mods-pure.mjs";
 import * as V from "./view-pure.mjs";

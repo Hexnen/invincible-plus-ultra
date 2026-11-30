@@ -25,7 +25,7 @@ async function evaluate() {
       import("./titles.mjs").then((m) => m.start(game.modules.get(MOD)?.api?.stats ?? {})).catch((e) => console.warn(`${MOD} | stats titles not started`, e));      // AWRD
     }
     const n = Capture.catchUp();
-    if (n) console.log(`${MOD} | stats: ${n} chat cards caught up`);
+    if (n) console.debug(`${MOD} | stats: ${n} chat cards caught up`);
   } catch (e) { console.warn(`${MOD} | stats capture not started`, e); }
 }
 

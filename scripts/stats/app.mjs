@@ -11,6 +11,7 @@ import { t } from "./lang.mjs";
 import { fightSection, collectedStrip } from "./titles-ui.mjs";
 import { radarFigure } from "./radar-ui.mjs";
 import * as SP from "./show-pure.mjs";      // POLS: the K/D in words, the fights by session
+import { esc } from "../util.mjs";
 
 const MOD = Store.MOD;
 const ID = "ipu-stats";
@@ -19,7 +20,6 @@ export const fightSections = [fightSection];      // AWRD: the titles of the fig
 let TL = null;      // the tactical strings (action, stunt and attribute names), loaded on first open
 const ui0 = { tab: "chars", period: "session", side: "h", sel: { chars: null, players: null, fights: null }, open: new Set(), more: new Set() };      // POLS (U227): the sessions opened, the sessions shown in full
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const h = (tag, attrs = {}, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) { if (v === null || v === undefined || v === false) continue; if (k === "class") el.className = v; else if (k === "text") el.textContent = v; else el.setAttribute(k, v === true ? "" : String(v)); }

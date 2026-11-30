@@ -12,8 +12,8 @@
    lists, the stats and the notes without any control. Drops arrive through sheet.mjs (_onDropItem / _onDropActor -> onDrop(event, data, ctx)).
    Module-level state (filter, drafts, open boxes, undo) survives the sheet's repaints; listeners are delegated once per panel element. */
 import * as P from "../pure.mjs";
+import { MOD } from "../../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const CTX = new WeakMap();                 // panel element -> latest ctx
 const BOUND = new WeakSet();               // panel elements with listeners
 const ROOTS = new Map();                   // team id -> panel element (for the undo timer)

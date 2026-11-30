@@ -23,8 +23,9 @@
    Only for the Polish language (other languages see the data as it is). The pure part (everything above `/* ---- Foundry`) runs in node. */
 import { NAMES_PL, PARAMS_PL } from "./item-names-pl.mjs";
 import { PACK_IDS, EMBEDDED_IDS } from "./item-ids.mjs";
+import { MOD } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra", SYSTEM = "invincible";
+const SYSTEM = "invincible";
 export const NAME_TYPES = Object.freeze(Object.keys(NAMES_PL));
 const ID_LEN = 16;
 
@@ -167,12 +168,6 @@ export function catalogName(type, name, id = null) {
 }
 /** Does `query` (lower case) find the entry by either of its names? For the search boxes of our own lists. */
 export const matchesName = (query, type, name, id = null) => { const q = String(query ?? "").trim().toLowerCase(); return !q || String(name ?? "").toLowerCase().includes(q) || catalogName(type, name, id).toLowerCase().includes(q); };
-/** For the checks: every (type, en, pl, ids) of the dictionary. */
-export function allEntries() {
-  const out = new Map();
-  for (const [id, e] of BY_ID) { const k = `${e.type}|${e.en}`; if (!out.has(k)) out.set(k, { ...e, ids: [] }); out.get(k).ids.push(id); }
-  return [...out.values()];
-}
 
 /* ------------------------------------------------------------------ Foundry: the templates we do not own */
 const rootOf = (html) => (html instanceof HTMLElement ? html : html?.[0] ?? null);

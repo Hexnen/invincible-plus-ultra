@@ -157,7 +157,7 @@ for (const [key, [e, p]] of Object.entries(MATCH_LABELS)) {
   ok(PLJ[key] === p, `sys-labels.mjs ${key}: Polish "${p}" = lang/pl.json "${PLJ[key]}"`);
 }
 // no script compares stored text with ONE localize() call of a key that the system writes into data
-const walkJs = (d, out = []) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walkJs(p, out); else if (/\.(mjs|js)$/.test(n) && !/^check-/.test(n)) out.push(p); } return out; };
+const walkJs = (d, out = []) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walkJs(p, out); else if (/\.(mjs|js)$/.test(n) && !/^(check|fixture)-/.test(n)) out.push(p); } return out; };
 for (const p of walkJs(join(ROOT, "scripts"))) {
   if (/[\\/]i18n[\\/]/.test(p)) continue;
   const src = readFileSync(p, "utf8");

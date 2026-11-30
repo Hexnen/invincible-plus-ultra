@@ -11,8 +11,8 @@
 import * as S from "../tactics/state-pure.mjs";
 import * as O from "../tactics/ops-pure.mjs";
 import { aboard, vehicleDisp } from "../tactics/source.mjs";
+import { MOD } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 export const VERSION = 1;
 const DISP = { SECRET: -2, HOSTILE: -1, NEUTRAL: 0, FRIENDLY: 1 };
 

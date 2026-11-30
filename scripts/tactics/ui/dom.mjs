@@ -10,6 +10,7 @@
 
 import { costMark, costMarkHtml, stressMark, stressMarkHtml, symMark, symMarkHtml, SYM_KINDS, legendHtml, markName, hasMarks, rich, plain } from "../../kit.mjs";
 import { numParts } from "../../stats/show-pure.mjs";      // POLS: the numbers of a title's line stand out (pure, no Foundry)
+import { esc } from "../../util.mjs";
 
 /* U93: THE MARKS IN A SENTENCE. A text of the model may hold a mark as a token ("[[dice:6]]", "[[stress:1]]": kit.mjs). `text` draws
    it (each mark names itself: its tooltip, role="img"); a tooltip written as a plain string and every aria-label say it in words. So
@@ -75,8 +76,6 @@ export function markOf(m, silent = false) {
   const t = document.createElement("template"); t.innerHTML = markHtml(m, silent ? null : m.name ?? true);
   return t.content.firstElementChild;
 }
-const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 /** S087: words for a data-tooltip (read as HTML by Foundry): each line escaped, one under the other */
 export const tipLines = (lines) => lines.map((l) => esc(plain(String(l ?? "")))).join("<br>");
 /** a tooltip of the model as HTML (Foundry cleans it again); names of items and characters are escaped here */

@@ -22,17 +22,17 @@
    If Dice So Nice is missing or its internals change, nothing is drawn and nothing throws (every body is wrapped and logs once). */
 import { t } from "./lang.mjs";
 import { svg } from "./art.mjs";
+import { MOD, warnOnce } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const SYSTEM = "invincible";
 const LOG = `${MOD} (dice effects) |`;
 const KEY = { enabled: "diceFxEnabled", strength: "diceFxStrength", sixes: "diceFxSixes", ones: "diceFxOnes", oneStyle: "diceFxOneStyle", onesPush: "diceFxOnesPushOnly" };
 const LAYER_ID = "isp-dice-fx";
 
-let started = false, warned = false;
+let started = false;
 const hookIds = [];
 const get = (key) => { try { return game.settings.get(MOD, key); } catch { return undefined; } };
-const once = (e) => { if (!warned) { warned = true; console.warn(LOG, "a failure here never affects the dice:", e); } };
+const once = warnOnce(LOG, "a failure here never affects the dice:");
 const strength = () => { const s = get(KEY.strength); return s === "off" || s === "bold" ? s : "subtle"; };
 const active = () => get(KEY.enabled) !== false && strength() !== "off";
 

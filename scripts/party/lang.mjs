@@ -3,6 +3,7 @@
    underneath, Polish on top. Setting names carry a "Party: " / "Drużyna: " prefix because they share the Plus Ultra settings list.
    Parity check: node scripts/party/check-lang.mjs */
 import { TERMS } from "../i18n/terms.mjs";
+import { makeLang } from "../i18n/table.mjs";
 export const EN = {
   "IPT.Settings.Display.Name": "Party: display",
   "IPT.Settings.Display.Hint": "The character cards at the bottom left (player characters that have a token on the scene you are viewing). Hidden: only a small tab. Peek: only the portraits stick out, hover one to slide its card all the way out. Full: every card is out.",
@@ -104,10 +105,4 @@ export const PL = {
 };
 
 /* Local resolver. Language: game.i18n.lang, PL on top of EN. A missing key shows the key (never throws). */
-let cacheLang = null, cache = EN;
-export function t(key, data) {
-  const lang = globalThis.game?.i18n?.lang ?? "en";
-  if (lang !== cacheLang) { cacheLang = lang; cache = lang === "pl" ? { ...EN, ...PL } : EN; }
-  const s = cache[key] ?? key;
-  return data ? s.replace(/\{(\w+)\}/g, (m, k) => (data[k] === undefined ? m : String(data[k]))) : s;
-}
+export const { t } = makeLang(EN, PL);

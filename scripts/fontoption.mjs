@@ -28,7 +28,7 @@
    at the patched Komikah files (mixed glyph styles for those letters, a documented fallback).
    ABSENT / UNREADABLE FILE. Komikah stays, one ui.notifications.warn (EN / PL) names the path relative to the module folder, the setting is
    not reset. The negative probe result is cached for the session; changing the setting counts as a retry (it clears the cache). */
-const MOD = "invincible-plus-ultra";
+import { MOD } from "./util.mjs";
 const KEY = "comicFont";
 const STYLE_ID = "isp-font-style";
 const LOG = `${MOD} (comic font) |`;

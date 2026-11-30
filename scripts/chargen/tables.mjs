@@ -22,8 +22,8 @@
    as TWO separate D6 picks of two different words, so the table is 1d6 and you roll it twice.
    Rolls use table.roll() only (never draw(): no chat message). Needs the Game Master (it unlocks the pack for the write and locks it again). */
 import { t } from "./tables-lang.mjs";
+import { MOD as MODULE_ID } from "../util.mjs";
 
-const MODULE_ID = "invincible-plus-ultra";
 const BOOK_PACK = "invincible-core.core-book";
 const TABLE_PACK = "invincible-plus-ultra.chargen-tables"; // declared in module.json (packs), filled at runtime by build(), gitignored
 const BOOK_JOURNAL_ID = "Rbx4P6GQT5EoFNUG"; // "2: Your Superhero"; pages are looked up by NAME first, by id as a fallback

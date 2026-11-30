@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Table, ok, eq, done } from "./testkit.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as P from "../stats/pure.mjs";
 import * as TP from "../stats/titles-pure.mjs";
 import * as M from "../stats/model.mjs";

@@ -9,6 +9,7 @@
      { id, name, subtitle, img, hidden, selected, cr, crMax, tl, tlMax, unit, crLabel, tlLabel, crHint, tlHint, canOpen, canPan, canDrag } */
 
 import { t, UNITS, DEFAULT_UNIT, unitName, unitLabel } from "./lang.mjs";
+import { esc } from "../util.mjs";
 
 const ID = "invincible-challenges";
 const L = (k) => t(k);
@@ -696,7 +697,6 @@ function paintCard(card, item, first) {
   else if (enteredWin) winFx(card);
 }
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 /* compact cards drop the subtitle and the labels: the card's tooltip carries them; the small sticker icon gets its word */
 function paintTip(card) {
   const { el, refs } = card, item = card.item;

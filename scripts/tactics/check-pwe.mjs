@@ -9,7 +9,7 @@ import * as FK from "./flows/kit.mjs";
 import * as Mv from "./movement-pure.mjs";
 import * as D from "./director-pure.mjs";
 import { EN, PL } from "./lang.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as Hz from "./flows/hazards.mjs";
 import { readFileSync } from "node:fs";
 const SA = readFileSync(new URL("./system-adapter.mjs", import.meta.url), "utf8");

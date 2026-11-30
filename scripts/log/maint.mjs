@@ -167,5 +167,3 @@ export async function importLog(text, opts = {}) {
   for (const it of pv.items) Store.emitChange({ actorId: it.targetId, op: "import", ids: [] });
   return out;
 }
-
-export const _tests = { find, targetFor };

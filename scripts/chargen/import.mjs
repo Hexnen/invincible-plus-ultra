@@ -9,8 +9,8 @@
    - values come from actor._source (no effect bonuses: Renowned, Windfall ... are transfer effects and stay out). */
 import { createState } from "./state.mjs";
 import { ATTRS, isRank, DEFAULT_RANK } from "./rules.mjs";
+import { MOD as MODULE_ID } from "../util.mjs";
 
-const MODULE_ID = "invincible-plus-ultra";
 const LEVELS = ["basic", "major", "massive", "monstrous"];
 const WIPE_TYPES = ["powerSource", "power", "boost", "limit", "talent", "drawback"];
 const TEXTS = ["occupation", "personality", "drive", "flaw", "relationships", "team", "teamBase", "role", "civilianName", "appearance"];

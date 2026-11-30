@@ -1,5 +1,6 @@
 /* Comic slash transition strings (IPS.*), embedded because Foundry reads a module's language list only when the server starts.
    Same approach as the party cards: flat keys, English underneath, Polish on top, local t(). Parity check: node scripts/slash/check-lang.mjs */
+import { makeLang } from "../i18n/table.mjs";
 export const EN = {
   "IPS.Type.Top": "Comic slash: from the top",
   "IPS.Type.Bottom": "Comic slash: from the bottom",
@@ -49,10 +50,4 @@ export const PL = {
 };
 
 /* Local resolver. Language: game.i18n.lang, PL on top of EN. A missing key shows the key (never throws). */
-let cacheLang = null, cache = EN;
-export function t(key, data) {
-  const lang = globalThis.game?.i18n?.lang ?? "en";
-  if (lang !== cacheLang) { cacheLang = lang; cache = lang === "pl" ? { ...EN, ...PL } : EN; }
-  const s = cache[key] ?? key;
-  return data ? s.replace(/\{(\w+)\}/g, (m, k) => (data[k] === undefined ? m : String(data[k]))) : s;
-}
+export const { t } = makeLang(EN, PL);

@@ -1,5 +1,5 @@
 /* node scripts/tactics/check-fxk2.mjs -- FXK2: live fight 2 (FF7) findings and FXG2's leftover (dev/combat-defects.md, combat-usability.md).
-   Fights run through the REAL director, engine and round driver (testkit Table; the fake map of check-kit-map), and the answers through
+   Fights run through the REAL director, engine and round driver (testkit Table; the fake map of fixture-kit-map), and the answers through
    the relay's own envelope (relay-pure.wireEnv), as a player's client gets them.
      D210   a refusal code of the director or the round driver reached the player as "internal" (the relay let only listed codes through):
             the glider's "must glide" with its gmMayAllow; the class: every code a machine can answer is listed, worded in both languages
@@ -14,7 +14,7 @@
             stay refused (FXC2-R1, ANSE-R1), so with nothing left no card is right. Luck Control on one's own injury while broken: none
             [B2707] (ruling FXK2-R2), another holder still is asked. */
 import { Table, ok, eq, done } from "./testkit.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as O from "./ops-pure.mjs";
 import * as R from "./relay-pure.mjs";
 import * as E from "./engine-pure.mjs";
@@ -24,7 +24,7 @@ import * as UM from "./ui/model-pure.mjs";
 import * as FK from "./flows/kit.mjs";
 import { whyOf } from "./ui/feedback-pure.mjs";
 import { EN, PL, t, tIn, errText } from "./lang.mjs";
-import { REAL } from "./check-pwb-items.mjs";
+import { REAL } from "./fixture-pwb-items.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { fnSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
@@ -61,7 +61,7 @@ const give = (T, cid, items) => { const c = T.c[cid]; c.kit = K.build({ items, a
 }
 /* the class: every top-level refusal of the sources is let through and worded */
 {
-  const files = [...readdirSync(dir).filter((f) => f.endsWith(".mjs") && !f.startsWith("check-") && !f.startsWith("lang") && f !== "testkit.mjs"), ...readdirSync(join(dir, "ui")).filter((f) => f.endsWith(".mjs")).map((f) => `ui/${f}`)];
+  const files = [...readdirSync(dir).filter((f) => f.endsWith(".mjs") && !/^(check|fixture)-/.test(f) && !f.startsWith("lang") && f !== "testkit.mjs"), ...readdirSync(join(dir, "ui")).filter((f) => f.endsWith(".mjs")).map((f) => `ui/${f}`)];
   const codes = new Map(), add = (c, f) => { if (!codes.has(c)) codes.set(c, new Set()); codes.get(c).add(f); };
   for (const f of files) {
     const src = readFileSync(join(dir, f), "utf8");

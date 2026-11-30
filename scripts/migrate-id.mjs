@@ -8,9 +8,9 @@
    Order: this runs BEFORE the splash's copy of the standalone "invincible-splash" values (splash/main.mjs awaits it), whose copy skips
    every key that already holds a non-default value; so the (newer) Sheet Plus values win over the standalone ones. */
 import { coerce } from './splash/migrate.mjs';
+import { MOD } from "./util.mjs";
 
 const OLD = 'invincible-sheet-plus';
-const MOD = 'invincible-plus-ultra';
 const LOG = `${MOD} |`;
 export const CLIENT_KEYS = ['experimental', 'inlineStunts',
   'splashEnabled', 'splashOthers', 'splashPlacement', 'splashScale', 'splashHold', 'splashEffects', 'splashMotion', 'splashFullscreen', 'splashFullFrom', 'splashDebug', 'splashChat',

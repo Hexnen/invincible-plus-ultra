@@ -1,5 +1,5 @@
 /* Answers of the REAL zones code of moinen-maps (scripts/zones/places.mjs: range and routeLength) for every pair of PLACES of
-   check-places-world.mjs, frozen so that check-all needs no other tree. Written by: node scripts/rules/check-parity-live.mjs --golden
+   fixture-places-world.mjs, frozen so that check-all needs no other tree. Written by: node scripts/rules/check-parity-live.mjs --golden
    (tree C:/mmwt-tactics, branch tactics-zones, commit 5646c65 plus the working copy of 2026-11-10; air written again at commit
    6c76d5a, after the user's answer A14 on flyers and blocked borders). One base-36 character per pair,
    row by row; "-" = null (no range / no way). range and levels: the total and the vertical part of range(a, b); walk, air, through:

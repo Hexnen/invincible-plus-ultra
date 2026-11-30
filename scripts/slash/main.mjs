@@ -24,8 +24,8 @@
    World setting "Comic slash: default scene transition" (GM): a scene whose own transition is None uses it (set in memory on canvasInit only).
    Test hook: game.modules.get("invincible-plus-ultra").api.slash.preview("top" | "bottom" | "right" | "random", { progress, duration }). */
 import { t } from "./lang.mjs";
+import { MOD } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const LOG = `${MOD} (slash) |`;
 export const KEY = { dflt: "slashDefault", calm: "slashCalm" };
 const WATCHDOG_MS = 2500;
@@ -543,7 +543,7 @@ export function start(phases = {}) {
         if (mod) mod.api = { ...(mod.api ?? {}), slash: { preview, clear, stop } };
         try { register(); } catch (e) { console.warn(LOG, "register", e); }   // idempotent
         wrapRun();
-        console.log(`${LOG} ready`);
+        console.debug(`${LOG} ready`);
       });
     } catch (e) { console.warn(LOG, "start failed", e); }
   });

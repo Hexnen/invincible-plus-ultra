@@ -18,7 +18,7 @@ const read = (f) => fs.readFileSync(path.join(here, f), "utf8").replace(/\r\n/g,
 const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
 const sub = (d) => fs.readdirSync(path.join(here, d)).filter((f) => f.endsWith(".mjs")).map((f) => `${d}/${f}`);
 const all = [...fs.readdirSync(here).filter((f) => f.endsWith(".mjs")), ...sub("flows"), ...sub("ui")];
-const code = all.filter((f) => !f.startsWith("check-"));
+const code = all.filter((f) => !/^(check|fixture)-/.test(f));
 const PURE = code.filter((f) => /-pure\.mjs$/.test(f) || f.startsWith("flows/") || f === "source.mjs");
 /* the designed surfaces (the action dock and the GM desk): DOM builders and their wiring. Not thin by nature, so they are not under the
    cap of the Foundry-facing files; they hold no rule (checked below) and their logic is ui/model-pure.mjs, which is under the pure rules. */

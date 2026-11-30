@@ -11,8 +11,8 @@
    it overridden: when LockView is active and the viewed scene has lockPan / lockZoom set, the players are left alone (GM-only glide).
    Only the GM client that made the change runs it (userId check), at most once per COOLDOWN, bursts are coalesced into one shot (the strongest
    event wins), everything is try / catch: a failing camera never touches the HUD. ez-glide (smooth wheel zoom) has no API and needs nothing. */
+import { MOD } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 export const CAMERA_KEY = "challengesCamera";   // "off" | "lifecycle" (enter / leave only) | "all" (also progress and time changes)
 const COOLDOWN = 8000;     // ms between two shots (from the start of one)
 const SETTLE = 250;        // ms: a burst of events becomes one shot

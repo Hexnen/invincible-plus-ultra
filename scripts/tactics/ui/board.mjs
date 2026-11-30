@@ -16,11 +16,11 @@ import * as BP from "./board-pure.mjs";
 import { faOf } from "./dom.mjs";
 import { policyReq } from "../desk-pure.mjs";
 import { tIn } from "../lang.mjs";
+import { MOD as MOD_ID } from "../../util.mjs";
 
 const LOG = "invincible-plus-ultra (tactics board) |";
 const DONE = { armed: null, mode: null, to: null, ask: null, why: "", targets: [], tokens: [], text: "", amend: null, weapon: null, opts: {} };
 const HZ_ID = "ipu.hz";
-const MOD_ID = "invincible-plus-ultra";
 const ARM = { mode: null, tokens: [], text: "", amend: null, endArmed: false, weapon: null, opts: {}, peek: true };
 let H = null;                 // main.mjs: { t, set(patch), send(req, after), press(fk), notify(kind, text), refresh(), request(req), bar(cid), dock(), showToken(cid) }
 let started = false, on = false, last = null, shown = {};

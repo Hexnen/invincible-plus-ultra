@@ -11,8 +11,9 @@
    An OLDER engine copy (before 1.9.16, no L.setTable) can still win on a page in a broken install (UNMIRROR-1): its preferences are then
    each screen's own; the window shows them read-only with a note and writes nothing (engineMode). */
 import { TABLE as LETR, TABLE_OBJECT } from "../letters/prefs.mjs";
+import { MOD } from "../util.mjs";
 
-export const MOD = "invincible-plus-ultra";
+export { MOD };
 export const NS = "moinen-letters";
 export const MIGRATED_KEY = "tableMigrated";      // world Number: the version of this package's migration the world has run
 /* 1 = GMALL (the GM's own client values became the table's), 2 = UNMIRROR (the engine holds the lettering table; our old copy is carried),

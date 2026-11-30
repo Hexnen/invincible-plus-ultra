@@ -7,7 +7,7 @@
 //      way, the state of the table from a player's view (no mark, no line for what that view withholds), warnings, the menus
 //   D. the keyboard: Tab walks the targets in reach
 import { Table, ok, eq, done } from "./testkit.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as V from "./view-pure.mjs";
 import * as D from "./desk-pure.mjs";
 import * as P1 from "./economy-pure.mjs";

@@ -107,7 +107,6 @@ export function setBounds(top, bottom, left = 0) {
 export const minNeed = () => Math.ceil((HANDLE + cards.size * H.compact + Math.max(0, cards.size - 1) * G.compact) * scale);
 export const box = () => (root?.isConnected ? root.getBoundingClientRect() : null);
 export const isOpen = () => !!root?.isConnected;
-export const stateName = () => display;
 export const nextState = (d = display) => MODES[(MODES.indexOf(d) + 1) % MODES.length];
 
 function paintDisplay() {
@@ -473,7 +472,6 @@ function flipPlay(first) {
 }
 
 /* ---------- public: render ---------- */
-export function selectionOf() { return [...cards.values()].filter((c) => c.el.hasAttribute("data-sel")).map((c) => c.item?.id); }
 export function setSelection(tokenIds) {
   for (const c of cards.values()) {
     const on = !!c.item && c.item.tokenIds.some((id) => tokenIds.has(id));

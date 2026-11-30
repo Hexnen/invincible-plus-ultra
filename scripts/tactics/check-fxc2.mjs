@@ -1,5 +1,5 @@
 /* node scripts/tactics/check-fxc2.mjs -- FXC2: the six defects of bug hunt 5 (dev/combat-defects.md, D197-D202) and its five suspicions.
-   Fights run through the REAL director, engine and view (testkit Table; the fake map of check-kit-map for moves, carries and gliders).
+   Fights run through the REAL director, engine and view (testkit Table; the fake map of fixture-kit-map for moves, carries and gliders).
      D197  a chase that ends "escaped" takes the fleeing NPCs out as the roster's own leave (removeOne, D46): what hung on them ends; undo restores
      D198  Untouchable Speed / Quick Teleport are a move: not taken while held, snared (also Immobilize Only) or trapped (PWB-R4, ANSE-R1)
      D199  Life Leech [B1937]: Mass Healing goes; Cleansing Healing and Miraculous Recovery stay on the user alone (PWE-R7)
@@ -9,7 +9,7 @@
    Suspicions: S1 drops of a power's boosts, both links and a renamed power, and the part instance of a moveAway answer; S2 Immobilize Only and
    Save Bystanders; S3 Mind Control's inserted turn with a lost turn, surprise and the end of the turn; S4 the "stranger" gate (P8f-1). */
 import { Table, ok, eq, done } from "./testkit.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as M from "./mods-pure.mjs";
 import * as O from "./ops-pure.mjs";
 import * as P1 from "./economy-pure.mjs";
@@ -17,7 +17,7 @@ import * as K from "./kit-pure.mjs";
 import * as Sys from "./system-adapter.mjs";
 import * as UM from "./ui/model-pure.mjs";
 import { tIn } from "./lang.mjs";
-import { REAL } from "./check-pwb-items.mjs";
+import { REAL } from "./fixture-pwb-items.mjs";
 
 const code = (env) => env?.error?.code ?? (env?.ok ? "ok" : "?");
 const why = (env) => env?.error?.params?.reason ?? null;

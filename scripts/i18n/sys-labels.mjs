@@ -63,8 +63,3 @@ export function hasLabelWord(text, key) {
     return !!esc && new RegExp(`(^|[^\\p{L}\\p{N}])${esc}($|[^\\p{L}\\p{N}])`, "u").test(f);
   });
 }
-/** What this client shows for the key (the table's English when the key is unknown here). */
-export function labelNow(key) {
-  try { const i18n = globalThis.game?.i18n; if (i18n?.has?.(key)) return i18n.localize(key); } catch { /* fall through */ }
-  return MATCH_LABELS[key]?.[0] ?? key;
-}

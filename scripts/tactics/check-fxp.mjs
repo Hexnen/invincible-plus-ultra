@@ -146,7 +146,7 @@ async function slain(answer, o = {}) {
 
 /* ================================================================== U181 + D165 on the map: an NPC's knockback throws a passenger out */
 {
-  const { MTable } = await import("./check-kit-map.mjs");
+  const { MTable } = await import("./fixture-kit-map.mjs");
   const pass = async (T) => { for (const p of T.prompts("reaction")) await T.req(p.to === "gm" ? "gm" : p.to.users[0], { op: p.to === "gm" ? "answerFor" : "answer", prompt: p.id, value: "pass" }); };
   const mk = () => { const T = new MTable(); T.hero("E", "p3", { name: "Eve", health: 9 }).hero("H1", "p2", { name: "Kid" }).npc("N1", { name: "Imm", attrs: { strength: 2 }, health: 9 }).add("V", { name: "Van", kind: "vehicle", vehicle: { type: "ground", speed: 3, maneuver: 0, passengers: 3 } });
     T.put("E", "z2").put("H1", "z2").put("N1", "z2").put("V", "z2"); T.order(["N1", "E", "H1"]);
@@ -292,7 +292,7 @@ async function slain(answer, o = {}) {
 
 /* ================================================================== U183: what a charge takes is on the bar before the click */
 {
-  const { MTable } = await import("./check-kit-map.mjs");
+  const { MTable } = await import("./fixture-kit-map.mjs");
   const T = new MTable(); T.hero("H1", "p1", { name: "Omni", attrs: { strength: 6 } }).npc("N1", { name: "Doc", health: 9 }); T.put("H1", "z1").put("N1", "z3"); T.order(["H1", "N1"]);
   const cx = { c: (id) => T.c[id] ?? null, online: () => true, P1 };
   const charge = () => D.barModel(T.state, "H1", cx).actions.find((x) => x.id === "charge");

@@ -30,8 +30,8 @@ import { yzeOn, yzeWaiting, yzeMode, actorOf, toggleActionMark } from "../yze.mj
 import { pickCombat, groupsFor, waitingOf, actionsOn } from "../party/actions.mjs";
 import { tacticsState } from "../tactics/source.mjs";   // tactical combat: the module's own initiative and action ledger (scripts/tactics/)
 import { afterSpectacle, uiVolume } from "../combat/spectacle-gate.mjs";   // "YOUR TURN" waits for the end of Talking Heads' VS screen
+import { MOD } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const SYSTEM = "invincible";
 const LOG = `${MOD} (turn) |`;
 const KEY = { message: "turnMessage", tray: "turnTray", confirm: "turnConfirm", askAll: "turnAskAll", gm: "turnGm", sound: "turnSound", playersEnd: "turnPlayersEnd" };
@@ -396,7 +396,7 @@ function onReady() {
     const mod = game.modules.get(MOD);
     if (mod) mod.api = { ...(mod.api ?? {}), turn: { preview, refresh, stop } };
     refresh();
-    console.log(`${LOG} ready`);
+    console.debug(`${LOG} ready`);
   } catch (e) { console.warn(LOG, "ready failed", e); }
 }
 

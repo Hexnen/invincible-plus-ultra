@@ -1,10 +1,10 @@
 /* node scripts/tactics/check-attacks.mjs -- package P4: every attack rule through the REAL director, engine, ledger and journal.
    Without a map (testkit Table): wrecking a zone, full auto, area attacks, Bang Heads and Trick Shot with their extra opponents, Disarm,
    minion groups, NPCs at 0 Health and who may push, the grapple in full, the journal's language marks.
-   With the fake map (check-kit-map MTable): the charge with its approach, Slam along the charge's route, Knockback with the attacker's
+   With the fake map (fixture-kit-map MTable): the charge with its approach, Slam along the charge's route, Knockback with the attacker's
    direction and the barrier it meets, a huge attacker reaching an elevated target. */
 import { Table, ok, eq, done } from "./testkit.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import { stunts as RS, zones as RZ, movement as RM } from "../rules/index.mjs";
 import * as P1 from "./economy-pure.mjs";
 import * as M from "./mods-pure.mjs";

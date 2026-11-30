@@ -14,8 +14,8 @@ import { t, UNITS, DEFAULT_UNIT, unitOf, unitLabel } from "./lang.mjs";
 import * as Gate from "../tactics/ui/dicegate.mjs";      // ANSC: the rating and the time wait for the 3D dice of a tactical roll
 import { holdById, HUD_HELD } from "../tactics/ui/wait-pure.mjs";
 import { tacticsState } from "../tactics/source.mjs";
+import { MOD } from "../util.mjs";
 
-const MOD = "invincible-plus-ultra";
 const SYSTEM = "invincible";
 const LOG = `${MOD} (challenges) |`;
 const KEY = { enabled: "challengesEnabled", scale: "challengesScale", collapsed: "challengesCollapsed", visible: "challengesVisible", compact: "challengesCompact" };
@@ -387,7 +387,7 @@ function onReady() {
   const mod = game.modules.get(MOD);
   if (mod) mod.api = { ...(mod.api ?? {}), challenges: { refresh: () => schedule(true), clear: () => HUD.destroy(), focus: Camera.focus } };
   if (canvas?.scene) { down = false; schedule(true); }   // the canvas may already be drawn by the time this runs
-  console.log(`${LOG} ready`);
+  console.debug(`${LOG} ready`);
 }
 
 /* ---------- start (called from module.js)

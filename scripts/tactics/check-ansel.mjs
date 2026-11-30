@@ -5,7 +5,7 @@
      PW030   two dice that give the same injury (seen live: 13 on both) asked the holder to pick between equal answers: no card now
      A17     the wreck switch promised bonus dice; a zone with no terrain set gives none: the tip says the terrain may add dice */
 import { Table, ok, eq, done } from "./testkit.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as D from "./desk-pure.mjs";
 import * as V from "./view-pure.mjs";
 import * as P1 from "./economy-pure.mjs";

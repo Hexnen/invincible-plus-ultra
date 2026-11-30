@@ -1,6 +1,7 @@
 /* Player turn strings (ITN.*), embedded like the combat banners' (scripts/combat/lang.mjs): Foundry reads a module's language list only when
    the server starts, so t() reads these tables directly (no game.i18n merge). Flat keys, English underneath, Polish on top. Settings names
    carry a "Turn: " / "Tura: " prefix because they share the Plus Ultra settings list. */
+import { makeLang } from "../i18n/table.mjs";
 export const EN = {
   "ITN.Settings.Message.Name": "Turn: your-turn message",
   "ITN.Settings.Message.Hint": "When your character's turn starts, a message appears in the middle of the screen.",
@@ -114,10 +115,4 @@ export const PL = {
 };
 
 /* Local resolver. Language: game.i18n.lang, PL on top of EN. A missing key shows the key (never throws). */
-let cacheLang = null, cache = EN;
-export function t(key, data) {
-  const lang = globalThis.game?.i18n?.lang ?? "en";
-  if (lang !== cacheLang) { cacheLang = lang; cache = lang === "pl" ? { ...EN, ...PL } : EN; }
-  const s = cache[key] ?? key;
-  return data ? s.replace(/\{(\w+)\}/g, (m, k) => (data[k] === undefined ? m : String(data[k]))) : s;
-}
+export const { t } = makeLang(EN, PL);

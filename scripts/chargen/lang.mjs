@@ -5,6 +5,7 @@
    Rule messages: one IPC.Rule.<code> string per issue code of rules.mjs (params in the issue).
    Parity check: node scripts/chargen/check-lang.mjs */
 import { TERMS } from "../i18n/terms.mjs";
+import { makeLang } from "../i18n/table.mjs";
 export const EN = {
   /* settings */
   "IPC.Settings.Button.Name": "Character generator: header button",
@@ -72,7 +73,6 @@ export const EN = {
   "IPC.Step.review.Label": "Review",
   "IPC.Step.review.Title": "Review and apply",
   "IPC.Step.review.Hint": "Check the hero, see exactly what changes on the sheet, then apply.",
-  "IPC.Placeholder.Note": "The controls of this step are built in a later phase. This is the current value of every field, so you can already walk the whole wizard.",
 
   /* footer */
   "IPC.Footer.Undo": "Undo",
@@ -1088,7 +1088,6 @@ export const PL = {
   "IPC.Step.review.Label": "Przegląd",
   "IPC.Step.review.Title": "Podsumowanie i zastosowanie",
   "IPC.Step.review.Hint": "Sprawdź bohatera, zobacz dokładnie, co zmieni się na karcie, a potem zastosuj.",
-  "IPC.Placeholder.Note": "Kontrolki tego kroku powstaną w późniejszej fazie. Poniżej jest bieżąca wartość każdego pola, więc cały kreator można już przejść.",
 
   "IPC.Footer.Undo": "Cofnij",
   "IPC.Footer.Redo": "Ponów",
@@ -2116,10 +2115,4 @@ Object.assign(PL, {
 });
 
 /* Local resolver. Language: game.i18n.lang, PL on top of EN. A missing key shows the key (never throws). */
-let cacheLang = null, cache = EN;
-export function t(key, data) {
-  const lang = globalThis.game?.i18n?.lang ?? "en";
-  if (lang !== cacheLang) { cacheLang = lang; cache = lang === "pl" ? { ...EN, ...PL } : EN; }
-  const s = cache[key] ?? key;
-  return data ? s.replace(/\{(\w+)\}/g, (m, k) => (data[k] === undefined ? m : String(data[k]))) : s;
-}
+export const { t } = makeLang(EN, PL);

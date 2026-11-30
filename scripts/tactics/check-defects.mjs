@@ -3,11 +3,11 @@
 import { ok, eqc as eq, done, Table } from "./testkit.mjs";
 import * as M from "./mods-pure.mjs";
 import * as P1 from "./economy-pure.mjs";
-import { MTable } from "./check-kit-map.mjs";
+import { MTable } from "./fixture-kit-map.mjs";
 import * as Relay from "./relay-pure.mjs";
 import * as Kit from "./kit-pure.mjs";
 import { LEVELS } from "./kitdata-pure.mjs";
-import { NAMES } from "./check-kit-names.mjs";
+import { NAMES } from "./fixture-kit-names.mjs";
 import * as Eng from "./engine-pure.mjs";
 import * as Desk from "./desk-pure.mjs";
 import * as View from "./view-pure.mjs";

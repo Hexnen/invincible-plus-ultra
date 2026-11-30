@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
-import { MTable } from "../tactics/check-kit-map.mjs";
+import { MTable } from "../tactics/fixture-kit-map.mjs";
 let n = 0, f = 0;
 const ck = (name, c) => { n++; if (!c) { f++; console.log("FAIL", name); } };
 const src = readSource(fileURLToPath(new URL("../tactics/engine-pure.mjs", import.meta.url)));

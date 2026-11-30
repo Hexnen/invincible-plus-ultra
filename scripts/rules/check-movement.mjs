@@ -1,7 +1,7 @@
 // node scripts/rules/check-movement.mjs -- the cost of a move: zones per action, the stress option, conditions that make it a full action.
 import * as M from "./movement.mjs";
 import * as Z from "./zones.mjs";
-import { WORLD } from "./check-places-world.mjs";
+import { WORLD } from "./fixture-places-world.mjs";
 import { ok, eq, throws, done } from "./testkit.mjs";
 
 const P = M.moveProfile;

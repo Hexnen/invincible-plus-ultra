@@ -1,7 +1,7 @@
 /* Tactical combat: the EFFECT LINE of every power, boost, limit and talent the abilities list knows (kitdata-pure.mjs ROWS), English and
    Polish: one or two sentences on what it does, in the pattern of the stunt tooltips (U67). Our own wording of the mechanical effect,
    never the book's passage; numbers are those of the basic level, "rośnie z poziomem" says that higher levels raise them.
-   Keyed by the row's key (kit-pure.mjs `norm(name)`): ITAC.kit.fx.<key>. lang.mjs merges both tables; check-kit-names / check-names
+   Keyed by the row's key (kit-pure.mjs `norm(name)`): ITAC.kit.fx.<key>. lang.mjs merges both tables; fixture-kit-names / check-names
    fail when a listed row has no line. */
 const FX = {
   /* ---------------------------------------------------------------- attack powers */

@@ -38,9 +38,9 @@ node scripts/rules/check-all.mjs
 runs every check in one process and exits 1 on any failure. Each file also runs alone (`node scripts/rules/check-zones.mjs`).
 `check-pure.mjs` guards the purity rules above.
 
-`check-places.mjs` holds the place model. Its world (`check-places-world.mjs`: six zones with floors, rooftops, a wrecked building and
+`check-places.mjs` holds the place model. Its world (`fixture-places-world.mjs`: six zones with floors, rooftops, a wrecked building and
 every kind of border; 46 places) is asked for range and for routes (walk, air, through) between every pair of places, 2116 pairs, and the
-answers must equal `check-places-golden.mjs`: the answers of the real zones code of the map module on the same world, frozen.
+answers must equal `fixture-places-golden.mjs`: the answers of the real zones code of the map module on the same world, frozen.
 
 ```
 node scripts/rules/check-parity-live.mjs [path of the moinen-maps tree]
