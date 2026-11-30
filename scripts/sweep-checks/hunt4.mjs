@@ -1,9 +1,10 @@
 // node scripts/sweep-checks/hunt4.mjs -- bug hunt round 4 (2026-11-29): the lead tab of the tactical executor, the relayed chat summary claim,
 // the statistics writer losing a race, and source checks of the Foundry-facing fixes (splash seats, damage undo, dice marks, gore, chargen clock).
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 let n = 0, bad = 0;
 const ok = (c, m) => { n++; if (!c) { bad++; console.error("FAIL", m); } };
-const rd = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const rd = (f) => readSource(new URL(`../${f}`, import.meta.url));
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 /* ---- tactics: one lead tab per combat (store.mjs claim / takeLead / isLead) ---- */

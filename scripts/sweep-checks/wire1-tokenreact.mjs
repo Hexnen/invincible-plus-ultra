@@ -1,4 +1,5 @@
 import "../tokenreact/impact-node-prime.mjs";      // CALLERS2: the vendored engine's impact table for pure.mjs (on a page: the running engine's L.impact)
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 // node scripts/sweep-checks/wire1-tokenreact.mjs  (WIRE1: impact frames, the engine's L.impact, wired into the token reactions).
 // The harness is fxlt2-flow's fake Foundry; the engine is a recording stand-in that also records L.impact.play. Every check here fails on
 // tactics @ 3a7701d (nothing called L.impact there). What is pinned (the owner, 2026-11-13/14): one impact per moment, at the instant the
@@ -251,7 +252,7 @@ const reset = () => { user.isGM = true; reducedOS = false; toks.splice(0); };
 }
 
 /* ---- the source: L.impact is called (it was not before WIRE1) and never in a loop or on a timer of its own */
-{ const src = (await import("node:fs")).readFileSync(new URL("../tokenreact/main.mjs", import.meta.url), "utf8");
+{ const src = readSource(new URL("../tokenreact/main.mjs", import.meta.url));
   ck("main.mjs calls the engine's impact frames", /I\.play\(spec\)/.test(src) && /L\?\.impact/.test(src));
   ck("... never on an interval", !/setInterval\([^)]*impact/i.test(src));
 }

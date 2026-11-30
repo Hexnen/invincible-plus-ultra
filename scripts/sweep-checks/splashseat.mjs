@@ -19,6 +19,7 @@
 //   W  main.mjs: the list is sent before the dice report, the layout made ahead waits for the lists, the late stress line uses the roll's.
 // Fails on tactics-integrated-161 (no exchange: S1 differs in 10 of 28); passes after.
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import * as Lib from "./lib/splash-seat.mjs";
@@ -154,7 +155,7 @@ else {
 
 /* ---- W: the wiring (main.mjs) ---- */
 {
-  const src = readFileSync(join(here, "..", "splash", "main.mjs"), "utf8"), stage = readFileSync(join(here, "..", "splash", "stage.mjs"), "utf8");
+  const src = readSource(join(here, "..", "splash", "main.mjs")), stage = readSource(join(here, "..", "splash", "stage.mjs"));
   ok(/if \(!p\) \{\s*shareSeat\(message\);[^\n]*\n\s*p = \(document\.visibilityState === 'hidden' \? Promise\.resolve\(\) : waitDice\(message\)\)/.test(src), "W1 a seat sends its list before its dice report (settled() begins with it)");
   ok(/msg\?\.k === SHARE_K\) Share\.note\(msg\.id, msg\.u, msg\.r\)/.test(src), "W2 a list heard on the socket is kept (validated by Share.note)");
   ok(/Share\.wait\(id, seatsFor\(message\), SHARE_WAIT_MS[^\n]*\.then\(\(\) => prepareAhead\(message, rd, 'idle'\)/.test(src), "W3 the layout made ahead waits for the seats' lists");

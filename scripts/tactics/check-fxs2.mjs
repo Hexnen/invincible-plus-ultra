@@ -10,6 +10,7 @@
            band fits their rows so the desk under it is taller; the comic splash keeps off the open desk
      U235  the fight's end card is not part of the top inset (the VRAM meter's spot) */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done, Table } from "./testkit.mjs";
 import * as V from "./view-pure.mjs";
 import * as D from "./desk-pure.mjs";
@@ -22,7 +23,7 @@ import * as FB from "./ui/feedback-pure.mjs";
 import { tIn, EN, PL } from "./lang.mjs";
 
 const here = new URL(".", import.meta.url);
-const src = (p) => readFileSync(new URL(p, here), "utf8");
+const src = (p) => readSource(new URL(p, here));
 const tr = (l) => (k, p = {}, f) => tIn(l, k, p, f);
 const code = (env) => env?.error?.code ?? (env?.ok ? "ok" : "?");
 const hiddenOf = (T) => Object.keys(T.c).filter((id) => T.c[id].hidden);

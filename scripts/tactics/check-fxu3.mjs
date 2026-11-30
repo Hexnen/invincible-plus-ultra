@@ -5,6 +5,7 @@
 //   U207 a player's reload in mid-fight: the own unit's first frame stays due until it reaches the map; a first-use hint counts as seen
 //        once shown (a reload does not bring it back)
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eqc as eq, done, seeded } from "./testkit.mjs";
 import * as O from "./ops-pure.mjs";
 import { EN, PL, t as say } from "./lang.mjs";
@@ -12,7 +13,7 @@ import * as UI from "./ui/model-pure.mjs";
 import * as Desk from "./desk-pure.mjs";
 import * as CP from "./ui/camera-pure.mjs";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel) => readSource(new URL(rel, import.meta.url));
 const t = (k, prm, fb) => say(k, prm, fb);
 const names = { H1: "Omni-Man", N1: "Thug", N2: "Rat", N3: "Bat" };
 const facts = { c: (id) => (names[id] ? { name: names[id] } : null) };

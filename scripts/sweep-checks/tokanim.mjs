@@ -6,6 +6,7 @@
 // and a lost frame all clean up; nothing listens while nothing plays; the privacy rule (the kind and amount this seat letters) is pinned in
 // the caller; many tokens at once stay cheap. Fails on tactics @ 00955a8 (no scripts/tokenanim/).
 import { readFileSync, existsSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 let n = 0, f = 0;
@@ -228,7 +229,7 @@ ck("settings registered: world on, world events, world motion", values["invincib
 }
 /* the caller: the kind and amount THIS SEAT letters, on the word's contact (source pins on scripts/tokenreact/main.mjs) */
 {
-  const src = readFileSync(join(root, "tokenreact", "main.mjs"), "utf8");
+  const src = readSource(join(root, "tokenreact", "main.mjs"));
   ck("tokenreact imports the token's motion", /import \* as TokAnim from "\.\.\/tokenanim\/main\.mjs"/.test(src));
   const fn = src.slice(src.indexOf("function tokenMoves"), src.indexOf("function tokenMoves") + 900);
   ck("privacy: the motion takes the kind and amount this seat letters (it.lk), never the raw change", /kind: it\.lk\.kind/.test(fn) && /amt: it\.lk\.amt/.test(fn) && !/classify|\bc\.kind|e\.from|e\.to\b/.test(fn));

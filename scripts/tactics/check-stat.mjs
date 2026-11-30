@@ -5,6 +5,7 @@
    participant, no NPC rail; titles filtered); E. periods; F. strings; G. the source pins (itx on every event, the minions event, the
    one import line, the menu tool, the store never in the sidebar). */
 import fs from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Table, ok, eq, done } from "./testkit.mjs";
@@ -13,7 +14,7 @@ import * as M from "../stats/model.mjs";
 import * as L from "../stats/lang.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const read = (f) => fs.readFileSync(path.join(here, "..", f), "utf8");
+const read = (f) => readSource(path.join(here, "..", f));
 const decl = (actor, action, targets, extra = {}) => ({ op: "declare", actor, decl: { action, targets, ...extra } });
 const pass = async (T) => { for (const p of T.prompts("reaction")) await T.req(p.to === "gm" ? "gm" : p.to.users[0], { op: p.to === "gm" ? "answerFor" : "answer", prompt: p.id, value: "pass" }); };
 /* the capture's own fold over a list of events: facts by id, undo / abort drop */

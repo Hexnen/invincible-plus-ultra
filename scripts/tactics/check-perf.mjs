@@ -1,9 +1,10 @@
 // node scripts/tactics/check-perf.mjs -- perf P2: what the surfaces write where, so that a redraw does not restyle the whole page.
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done } from "./testkit.mjs";
 import * as V from "./ui/vars.mjs";
 
-const src = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+const src = (p) => readSource(new URL(p, import.meta.url));
 const css = src("../../styles/tactics-ui.css") + src("../../styles/combat.css") + src("../../styles/tactics-slots.css");      // U132 (trial): the fixed places' sheet
 
 /* ---- A. the numbers for other parts of the page go to the elements that read them, never to <body> */
@@ -64,7 +65,7 @@ const css = src("../../styles/tactics-ui.css") + src("../../styles/combat.css") 
   ok(Bar.paintSig({ ...m("a"), items: [{ ...m("a").items[0], hp: { v: 2, max: 6 } }, m("a").items[1]] }, x) !== Bar.paintSig(m("a"), x), "C: a changed number paints");
   ok(Bar.paintSig(m("a"), ["small", true, true, "pl", false]) !== Bar.paintSig(m("a"), x), "C: another size paints");
   ok(Bar.paintSig(m("a"), ["normal", false, true, "pl", false]) !== Bar.paintSig(m("a"), x), "C: the GM's action buttons switched paints");
-  const src = readFileSync(new URL("../combat/bar.mjs", import.meta.url), "utf8");
+  const src = readSource(new URL("../combat/bar.mjs", import.meta.url));
   ok(/keep\.size \|\| loud \|\| created \|\| !wasMounted \|\| holdOn \? null : paintSig\(/.test(src), "C: a pass that keeps a missing tile, a loud one, the first one, a comeback and a rapid-click hold always paint");
   ok((src.match(/paintedSig = null/g) ?? []).length >= 2, "C: the mark is forgotten when the bar is torn down or shows another combat");
 }

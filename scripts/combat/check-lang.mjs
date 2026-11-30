@@ -2,6 +2,7 @@
    1) EN and PL define exactly the same keys. 2) Every ICB.* key used in the code exists (plural bases need all four categories). */
 import { EN, PL } from "./lang.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 const dir = dirname(fileURLToPath(import.meta.url));
@@ -12,7 +13,7 @@ for (const k of miss(EN, PL)) fail(`in EN, missing in PL: ${k}`);
 for (const k of miss(PL, EN)) fail(`in PL, missing in EN: ${k}`);
 const used = new Set(), bases = new Set();
 for (const f of ["main.mjs", "banner.mjs", "bar.mjs"]) {
-  const src = readFileSync(join(dir, f), "utf8");
+  const src = readSource(join(dir, f));
   for (const m of src.matchAll(/\bt\(\s*"(ICB\.[\w.]+)"/g)) used.add(m[1]);
   for (const m of src.matchAll(/\btn\(\s*"(ICB\.[\w.]+)"/g)) bases.add(m[1]);
 }

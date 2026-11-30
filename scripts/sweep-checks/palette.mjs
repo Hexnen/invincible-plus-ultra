@@ -20,6 +20,7 @@
         pal and nothing else of its own;
      W  wiring: the table's palette hook switches the colours; the token reaction passes its pinned block; the token tint follows. */
 import fs from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done, summary } from "../tactics/testkit.mjs";
 
 globalThis.__letrRealST = (f) => setImmediate(f);
@@ -39,7 +40,7 @@ const { setup } = await import("../letters/testenv.mjs");
 const savedT = { st: globalThis.setTimeout, ct: globalThis.clearTimeout, perf: globalThis.performance };
 const L = (await setup()).engine;
 L.lookStyle("invincible");
-const src = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
+const src = (p) => readSource(new URL(p, import.meta.url));
 
 /* ---------------- measures (own) */
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);

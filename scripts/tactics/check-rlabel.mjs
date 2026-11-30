@@ -1,10 +1,11 @@
 // node scripts/tactics/check-rlabel.mjs -- U135: in the initiative bar the round / phase label ("R1 Początek rundy") sits above the left
 // turn button. What can be held without Foundry (the DOM order and the CSS of the bar); the live look is in dev/combat-handoff.md.
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, done } from "./testkit.mjs";
 
 const here = new URL(".", import.meta.url);
-const bar = readFileSync(new URL("../combat/bar.mjs", here), "utf8");
+const bar = readSource(new URL("../combat/bar.mjs", here));
 const css = readFileSync(new URL("../../styles/combat.css", here), "utf8");
 const rule = (sel) => { const i = css.indexOf(`${sel} {`); return i < 0 ? "" : css.slice(i, css.indexOf("}", i)); };
 

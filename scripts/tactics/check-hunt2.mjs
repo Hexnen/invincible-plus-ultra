@@ -1,6 +1,7 @@
 // node scripts/tactics/check-hunt2.mjs -- PROOFS of the open defects of "Bug hunt 2, 2026-11-12" (dev/combat-defects.md, rows H2-n).
 // In check-all.mjs since the fixes of tactics-fxe (all six fixed). Scripted table, no Foundry (the camera part fakes the globals).
 import { ok, eqc as eq, done, Table } from "./testkit.mjs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import * as V from "./view-pure.mjs";
 import * as UI from "./ui/model-pure.mjs";
 import { t as say } from "./lang.mjs";
@@ -127,7 +128,7 @@ const pjournal = (T, owns = ["H1"]) => V.journalFor(T.log, { id: "p1", staff: fa
    bands lost its comment to the U100 import beside it. */
 {
   const fs = await import("node:fs");
-  const src = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
+  const src = (p) => readSource(new URL(p, import.meta.url));
   const main = src("./ui/main.mjs"), model = src("./ui/model-pure.mjs");
   eq((main.match(/Hooks\.on\("updateToken",[^\n]*"hidden" in ch/g) ?? []).length, 1, "H2-6: one updateToken handler for a token hidden or shown (the merge left two)");
   eq(/signs-pure\.mjs";[^\n]*\/\/[^\n]*\/\/ the bands of a chance/.test(model), false, "H2-6: the comment of the bands import stands on its own line (the merge glued it after the U100 import's)");

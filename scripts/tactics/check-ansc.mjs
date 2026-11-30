@@ -15,6 +15,7 @@
      I  through the REAL director and view: an attack that puts the target down, seen by the GM and by the target's player
    Pure checks of ui/wait-pure.mjs, a faked Foundry for ui/dicegate.mjs, and the wiring read from the sources. */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { Table, ok, eq, done } from "./testkit.mjs";
 import * as V from "./view-pure.mjs";
 import * as D from "./desk-pure.mjs";
@@ -25,7 +26,7 @@ import * as W from "./ui/wait-pure.mjs";
 import * as FP from "./ui/feedback-pure.mjs";
 import { tIn } from "./lang.mjs";
 
-const src = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\r/g, "");
+const src = (rel) => readSource(new URL(rel, import.meta.url)).replace(/\r/g, "");
 const tr = (l) => (k, p = {}, f) => tIn(l, k, p, f);
 const H = W.HOLD_MS;
 

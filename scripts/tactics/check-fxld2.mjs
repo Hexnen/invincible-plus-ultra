@@ -16,13 +16,14 @@
      N11 the push grunt is a beat of its own (size, time);
      N12 the caller's part of ADVD2 12: on a lit map layer the numbers and the caption go over the lighting and the weather. */
 import fs from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done } from "./testkit.mjs";
 import * as SL from "../splash/logic.mjs";
 import * as LP from "../splash/letter-plan.mjs";
 
 const seq = (vals) => { let i = 0; return () => vals[i++ % vals.length]; };
 const ev = (rd, rng = seq([0.1, 0.5, 0.9, 0.3])) => SL.buildEvent({ newSixes: 0, rerolled: 0, pushed: false, stress: 0, action: "slugfest", ...rd }, { rng, st: null, dryN: 0 });
-const src = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
+const src = (p) => readSource(new URL(p, import.meta.url));
 
 /* ---------------------------------------------------------------- a fake page (as check-fxld.mjs, plus panels, a recorded animate) */
 function fakeDom(W, H, ui = {}) {

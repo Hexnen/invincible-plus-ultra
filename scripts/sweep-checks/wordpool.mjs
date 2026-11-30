@@ -12,6 +12,7 @@
      T  where the roll's impact lands: a blow by its attack flag, a roll from before WORDPOOL by its action as before;
      W  wiring: the roll dialog hands the item and the tactics roll's `what` to the classifier, the tactics engine sends `what` with the roll. */
 import fs from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done, summary, seeded } from "../tactics/testkit.mjs";
 import * as SL from "../splash/logic.mjs";
 import * as WD from "../splash/words.mjs";
@@ -20,7 +21,7 @@ import { classify } from "../splash/reader.mjs";
 import { EN, PL } from "../splash/lang.mjs";
 import { bannedIn } from "../i18n/glossary-banned.mjs";
 
-const src = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
+const src = (p) => readSource(new URL(p, import.meta.url));
 const FAM = Object.keys(WD.FAMILIES);
 const pool = (f, r) => WD.FAMILIES[f].ranks[r];
 const isSound = (w) => !WD.ACTION_WORDS.has(w);

@@ -57,8 +57,14 @@ for (const [k, at] of kinds) {
 }
 eq([tIn("en", "ITAC.roll.ds"), tIn("pl", "ITAC.roll.ds")], ["Discretion", "Rozwaga"], "U124: Discretion's roll (glossary: Discretion = Rozwaga)");
 { // the strip: rollLabel of model-pure, seen through the public model (the GM override rows name each roll)
-  const m = src("ui/model-pure.mjs");
-  ok(/const base = t\(`ITAC\.roll\.\$\{k\}`, \{\}, k\);/.test(m), "U124: the strip titles a roll by ITAC.roll.<kind> (the texts above are what it shows)");
+  /* IPU-0: called, not read: the roll row a player owes names the roll by ITAC.roll.<kind> in the reader's language, for every kind above */
+  const UI = await import("./ui/model-pure.mjs");
+  const titled = [...kinds.keys()].filter((k) => ["en", "pl"].every((lang) => {
+    let roll = null; const rec = (key, p = {}, fb) => { if (p && "roll" in p) roll = p.roll; return tIn(lang, key, p, fb); };
+    UI.rollsData([{ inst: "i1", key: `${k}:a1`, state: "owed", users: ["u1"] }], { me: "u1", c: () => null }, rec);
+    return roll === tIn(lang, `ITAC.roll.${k}`, {}, k);
+  }));
+  eq(titled.length, kinds.size, "U124: the strip titles a roll by ITAC.roll.<kind> (the texts above are what it shows)");
 }
 
 /* ---- U123: the first-fight hint and the status line keep clear of the GM desk (and of whatever the bar stands below), as the panel

@@ -19,6 +19,7 @@
 // reactions are off), Resolve plays cracks, a pushed roll's stress none, a hidden token nothing on a player's seat, "owners" only on
 // the owner's seat, the table's 0 = none, a heal nothing; the settings are world and hidden from Foundry's list; the window has the tab.
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 let n = 0, f = 0;
@@ -643,7 +644,7 @@ const T = P.TICK_MS;
 
 /* ---------------- wiring (source pins) ---------------- */
 {
-  const src = (p) => readFileSync(join(root, p), "utf8");
+  const src = (p) => readSource(join(root, p));
   ck("module.js starts the area by a guarded import", /import\("\.\/gore\/main\.mjs"\)\s*\.then\(\(gore\) => gore\.start/.test(src("module.js")));
   const D = await import("../table/defs.mjs");
   ck("the Comic effects window has the tab with the four options", JSON.stringify(D.TABS.find((t) => t.id === "gore")?.sections.flatMap((s) => s.rows.map((r) => r.key))) === JSON.stringify(["goreBlood", "goreCracks", "goreWho", "goreHold"]));

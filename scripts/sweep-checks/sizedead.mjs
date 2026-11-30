@@ -16,6 +16,7 @@ import "../tokenreact/impact-node-prime.mjs";      // the vendored engine's impa
 // Prints "sweep sizedead: N checks, F failed".
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import * as P from "../tokenreact/pure.mjs";
 import * as Lay from "../tokenreact/layout.mjs";
@@ -23,7 +24,7 @@ import * as D from "../table/defs.mjs";
 
 let n = 0, failed = 0;
 const ck = (name, cond, more = "") => { n++; if (!cond) { failed++; console.log(`FAIL ${name}${more ? `\n   ${more}` : ""}`); } };
-const src = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
+const src = (rel) => readSource(fileURLToPath(new URL(rel, import.meta.url)));
 const VH = P.REF_VH, VW = P.REF_VW;
 
 /* ---------------- A: the rule ---------------- */

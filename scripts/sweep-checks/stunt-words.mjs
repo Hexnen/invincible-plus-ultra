@@ -3,6 +3,7 @@
 // (Bang Heads, Trap, Deadly Hit, Suppressed, Trick Shot: the Quickstart journal, read before, does not describe them), a Polish client
 // had none at all, and the journal gave older rules than the system applies for Double Damage (its "Extra Damage") and Knockback.
 import { readFileSync, existsSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { STUNT_IDS, stuntKeyOf, stuntWords } from "../i18n/stunt-words.mjs";
 import { STUNTS } from "../rules/stunts.mjs";
@@ -54,7 +55,7 @@ ck("Deadly Hit names sharp damage and its two exclusions", /sharp/.test(EN["ITAC
 ck("the PL tip of Bang Heads names Deadly Hit by the system's PL label", /Zabójczym trafieniem/.test(PL["ITAC.ui.stunt.tip.bangHeads"]));
 
 // 5) module.js: every place that shows a stunt's description goes through stuntTip; the Quickstart journal is no longer read for it
-const mod = readFileSync(at("../module.js"), "utf8");
+const mod = readSource(at("../module.js"));
 ck("module.js: no Quickstart lookup is left (basic-data, STUNT_ALIAS, stuntDocs)", !/basic-data|STUNT_ALIAS|stuntDocs/.test(mod));
 ck("module.js: stuntTip answers in the reader's language from stunt-words.mjs", /async function stuntTip\([\s\S]{0,400}stuntWords\(sys, game\.i18n\.lang\)/.test(mod));
 ck("module.js: the confirmed tags, the picker and the Double badge ask stuntTip", /stuntTip\(li\.textContent, \{ fromTag: true \}\)/.test(mod) && /names\.map\(\(name\) => stuntTip\(name\)\)/.test(mod) && /stuntTip\("DoubleDamage"\)/.test(mod));

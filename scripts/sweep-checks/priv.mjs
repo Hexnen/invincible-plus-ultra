@@ -1,4 +1,5 @@
 import "../tokenreact/impact-node-prime.mjs";      // CALLERS2: the vendored engine's impact table for pure.mjs (on a page: the running engine's L.impact)
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 // node scripts/sweep-checks/priv.mjs  (PRIV: one reaction for every seat that sees the token. The owner, 2026-11-14, asked whether a player
 // may keep getting a lighter or other reaction than the GM for an enemy token, answered no; the earlier ruling: GM and players see the same
 // moment. So a player seat that SEES the token letters the GM's word, at the GM's size tier, with the GM's token animation and impact, at the
@@ -211,7 +212,7 @@ const same = (S, name) => {
 }
 /* 8: source pins: the impact follows the shared reaction, the crowd stages on numbers every seat shows */
 { const { readFileSync } = await import("node:fs");
-  const src = readFileSync(new URL("../tokenreact/main.mjs", import.meta.url), "utf8");
+  const src = readSource(new URL("../tokenreact/main.mjs", import.meta.url));
   ck("P8 the impact follows the shared reaction (main.mjs build: got.pub from the seat's shared kind, known)", /got\.pub = \{ kind: a\.kind, amt: P\.amountOf\(a, c\), known: true/.test(src));
   ck("P8 the crowd stages on numbers every seat shows (hasNum: !!pubNum)", /hasNum: !!pubNum/.test(src));
 }

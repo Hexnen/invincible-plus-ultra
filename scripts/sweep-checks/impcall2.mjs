@@ -1,4 +1,5 @@
 import "../tokenreact/impact-node-prime.mjs";      // the vendored engine's impact table for pure.mjs (on a page: the running engine's L.impact)
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 // node scripts/sweep-checks/impcall2.mjs  (IMPCALL2, 2026-11-15: the callers' side of the impact frames, ADVI2 items 1, 3, 4, 6, 10).
 //   L  the ladders: no rung is nothing or a blink; ordinary < strong < critical (the roll) and scratch < blow < hard blow < heavy (a token's
 //      blow) each LONGER, measured on the vendored engine's own plan (what plays); the two lowest no flash, the rest at most the guard's two;
@@ -128,7 +129,7 @@ ck("C: progress < overcome < failure in length; only the failure flashes", ticks
 ck("C: the rating's number in the good news' colour", P.look({ kind: "gain", num: 3, amt: 0.5 }, null, "en", "s").number.hand.id.includes("numRp"));
 
 /* ---- W: wiring ---- */
-const main = fs.readFileSync(new URL("../tokenreact/main.mjs", import.meta.url), "utf8"), stage = fs.readFileSync(new URL("../splash/stage.mjs", import.meta.url), "utf8");
+const main = readSource(new URL("../tokenreact/main.mjs", import.meta.url)), stage = readSource(new URL("../splash/stage.mjs", import.meta.url));
 ck("W: build classifies a challenge with challengeOf", /actor\?\.type === "challenge"[\s\S]{0,120}P\.challengeOf\(/.test(main));
 ck("W: the landing records the struck targets + step", /data\.targets[\s\S]{0,200}struck\.set\(/.test(main));
 ck("W: land folds the moment's impact", /P\.foldOf\(/.test(main) && /how === "fold"/.test(main) && /RG\.beatFrames\(/.test(main));

@@ -4,6 +4,7 @@
 //   C. the words do not come back: what a surface shows as a mark is not written out beside it
 //   D. nothing of the comparison (stage 1: three versions and their switch) is left anywhere
 import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import { readSource } from "./check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 import * as Kit from "./kit.mjs";
@@ -105,7 +106,7 @@ const read = (f) => readFileSync(join(root, f), "utf8");
     ok(!String(s).includes("[["), `C6 ${lang} ${key}: a name, a reason or a text of the map is words`);
   /* the words that stood beside the pips of the initiative bar are gone, and no surface draws a price of its own */
   ok(!Object.keys(CombatLang.EN).some((k) => k.startsWith("ICB.Bar.ActL.")) && !Object.keys(CombatLang.PL).some((k) => k.startsWith("ICB.Bar.ActL.")), "C7 the initiative bar has no word beside a pip");
-  const src = (f) => read(f);
+  const src = (f) => readSource(join(root, f));      // IPU-0: an area file reads as its whole area after a split
   ok(/costClasses\(PIP_MARK/.test(src("scripts/combat/bar.mjs")) && !/icbar-pl\b/.test(src("scripts/combat/bar.mjs") + src("styles/combat.css")), "C8 the initiative bar: a pip is the kit's mark");
   ok(/costClasses\(/.test(src("scripts/turn/tray.mjs")) && !/itt-act-t\b/.test(src("scripts/turn/tray.mjs") + src("styles/turn.css")), "C9 the turn tray: an action is the kit's mark, no word on the button");
   ok(/costClasses\(PIP_MARK/.test(src("scripts/party/panel.mjs")) && !/ipt-pip-(fast|slow|one)/.test(src("scripts/party/panel.mjs") + src("styles/party.css")), "C10 the party panel: a pip is the kit's mark (no bolt that would read as stress)");
@@ -128,7 +129,7 @@ const read = (f) => readFileSync(join(root, f), "utf8");
   const files = [...walk("scripts"), ...walk("styles"), ...walk("tools"), "module.json"].filter((f) => /\.(mjs|js|css|json|hbs|html)$/.test(f) && f !== "scripts/check-marks.mjs");
   ok(files.length > 100, "D2 the tree was read");
   for (const f of files) { const m = BANNED.exec(read(f)); ok(!m, `D3 ${f}: "${m?.[0]}" belongs to the comparison of stage 1`); }
-  ok(!/u86/i.test(read("scripts/module.js")) && !/u86/i.test(read("styles/sheet-plus.css")), "D4 nothing loads a scaffold");
+  ok(!/u86/i.test(readSource(join(root, "scripts/module.js"))) && !/u86/i.test(read("styles/sheet-plus.css")), "D4 nothing loads a scaffold");
   ok(!/\bv\s*=\s*costVersion|\{ v\b|, v\b[,} ]/.test([read("scripts/kit.mjs").split("/* ---- a mark inside a sentence")[0].split('import * as P from "./kit-signs-pure.mjs"')[1] ?? "x = { v }", read("scripts/kit-signs-pure.mjs").split("import { MARK_EN")[1] ?? "x = { v }"].join(" ")), "D5 the kit takes no version (kit.mjs and its pure core)");
 }
 

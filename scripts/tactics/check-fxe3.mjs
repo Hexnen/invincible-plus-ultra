@@ -17,11 +17,12 @@ import * as Src from "./source.mjs";
 import { t as say, EN, PL } from "./lang.mjs";
 import { MTable } from "./check-kit-map.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import * as Store from "./store.mjs";
 
 const code = (env) => env?.error?.code ?? (env?.ok ? "ok" : "?");
 const t = (k, p, fb) => say(k, p, fb === undefined ? k : fb);
-const src = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+const src = (f) => readSource(new URL(f, import.meta.url));
 /* the meta the runtime builds (engine.mjs metaOf): the hidden switches of who is in the Combat now, and who left it hidden */
 const metaOf = (T, flagList = null) => ({ hidden: [...Object.values(T.c).filter((c) => c.hidden).map((c) => c.id), ...(V.leftHidden?.(T.state, flagList, (id) => !!T.c[id]) ?? [])], npc: Object.values(T.c).filter((c) => c.npc).map((c) => c.id) });
 const pv = (T, me, owns, flagList = null) => V.viewFor(T.state, { id: me, staff: false, owns }, metaOf(T, flagList));

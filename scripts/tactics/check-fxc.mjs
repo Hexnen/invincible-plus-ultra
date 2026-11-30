@@ -1,6 +1,7 @@
 // node scripts/tactics/check-fxc.mjs -- the interface and text defects of "Adversary 8 (live)" (dev/combat-defects.md D107-D109) and the
 // usability rows U99, U101-U103, U105-U109 (dev/combat-usability.md): what can be held without Foundry. The live look is the orchestrator's.
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eqc as eq, done } from "./testkit.mjs";
 import * as Src from "./source.mjs";
 import * as O from "./ops-pure.mjs";
@@ -16,7 +17,7 @@ import { placeTip } from "./ui/tip-pure.mjs";
 import { EN, PL, t as T0, tIn } from "./lang.mjs";
 import { dice } from "../rules/index.mjs";
 
-const src = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+const src = (f) => readSource(new URL(f, import.meta.url));
 const missing = new Set();
 const t = (key, params, fallback) => { if (fallback === undefined && !(key in EN)) missing.add(key); return T0(key, params, fallback); };
 const lang = (l) => { globalThis.game = { i18n: { lang: l } }; };

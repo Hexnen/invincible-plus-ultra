@@ -5,6 +5,7 @@
 //   C. the drawing (source pins): the head, the refusal line, the foot; no reason written on the surface beside Declare; a way that
 //      cannot be taken keeps its size (its reason is the tooltip); the roll stands where the dice and Declare stood
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { Table, ok, eq, done } from "./testkit.mjs";
 import * as V from "./view-pure.mjs";
 import * as D from "./desk-pure.mjs";
@@ -82,7 +83,7 @@ const ctx = (T) => ({ c: (id) => T.c[id] ?? null, online: () => true, P1 });
   ok(/\.itd-refusal \{[^}]*flex-direction: column[^}]*width: 0; min-width: 100%/.test(css), "C: a refusal takes the width the panel has and never widens it");
   ok(!/\.itd-how \{[^}]*min-width: min\(100%/.test(css), "C: the left group of the foot has no percentage least width (it broke the foot in two rows)");
   ok(/\.itd-act \{[^}]*flex: none/.test(css) && /h\("div\.itd-act"/.test(dock), "C: the dice and the button are one group that never splits");
-  const model = readFileSync(new URL("./ui/model-pure.mjs", import.meta.url), "utf8");
+  const model = readSource(new URL("./ui/model-pure.mjs", import.meta.url));
   ok(/kind: "door", action: a\.id, title, cost: costText\(t, a\.cost\), unit: a\.cost/.test(model), "C: the door panel carries the speed too, so its plate wears the same mark as every other");
 }
 

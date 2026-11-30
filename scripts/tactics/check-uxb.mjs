@@ -5,6 +5,7 @@
    first-turn hint in words (U147) and one sign and word for the odds on every seat (U156).
    Rows: dev/combat-usability.md U141 U146 U147 U151 U156 U159 U161, dev/combat-defects.md D128 D129. */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { Table, ok, eq, done } from "./testkit.mjs";
 import * as V from "./view-pure.mjs";
 import * as D from "./desk-pure.mjs";
@@ -17,7 +18,7 @@ import * as SL from "../splash/logic.mjs";
 import * as SLang from "../splash/lang.mjs";
 import * as Moment from "../moment.mjs";
 
-const src = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const src = (rel) => readSource(new URL(rel, import.meta.url));
 const tr = (l) => (k, p = {}, f) => tIn(l, k, p, f);
 const meta = (T) => ({ hidden: Object.keys(T.c).filter((id) => T.c[id].hidden), npc: Object.keys(T.c).filter((id) => T.c[id].npc) });
 const pv = (T, u, owns) => V.viewFor(T.state, { id: u, staff: false, owns }, meta(T));

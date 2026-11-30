@@ -9,6 +9,7 @@
      E. the table is told: the news line and the journal say what the reaction came to
    D114, D116, U117, U118, U121: see their blocks. */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { Table, ok, eq, done } from "./testkit.mjs";
 import * as C from "./catalog-pure.mjs";
 import * as KP from "./kit-pure.mjs";
@@ -248,7 +249,7 @@ const facts = (T) => ({ c: (id) => T.c[id] ?? null, staff: false });
   await T.req("p1", { op: "declare", actor: "H1", decl: { action: "vehicleEnter", targets: ["V1"] } });
   const combat = { flags: { [S.MOD_ID]: { tactics: { state: S.serialize(T.state) } } } };
   eq(Src.aboard(combat, "V1"), ["H1"], "U118: who sits in it, read from the fight's state");
-  const bar = readFileSync(new URL("../combat/bar.mjs", import.meta.url), "utf8");
+  const bar = readSource(new URL("../combat/bar.mjs", import.meta.url));
   ok(/actor\?\.type === "vehicle" \? dispOf\(Tac\.vehicleDisp\(Tac\.aboardSeen\(c\.parent, c\.id, gm\)/.test(bar), "U118: the bar reads a vehicle's side that way (bug hunt 3: only of those aboard the user may know of)");
 }
 

@@ -1,4 +1,5 @@
 import "../tokenreact/impact-node-prime.mjs";      // CALLERS2: the vendored engine's impact table for pure.mjs (on a page: the running engine's L.impact)
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 // node scripts/sweep-checks/fxlt2-flow.mjs  (FXLT2: the token reactions' fixes after the second blind review ADVT2; the harness is fxlt-flow's: a fake Foundry
 // with a real view: a stage that pans and zooms, the interface around the canvas, the director's letterbox bars). Every check names the
 // review finding it guards (R<n> = ADVT finding n). It only watches what main.mjs hands the engine (L.play / stop), so it runs on the
@@ -108,7 +109,7 @@ const drop = (...ts) => { for (const t of ts) { const i = toks.indexOf(t); if (i
   const cr = (await take(1200)).find((r) => !isNum(r)), c = cr?.text;
   const { createVocab } = await import("../letters/words.mjs");
   ck(`F2 the world's setting picks the language for every client (${c})`, !!c && c === createVocab().series("punch", 1, { lang: "pl", loud: cr.o.sound.loud, seed: `${cr.o.seed}|punch` })[0].text && !/[ĄĆĘŁŃÓŚŹŻ]/.test(c));
-  const settingsSrc = (await import("node:fs")).readFileSync(new URL("../tokenreact/main.mjs", import.meta.url), "utf8");
+  const settingsSrc = readSource(new URL("../tokenreact/main.mjs", import.meta.url));
   ck("F2 the language is a world setting the GM chooses (not the client's interface language)", /KEY\.lang, \{[^}]*scope: "world", config: (true|false)/.test(settingsSrc) /* GMALL: shown in the table settings window (config false) */ && !/game\.i18n\?\.lang === "pl" \? "pl"/.test(settingsSrc));
   drop(t); reset(); await sleep(1500); plays.splice(0);
 }
@@ -252,7 +253,7 @@ ck("F13 numbers in Bungee (its 1 has a foot, its 7 none)", P.numHand("health", "
   ck("F12 a player's hits of different moments get different words (the stamp is the seed)", new Set(Array.from({ length: 12 }, (_, i) => P.look({ kind: "hit", num: null }, null, "en", `t|health|${i}`, V).word)).size >= 2); }
 ck("F5 a lighter reaction waits only until the heavier one has been read", P.overlap(5, 100, 2000, 2) === "queue" && P.overlap(5, P.READ_MS + 10, 2000, 2) === "replace" && P.queueWait(100, 2000) === P.READ_MS - 100);
 
-{ const src = (await import("node:fs")).readFileSync(new URL("../tokenreact/main.mjs", import.meta.url), "utf8");
+{ const src = readSource(new URL("../tokenreact/main.mjs", import.meta.url));
   /* the live bug (lane 5, take a1): the playing entry kept the side chosen BEFORE measure() re-chose it on the drawn box; the series must
      read the side from the live plan */
   ck("F5 a series reads the side its last word really took (the live plan, not the side at its start)", src.includes("pe?.plan?.slot") && /slot: plan\.slot, plan \}/.test(src)); }

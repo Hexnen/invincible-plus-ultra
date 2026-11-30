@@ -8,6 +8,7 @@
      U198  the news says "dead" after an injury that kills; the news line sets its commas without the comic face's kerning
      U199  the undo bar of a removed row holds to the top of the scrolled tab body */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { Table, ok, eq, done } from "./testkit.mjs";
 import * as V from "./view-pure.mjs";
 import * as D from "./desk-pure.mjs";
@@ -18,7 +19,7 @@ import * as K from "./kit-pure.mjs";
 import { tIn, EN, PL } from "./lang.mjs";
 
 const here = new URL(".", import.meta.url);
-const src = (p) => readFileSync(new URL(p, here), "utf8");
+const src = (p) => readSource(new URL(p, here));
 const tr = (l) => (k, p = {}, f) => tIn(l, k, p, f);
 const t = tr("pl");
 const code = (env) => env?.error?.code ?? (env?.ok ? "ok" : "?");

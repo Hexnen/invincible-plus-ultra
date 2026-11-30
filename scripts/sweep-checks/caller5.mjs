@@ -1,4 +1,5 @@
 import "../tokenreact/impact-node-prime.mjs";      // the vendored engine's impact table for pure.mjs (on a page: the running engine's L.impact)
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 // node scripts/sweep-checks/caller5.mjs  (CALLER5, 2026-11-15: plus-ultra's impact-frame callers brought to LETR 1.9.23 IMPACT5, contract v26).
 //   R  the rung table on the vendored 1.9.23 engine's own plan (what plays), every rung the callers hand in: no rung is a blink, each longer than
 //      the one below, the figures and the cut-in (`cu`) on EVERY drawing to the last one (a show for the whole length), the flashes inside the
@@ -113,12 +114,12 @@ if (!CHILD) {
   ck("S hasFigures: a target, or the roller on the table", IP.hasFigures(["a"], false) && IP.hasFigures([], true) && !IP.hasFigures([], false) && !IP.hasFigures(null, false));
   /* the map cut of an ordinary / strong result with the roller only: the figures' cut (as with a target), the same drawings on every seat */
   for (const r of ["ordinary", "strong"]) ck(`S map ${r}: the roller on the table gives the figures' cut`, JSON.stringify(IP.mapFrames(0.5, null, { figs: IP.hasFigures([], true), rung: r })) === JSON.stringify(IP.mapFrames(0.5, null, { figs: true, rung: r })));
-  const stage = fs.readFileSync(new URL("../splash/stage.mjs", import.meta.url), "utf8");
+  const stage = readSource(new URL("../splash/stage.mjs", import.meta.url));
   ck("S wiring: the roller is passed as `from` also when no target token is the subject", /if \(ctl\.from && ctl\.from !== tok && seesToken\(ctl\.from\)\) s\.from = ctl\.from;/.test(stage) && !/if \(tok && ctl\.from &&/.test(stage));
   ck("S wiring: the map cut's figures from shared data (targets, the roller's token on the table)", /figs: IP\.hasFigures\(ctl\.targets, rollerShared\(ctl\)\)/.test(stage) && /ctl\.rollerId = typeof o\.rollerId/.test(stage) && /rollerId: typeof mo\.o\.rollerId/.test(stage));
   ck("S wiring: the landing tells the table's impact length", /tableMs = IP\.tableImpactMs\(p, ts\.frames, I\)/.test(stage) && /tellLand\(ctl, at, Number\.isFinite\(ctl\.tableImpactMs\) && shot \? Math\.max\(0, ctl\.tableImpactMs - shot\.lead\)/.test(stage));
   ck("S wiring: the figures warmed when the moment is known", /warmFigures\(ctl\);/.test(stage) && /I\.warm\(list\)/.test(stage));
-  const main = fs.readFileSync(new URL("../tokenreact/main.mjs", import.meta.url), "utf8");
+  const main = readSource(new URL("../tokenreact/main.mjs", import.meta.url));
   ck("S wiring (token reactions): the crowd's rest after the TABLE's impact length; the figures warmed at the gathering", /RG\.tableImpactMs\(pl, isp\.frames, L\.impact\)/.test(main) && /warmFigures\(ready\);/.test(main));
 }
 

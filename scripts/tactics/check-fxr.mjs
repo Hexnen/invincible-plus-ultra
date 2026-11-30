@@ -14,6 +14,7 @@
      U190  the hazard form's "Where" named the dead and NPCs already out of the fight
      U191  a card held back while the dice rolled showed its waiting clock with the held seconds counted */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { Table, ok, eq, done } from "./testkit.mjs";
 import * as V from "./view-pure.mjs";
 import * as CP from "./ui/chase-pure.mjs";
@@ -26,7 +27,7 @@ import * as SLang from "../splash/lang.mjs";
 import { tIn, EN, PL } from "./lang.mjs";
 
 const here = new URL(".", import.meta.url);
-const src = (p) => readFileSync(new URL(p, here), "utf8");
+const src = (p) => readSource(new URL(p, here));
 const tr = (l) => (k, p = {}, f) => tIn(l, k, p, f);
 const code = (env) => env?.error?.code ?? (env?.ok ? "ok" : "?");
 const soft = (mod, n) => (typeof mod[n] === "function" ? mod[n] : () => undefined);      // a helper the fix added: the old tree FAILS, it does not stop

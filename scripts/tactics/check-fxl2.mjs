@@ -7,12 +7,13 @@
 //   U215 the GM desk's Scene tab: a set-up (not running) chase stands after the vehicles and challenges, so a vehicle's "Posadź" is
 //        not pushed under the fold by the chase's form
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eqc as eq, done } from "./testkit.mjs";
 import * as MP from "./movement-pure.mjs";
 import { t as say, EN, PL } from "./lang.mjs";
 import { revealBy } from "./ui/desk.mjs";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel) => readSource(new URL(rel, import.meta.url));
 const t = (k, prm, fb) => say(k, prm, fb);
 
 /* ================================================================== a fake map: z1 open ground, z2 a building with two storeys, z3 a wrecked

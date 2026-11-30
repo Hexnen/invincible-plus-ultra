@@ -7,6 +7,7 @@
      U10-6         a bare "Hit" float waits for the blow's own damage float, shown alone only when the blow closed without one
      A8C-2, X6, FXJ-4, CU8, FXR-2   pins of what has no pure model (the bar, the roll window, the splash) */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { Table, ok, eq, done } from "./testkit.mjs";
 import * as V from "./view-pure.mjs";
 import * as D from "./desk-pure.mjs";
@@ -19,7 +20,7 @@ import * as KP from "./kit-pure.mjs";
 import { t as say, tIn, EN, PL } from "./lang.mjs";
 
 const here = new URL(".", import.meta.url);
-const src = (f) => readFileSync(new URL(f, here), "utf8");
+const src = (f) => readSource(new URL(f, here));
 const code = (env) => env?.error?.code ?? (env?.ok ? "ok" : "?");
 const decl = (actor, action, targets, extra = {}) => ({ op: "declare", actor, decl: { action, targets, ...extra } });
 const item = (id, name, type = "talent") => ({ id, name, type, level: null, power: null, boosts: [], autos: [], fx: [], flags: { kit: null, off: false, types: [] }, wf: {} });

@@ -2,13 +2,14 @@
 // comic splash and the action camera's result beat are one moment (scripts/moment.mjs). (a) is the map's (moinen-maps
 // dev/zones-room.test.mjs). What can be held without Foundry; the live look is in dev/combat-handoff.md.
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done } from "./testkit.mjs";
 import * as Kit from "../kit.mjs";
 import { MARK_SVG } from "../kit-marks.mjs";
 import * as Moment from "../moment.mjs";
 
 const here = new URL(".", import.meta.url);
-const src = (f) => readFileSync(new URL(f, here), "utf8");
+const src = (f) => readSource(new URL(f, here));
 
 /* ---- (b) U119: the plain range mark ---- */
 ok(Kit.SYM_KINDS.includes("range") && MARK_SVG.range?.w === 16, "b1 the kit knows a plain range mark, as wide as the two arrows of the ends");

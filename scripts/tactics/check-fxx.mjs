@@ -5,12 +5,13 @@
    of the parked chat the same way. The rules are pure (combat/chat-park-pure.mjs) and run here; the wiring that only Foundry runs is
    pinned by reading its source. Numbers are the live ones (lane 5, 1366x768 and 1920x1080). */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done } from "./testkit.mjs";
 import * as P from "../combat/chat-park-pure.mjs";
 import * as L from "./ui/layout-pure.mjs";
 
 const here = new URL(".", import.meta.url);
-const src = (p) => readFileSync(new URL(p, here), "utf8");
+const src = (p) => readSource(new URL(p, here));
 const R = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
 
 /* ================================================================== the parking rules */

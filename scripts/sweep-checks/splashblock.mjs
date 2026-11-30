@@ -25,6 +25,7 @@
 //   B9 the GM's desk: its end inside the standard view is a shared zone on every seat while a fight is on.
 // Run: node scripts/sweep-checks/splashblock.mjs
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import * as LP from "../splash/letter-plan.mjs";
@@ -239,7 +240,7 @@ const bare = { side: 300, party: false };   // a seat with nothing of its own on
 
 /* B6: the token reactions */
 {
-  const tm = readFileSync(join(here, "../tokenreact/main.mjs"), "utf8"), st = readFileSync(join(here, "../splash/stage.mjs"), "utf8");
+  const tm = readSource(join(here, "../tokenreact/main.mjs")), st = readSource(join(here, "../splash/stage.mjs"));
   ok(/phase: "place", blocks, scene/.test(tm), "B6 the reactions ask the moment for its blocks and their scene rects");
   ok(/const sc = scene\[i\]/.test(tm) && /sc \? \{ x: sc\.l, y: sc\.t \}/.test(tm) && /P\.frameScreen\(a, was, canvas\.stage\.position\)/.test(tm), "B6 ... and take a scene rect through their plan frame");
   ok(/data\.blocks\.push\(\.\.\.blocks\(Array\.isArray\(data\.scene\) \? data\.scene : null\)\)/.test(st), "B6 the moment answers with both");
@@ -259,7 +260,7 @@ const bare = { side: 300, party: false };   // a seat with nothing of its own on
 
 /* B8: nothing clean anywhere: the canonical block as it is */
 {
-  const st = readFileSync(join(here, "../splash/stage.mjs"), "utf8"), lp = readFileSync(join(here, "../splash/letter-plan.mjs"), "utf8");
+  const st = readSource(join(here, "../splash/stage.mjs")), lp = readSource(join(here, "../splash/letter-plan.mjs"));
   ok(/asIs: worst\(c1\.moved\)/.test(st) && /const asIs = !!\(table\.rigid && seat\.asIs\);/.test(lp) && /return asIs \|\| s <= tHit \+ eps \? P\.map\(\(\) => z\) : null;/.test(lp), "B8 a canonical block with no clean place is taken as it is (source)");
   ok(/if \(!out \|\| !worst\(alt\.moved\) \|\| \(LP\.coverMax\(alt, toks\) <= CANON_FREE && LP\.coverMax\(out, toks\) > CANON_COVER\)\) out = own = alt;/.test(st), "B8 a seat searches by itself only for a clean place, or one that frees every token (source)");
   ok(/const CANON_FREE = 0\.01, CANON_COVER = 0\.03, CELL_HOLD = 12;/.test(st) && /ctl\.cell = cs\.cell;/.test(st), "B8 a moment laid out again stays in its cell (source)");
@@ -292,7 +293,7 @@ const bare = { side: 300, party: false };   // a seat with nothing of its own on
 
 /* B9: the GM's desk as a shared zone */
 {
-  const tm = readFileSync(join(here, "../tokenreact/main.mjs"), "utf8");
+  const tm = readSource(join(here, "../tokenreact/main.mjs"));
   ok(/export const DESK_ZONE = Object\.freeze\(\{ w: 52, gap: 19, h: 192 \}\);/.test(tm), "B9 the desk's end inside the standard view, as measured live (52 x 192 px, 19 px under the challenges' panel)");
   ok(/const dk = deskZone\(d, !!document\.body\?\.classList\?\.contains\?\.\("ita-tactics"\)\);\n\s+if \(dk\) zs\.push\(dk\);/.test(tm), "B9 ... a shared zone on every seat while a fight is on");
   const m = /export function deskZone\(dock, on\) \{ return ([^;]+); \}/.exec(tm);

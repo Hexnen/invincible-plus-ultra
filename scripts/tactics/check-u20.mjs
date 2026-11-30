@@ -7,6 +7,7 @@
 //   C. U89: a way of moving or a door that cannot be taken says why AND what to do in its tooltip and its aria-label, the row carries
 //      neither sentence, and a click still opens the question to the GM
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { Table, ok, eq, done } from "./testkit.mjs";
 import * as V from "./view-pure.mjs";
 import * as D from "./desk-pure.mjs";
@@ -159,7 +160,7 @@ const boxOf = (p) => R(p.left, p.top, p.w, p.h);
   ok(!/itd-way-why/.test(dock) && !/itd-way-why/.test(css) && /\.itd-way\[aria-disabled="true"\] \{[^}]*border: 2px dashed/.test(css) && /r\.disabled \? icon\("fa-ban"\)/.test(dock), "C: no reason inside the row; a refused row is told apart by its dashed frame and the no-entry sign");
   for (const s of ["open", "breached", "closed", "locked", "sealed"]) for (const k of [`ITAC.why.doorState.${s}`, `ITAC.fix.doorState.${s}`]) ok(typeof EN[k] === "string" && typeof PL[k] === "string" && EN[k] !== PL[k] && /[.]$/.test(EN[k]) && /[.]$/.test(PL[k]), `C: ${k} is a sentence in both languages`);
   /* the ways of a move (the panel without the map's preview): the same two sentences on a way that cannot be taken */
-  const model = readFileSync(new URL("./ui/model-pure.mjs", import.meta.url), "utf8");
+  const model = readSource(new URL("./ui/model-pure.mjs", import.meta.url));
   ok(/why: disabled \? \(mine \? wayWhy\(t, facts, ref\.reason, ref\.params\) : wayWhy\(t, facts, o\.disabled\)\) : null/.test(model) && /disabled: r\.disabled, why: r\.why, asking:/.test(model), "C: a way of moving that cannot be taken carries why and what to do, down to the row");
 }
 

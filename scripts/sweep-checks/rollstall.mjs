@@ -17,6 +17,7 @@
      R8  a pushed roll, a map layer, a miss, a clock not good yet: nothing asked ahead, the same calls as before.
    The page, the canvas and the engine are fakes (critlate.mjs's), on a virtual clock; the impact's plan is the real one. */
 import { ok, eq, done, summary } from "../tactics/testkit.mjs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import * as SL from "../splash/logic.mjs";
 import { planImpact } from "../letters/impact/plan.mjs";
 import { impactApi } from "../tokenreact/impact-node.mjs";
@@ -267,7 +268,7 @@ for (const [bn, board] of [["empty", BOARDS.empty], ["crowd", BOARDS.crowd]]) fo
   ok(b.length === a.length && (w.early.warmed ?? 0) === named.length && !(n.early.warmed > 0), `W ${tag}: an engine without warmFor is asked nothing (${n.early.warmed ?? 0})`);
 }
 { const { readFileSync } = await import("node:fs");
-  const src = readFileSync(new URL("../splash/stage.mjs", import.meta.url), "utf8");
+  const src = readSource(new URL("../splash/stage.mjs", import.meta.url));
   ok(/else warmImpact\(ctl, wp, q\);/.test(src) && /return I\.warmFor\(shot\.spec\) \|\| 0;/.test(src), "W the layout ahead names the blow to the engine (warmImpact -> I.warmFor)"); }
 console.log(`  most placings of one layout ahead: ${heavy}; the impact asked at least ${Math.round(gain)} ms before its first drawing`);
 Object.defineProperty(globalThis, "performance", { value: realPerf, configurable: true, writable: true });

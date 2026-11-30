@@ -1,10 +1,11 @@
 // node scripts/sweep-checks/t24.mjs  (T042 amend drops the held exception card; T043 aborted knockback leaves no 'landed')
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { MTable } from "../tactics/check-kit-map.mjs";
 let n = 0, f = 0;
 const ck = (name, c) => { n++; if (!c) { f++; console.log("FAIL", name); } };
-const src = readFileSync(fileURLToPath(new URL("../tactics/engine-pure.mjs", import.meta.url)), "utf8");
+const src = readSource(fileURLToPath(new URL("../tactics/engine-pure.mjs", import.meta.url)));
 // T043: source guard on the landed write
 const land = src.split("\n").find((l) => l.includes("(P.data.landed ??= {})"));
 ck("T043 landed write skips aborted child", !!land && land.includes('I.data.result !== "aborted"') && land.includes('I.status !== "aborted"'));

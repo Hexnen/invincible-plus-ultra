@@ -1,4 +1,5 @@
 import "../tokenreact/impact-node-prime.mjs";      // the vendored engine's impact table for pure.mjs (on a page: the running engine's L.impact)
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 // node scripts/sweep-checks/impcall.mjs  (IMPCALL, 2026-11-15: plus-ultra's impact-frame callers on LETR 1.9.21).
 // Engine 1.9.20 / 1.9.21: the tokens take part in an impact as figures (subject, the attacker `from`, `also`), and the strongest impacts are a
 // one-second cut (24 ticks; 1.9.20: 12 = 500 ms). Checks (each failed on tactics-integrated-144 with 1.9.21 vendored):
@@ -134,13 +135,13 @@ async function crowd(who, base) {
 ck("A alsoOf: sorted, unique, without the subject and the attacker, at most 6",
   JSON.stringify(P.alsoOf(["c", "a", "b", "a", "S", "F", "d", "e", "f", "g", "h"], ["S", "F"])) === JSON.stringify(["a", "b", "c", "d", "e", "f"]));
 ck("A impactAfter: the plan's length, capped by the engine's longest impact", P.impactAfter({ limits: { maxTicks: 24 } }, { ms: 1500 }) === 1000 && P.impactAfter({ limits: { maxTicks: 24 } }, { ms: 708.4 }) === 709 && P.impactAfter({ limits: { maxTicks: 12 } }, { ms: 708 }) === 500 && P.impactAfter(null, { ms: 900 }) === 900);
-{ const src = fs.readFileSync(new URL("../tokenreact/main.mjs", import.meta.url), "utf8");
+{ const src = readSource(new URL("../tokenreact/main.mjs", import.meta.url));
   ck("A no fixed 500 ms cap on the impact's length in the token reactions", !/Math\.min\(500,/.test(src)); }
 
 /* ================================================================== B: the roll splash */
 ck("B alsoTargets: the targets after the first (the subject), Foundry ids only, at most 6",
   JSON.stringify(IP.alsoTargets(["AAAAAAAAAAAAAAAA", "BBBBBBBBBBBBBBBB", "bad", "CCCCCCCCCCCCCCCC"])) === JSON.stringify(["BBBBBBBBBBBBBBBB", "CCCCCCCCCCCCCCCC"]) && IP.alsoTargets(["AAAAAAAAAAAAAAAA"]).length === 0);
-{ const src = fs.readFileSync(new URL("../splash/stage.mjs", import.meta.url), "utf8");
+{ const src = readSource(new URL("../splash/stage.mjs", import.meta.url));
   ck("B the splash's impact passes the other targets as also", /IP\.alsoTargets\(ctl\.targets\)/.test(src) && /s\.also = also/.test(src));
   ck("B the splash's fallback end of an impact reads the engine's own longest impact (not 500 ms)", /impactMaxMs\(LE\?\.impact\)/.test(src) && !/IMPACT_MAX_MS = 500\b/.test(src)); }
 

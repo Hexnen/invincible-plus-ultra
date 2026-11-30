@@ -13,6 +13,7 @@
    C  a player's seat: reads the table's values, writes none, is told once, keeps its own memory;
    D  the seat's own safeguards still apply (reduced motion, photosensitive mode, Foundry's interface volume). */
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -106,7 +107,7 @@ for (const a of AREAS) {
   try { const m = await import(`../${a}`); mods[a] = m; m.start({ init: true }); started[a] = true; } catch (e) { started[a] = String(e?.message ?? e); }
 }
 /* scripts/module.js is the page's entry script (not loadable in node): its two options are registered here exactly as its source does */
-const moduleSrc = readFileSync(join(root, "module.js"), "utf8");
+const moduleSrc = readSource(join(root, "module.js"));
 for (const [id, key] of [["EXPERIMENTAL", "experimental"], ["INLINE_STUNTS", "inlineStunts"]]) {
   const m = new RegExp(`game\\.settings\\.register\\(MODULE_ID, ${id}, \\{([\\s\\S]*?)\\n  \\}\\);`).exec(moduleSrc);
   const body = m?.[1] ?? "";
@@ -269,7 +270,7 @@ ck("D5 with neither, the seat follows the table", Slash.calmHere(false) === fals
 const FP = await import("../tactics/ui/feedback-pure.mjs");
 ck("D6 the fight's sounds: the table's volume at Foundry's default interface volume", FP.seatVolume(0.5, 0.5) === 0.5 && FP.seatVolume(0.2, 0.5) === 0.2 && FP.seatVolume(0, 0.5) === 0);
 ck("D7 a seat that muted or lowered Foundry's interface sounds hears them so", FP.seatVolume(0.5, 0) === 0 && FP.seatVolume(0.5, 0.25) === 0.25 && FP.seatVolume(1, 1) === 1 && FP.seatVolume(0.5, undefined) === 0.5);
-const src = (p) => readFileSync(join(root, p), "utf8");
+const src = (p) => readSource(join(root, p));
 ck("D8 the fight's sounds are played at the seat volume", /FP\.seatVolume\(setting\("tacticsSoundVolume", 0\.5\)/.test(src("tactics/ui/feedback.mjs")));
 for (const p of ["tokenhalo/halo.mjs", "combat/banner.mjs", "combat/bar.mjs", "turn/message.mjs", "party/panel.mjs", "challenges/hud.mjs", "challenges/camera.mjs", "slash/main.mjs"])
   ck(`D9 ${p} still reads the seat's own reduced motion`, /prefers-reduced-motion: reduce/.test(src(p)));

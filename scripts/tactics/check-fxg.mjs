@@ -3,12 +3,13 @@
 // news line written while its actor was hidden stays hidden after a reveal). What can be held without Foundry; the live look is in
 // dev/combat-handoff.md.
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done } from "./testkit.mjs";
 import * as CP from "./ui/camera-pure.mjs";
 import * as V from "./view-pure.mjs";
 import * as N from "../i18n/item-names.mjs";
 
-const src = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+const src = (f) => readSource(new URL(f, import.meta.url));
 
 /* ---- D115: a drive (vehicleHandle to another zone) is a walk for the watching seats */
 {

@@ -2,6 +2,7 @@
 // It proves that the pieces fit (requests over the socket, state in the Combat flag, rolls read from chat messages, document updates, events, undo).
 // It proves nothing about the real Foundry or the real system: that list is in the handoff.
 import { ok, eqc as eq, done } from "./testkit.mjs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 
 const MOD = "invincible-plus-ultra";
 const setPath = (o, path, v) => { const ks = path.split("."); let cur = o; for (const k of ks.slice(0, -1)) cur = cur[k] ??= {}; const last = ks.at(-1); if (last.startsWith("-=")) delete cur[last.slice(2)]; else cur[last] = v; };
@@ -197,7 +198,7 @@ eq((await fromPlayer("p1", { op: "endTurn", actor: "cbH1", round: 1, slot: 0 }, 
 /* ---- P8g: D95, D97, D98, D100, D96 (the Foundry half) */
 {
   const { readFileSync } = await import("node:fs");
-  const src = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+  const src = (rel) => readSource(new URL(rel, import.meta.url));
   /* D95: every chat message the executor makes carries the engine's mark as a DOCUMENT option */
   const E = await import("./engine.mjs"), n0 = chatMade.length;
   /* FXE3: the card may be sealed (the whisper of a hidden one's dice kept, view-pure diceCard) and Roll#toMessage may get the GM-only mode;

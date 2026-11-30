@@ -12,6 +12,7 @@
         translated word (smooth and stepped), and the stage aligns the shown word's contact to the English key's for the other looks;
      W  wiring: applyLabels fills LBL.sfx, the announcement, the lettered plan and the classic splash show the seat's word. */
 import fs from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done, summary } from "../tactics/testkit.mjs";
 import * as SL from "../splash/logic.mjs";
 import * as LP from "../splash/letter-plan.mjs";
@@ -19,7 +20,7 @@ import * as IP from "../splash/impact-plan.mjs";
 import { EN, PL } from "../splash/lang.mjs";
 import { bannedIn } from "../i18n/glossary-banned.mjs";
 
-const src = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
+const src = (p) => readSource(new URL(p, import.meta.url));
 const ALL = [...Object.values(SL.ACTIONS).flat(), ...SL.FAIL, ...SL.SOFTFAIL, ...SL.PUSHFAIL, ...SL.PUSHPRE, ...SL.WRECK];
 const KEYS = Object.entries(SL.SFX_KEYS);
 const plLabels = () => Object.fromEntries(KEYS.map(([, k]) => [k, PL[`INSPLASH.Word.${k}`]]));

@@ -10,13 +10,14 @@
      (c) the sources: main.mjs keeps every rule of who sees what before the lettered stage, the stub engine (no renderer) is not used,
          the setting exists in both languages. */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done } from "./testkit.mjs";
 import * as SL from "../splash/logic.mjs";
 import * as LP from "../splash/letter-plan.mjs";
 import * as SLang from "../splash/lang.mjs";
 
 const here = new URL(".", import.meta.url);
-const src = (p) => readFileSync(new URL(p, here), "utf8");
+const src = (p) => readSource(new URL(p, here));
 const seq = (vals) => { let i = 0; return () => vals[i++ % vals.length]; };
 const ev = (rd, rng = seq([0.1, 0.5, 0.9, 0.3])) => SL.buildEvent({ newSixes: 0, rerolled: 0, pushed: false, stress: 0, action: "slugfest", ...rd }, { rng, st: null, dryN: 0 });
 const roles = (p) => p.items.map((it) => it.role);

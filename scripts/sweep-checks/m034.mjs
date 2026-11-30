@@ -1,12 +1,13 @@
 // node scripts/sweep-checks/m034.mjs  (S034: the start banner counts only combatants this client may see; S035: a scene-less combat's end banner
 // does not depend on game.combat still pointing at the deleted combat)
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 let n = 0, f = 0;
 const ck = (name, c) => { n++; if (!c) { f++; console.log("FAIL", name); } };
 globalThis.game = { user: { isGM: false } };
 const Bar = await import("../combat/bar.mjs");
 const src = readFileSync(new URL("../combat/main.mjs", import.meta.url), "utf8");
-const bar = readFileSync(new URL("../combat/bar.mjs", import.meta.url), "utf8");
+const bar = readSource(new URL("../combat/bar.mjs", import.meta.url));
 // S034
 ck("bar exports seen()", typeof Bar.seen === "function");
 const seen = Bar.seen ?? ((c) => !!c);

@@ -8,6 +8,7 @@
    - the pure reducer never rolls by itself;
    - there is ONE of everything: no stand-in is left, one executor, one relay, one store, one system adapter, one string table, one entry. */
 import fs from "node:fs";
+import { source } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ok, eq, done } from "./testkit.mjs";
@@ -49,7 +50,7 @@ for (const f of ["state-pure.mjs", "ledger-pure.mjs", "initiative-pure.mjs", "sc
 const MARK = /\[(B\d{3,4}|R\d+|OQ-\d+|U|D|A-\d+|LR-\d+|ZR-\d+|G-[ZL]\d+|L\d+|I\d+|plan [\d.]+)\]|spec \d+(\.\d+)*/g;
 for (const [f, min] of [["flows/attack.mjs", 40], ["flows/simple.mjs", 10], ["flows/kit.mjs", 8], ["engine-pure.mjs", 40], ["mods-pure.mjs", 15], ["catalog-pure.mjs", 1], ["view-pure.mjs", 5], ["relay-pure.mjs", 4], ["journal-pure.mjs", 5],
   ["economy-pure.mjs", 4], ["director-pure.mjs", 3], ["zones-pure.mjs", 2], ["flows/move.mjs", 30], ["movement-pure.mjs", 30], ["flows/acts.mjs", 15], ["flows/hazards.mjs", 15], ["actions-pure.mjs", 5]]) {
-  const n = (read(f).match(MARK) ?? []).length;
+  const n = ((f === "engine-pure.mjs" ? source("tactics/engine-pure.mjs") : read(f)).match(MARK) ?? []).length;      // IPU-0: the engine counts as its whole area after a split
   ok(n >= min, `${f}: citation marks present (${n}, want at least ${min})`);
 }
 for (const f of all) {
@@ -106,7 +107,7 @@ ok(!fs.existsSync(path.join(here, "gm.mjs")), "the executor is engine.mjs alone 
 for (const f of code.filter((f) => f !== "engine.mjs" && f !== "testkit.mjs")) ok(!/\bD\.handle\(/.test(strip(read(f))), `${f}: only the executor runs the director`);
 for (const f of code.filter((f) => !["store.mjs", "source.mjs"].includes(f))) ok(!/\.tactics\.(state|log|claim)`\]/.test(strip(read(f))), `${f}: only the store writes the state and the journal`);
 ok(!/\bE\.handle\(|\bO\.reduce\(/.test(strip(read("engine.mjs"))), "the executor reaches the reducer and the engine only through the director");
-const tail = fs.readFileSync(path.join(here, "..", "module.js"), "utf8");
+const tail = source("module.js");      // IPU-0: module.js and the files a split moves its loader to
 eq((tail.match(/import\(\s*["']\.\/tactics\/[^"']+["']\s*\)/g) ?? []).length, 1, "scripts/module.js loads the tactics folder with one import");
 ok(/import\(\s*["']\.\/tactics\/main\.mjs["']\s*\)/.test(tail), "and that import is main.mjs");
 

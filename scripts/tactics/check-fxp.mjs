@@ -14,6 +14,7 @@
      U183  the cost of Charge / boarding learned only after the click
      U184  the GM's move pick on a zone under a token selects that token */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { Table, ok, eq, done } from "./testkit.mjs";
 import * as E from "./engine-pure.mjs";
 import * as V from "./view-pure.mjs";
@@ -24,7 +25,7 @@ import * as N from "./ui/news-pure.mjs";
 import { tIn } from "./lang.mjs";
 
 const here = new URL(".", import.meta.url);
-const src = (p) => readFileSync(new URL(p, here), "utf8");
+const src = (p) => readSource(new URL(p, here));
 const tr = (l) => (k, p = {}, f) => tIn(l, k, p, f);
 const t = tr("pl");
 const code = (env) => env?.error?.code ?? (env?.ok ? "ok" : "?");
@@ -213,7 +214,7 @@ async function slain(answer, o = {}) {
   eq([gt.end.auto, !!gt.end.spent, gt.out?.reason, N.autoDelay(gt.end, 1500)], [true, true, "spent", 3500], "ANSA (FXP-6, FXN-1): the GM's tick on: the spent NPC turn passes by itself after 3.5 s");
   ok(!!g.end.req, "U179: the GM's End turn carries its request");
   /* a player's own spent turn still passes by itself (D133 unchanged) */
-  ok(/const tick = !!facts\.autoSkip, autoEnd = auto && tick, confirm = !autoEnd;/.test(src("./ui/model-pure.mjs")), "ANSA (FXP-6): the rule is the tick's, the same on every seat (no staff exception)");
+  eq([g.end.auto, g.end.confirm, gt.end.auto, gt.end.confirm], [false, true, true, false], "ANSA (FXP-6): the rule is the tick's, the same on every seat (no staff exception)");      // IPU-0: called, not read
 }
 
 /* ================================================================== D162: the bar's spoken line during a turn this client may not see */

@@ -11,11 +11,12 @@
      F  the far side: with the view free the word stands on the struck token's side away from the attacker, never between the two
      C  the callers use it (source pins: documents only, reduced motion respected, travel on the word only). */
 import fs from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done, summary, seeded } from "../tactics/testkit.mjs";
 import * as D from "../direct.mjs";
 import * as P from "../tokenreact/pure.mjs";
 
-const src = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
+const src = (p) => readSource(new URL(p, import.meta.url));
 const doc = (id, x, y, o = {}) => ({ id, x, y, width: 1, height: 1, hidden: false, ...o });
 const GS = 100;
 

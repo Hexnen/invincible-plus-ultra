@@ -16,6 +16,7 @@ import "../tokenreact/impact-node-prime.mjs";      // CALLERS2: the vendored eng
    UNMIRROR: the lettering engine's preferences are the engine's own table since 1.9.16 (L.table / L.setTable); this module no longer
    mirrors them, so their checks moved to sweep-checks/unmirror.mjs (two seats on the real engine settings code). */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -118,7 +119,7 @@ ck("A5 none of them is listed twice in Foundry's own list (the window shows them
 ck("A6 one settings menu for everyone (players open it read-only)", settingsApi.menus.get(`${MOD}.tableSettings`)?.restricted === false);
 const SRC = ["splash/main.mjs", "splash/migrate.mjs", "tokenreact/main.mjs", "tokenanim/main.mjs", "tokenanim/panel.mjs", "table/main.mjs", "table/app.mjs", "table/defs.mjs"];
 for (const s of SRC) {
-  const src = readFileSync(join(root, s), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  const src = readSource(join(root, s)).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
   ck(`A7 ${s} names no client scope`, !/scope\s*:\s*["']client["']|\bclient\(['"]/.test(src));
 }
 const panelSrc = readFileSync(join(root, "tokenanim/panel.mjs"), "utf8");

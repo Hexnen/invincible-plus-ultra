@@ -5,6 +5,7 @@
 //   ANSI-4 (FXA2 U198)   a mark in the news line takes the line's own letters and baseline
 // The rule itself is the engine's and unchanged [B2168], [B2279]: these checks pin how the cards are built and drawn.
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eqc as eq, done, Table, seeded } from "./testkit.mjs";
 import * as K from "./kit-pure.mjs";
 import * as O from "./ops-pure.mjs";
@@ -12,7 +13,7 @@ import { EN, PL, t as say } from "./lang.mjs";
 import * as UI from "./ui/model-pure.mjs";
 import * as Desk from "./desk-pure.mjs";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel) => readSource(new URL(rel, import.meta.url));
 const decl = (actor, action, extra = {}) => ({ op: "declare", actor, decl: { action, ...extra } });
 const item = (id, name, type) => ({ id, name, type, level: null, power: null, boosts: [], autos: [], fx: [], flags: { kit: null, off: false, types: [], alt: false }, wf: {} });
 const t = (k, prm, fb) => say(k, prm, fb);

@@ -9,6 +9,7 @@
 // Runtime on a fake Foundry (scripts/tokenanim/main.mjs): the drawing uses the mesh's skew and puts it back exactly; `posed` shows the
 // lying turn only for the length of one call. Fails on tactics-integrated-159 (d5c3c8e): no fy, no held, no posed.
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 let n = 0, f = 0;
@@ -205,7 +206,7 @@ Hooks.callAll("canvasTearDown"); for (const t of toks) Hooks.callAll("drawToken"
   M.posed([Faced], () => { inside = Faced.mesh.rotation; });
   ck("posed: the table's switch off poses nothing", inside === 1.1659);
   values["invincible-plus-ultra.tokenAnimOn"] = true;
-  const react = readFileSync(join(root, "tokenreact", "main.mjs"), "utf8");
+  const react = readSource(join(root, "tokenreact", "main.mjs"));
   ck("the token reaction's impact frame is asked inside posed (the struck token, its attacker, the rest of the crowd)", /TokAnim\.posed\(\[tok, spec\.from, \.\.\.\(spec\.also \?\? \[\]\)\], \(\) => I\.play\(spec\)\)/.test(react) && (react.match(/I\.play\(/g) ?? []).length === 1);
 }
 console.log(`sweep lying: ${n} checks, ${f} failed`);

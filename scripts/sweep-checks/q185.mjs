@@ -1,8 +1,9 @@
 // node scripts/sweep-checks/q185.mjs  (FXQ: UX review 2 rows U185, U186, U187, U192 and the CSS sweep findings S095-S106)
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 let n = 0, f = 0;
 const ck = (name, c) => { n++; if (!c) { f++; console.log("FAIL", name); } };
-const rd = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+const rd = (p) => readSource(new URL(p, import.meta.url));
 const tryImport = async (p) => { try { return await import(new URL(p, import.meta.url)); } catch (e) { console.log("import failed", p, String(e).slice(0, 200)); return {}; } };
 
 /* ---- U185: the bar over the macro bar beside a popped-out chat stays whole inside its room ---- */
@@ -34,7 +35,7 @@ ck("U187 card line for no effects", /else out\.push\(t\("ITAC\.ui\.line\.failNon
 ck("U187 text in EN and PL", (lang.match(/"ITAC\.ui\.line\.failNone":/g) ?? []).length === 2 && /"ITAC\.ui\.line\.failNone": "Zastosuj zatrzyma zegar/.test(lang));
 
 /* ---- U192: broken and the injury come before the stunts in a news row ---- */
-const M = await tryImport("../tactics/ui/model-pure.mjs");
+const M = await tryImport("../tactics/ui/model-pure.mjs"), TL = await tryImport("../tactics/lang.mjs");
 const view = { round: 1, news: [{ id: "n5_f1", kind: "action", actor: "a", name: "Hit", round: 1, rows: [{ target: "b", hit: true, taken: 16, stunts: ["doubleDamage"], down: true, crit: { n: 13, id: "torn" } }] }], knowledge: {} };
 const txt = M.newsData?.(view, {}, { staff: false, c: (id) => ({ id, name: id }) }, (k, d) => k + (d ? JSON.stringify(d) : ""))?.text ?? "";
 ck("U192 broken before the stunt", txt.indexOf("status.broken") > 0 && txt.indexOf("status.broken") < txt.indexOf("stunt.doubleDamage"));
@@ -63,7 +64,11 @@ ck("S104 stepper reads aria-disabled", !/\.ita-step button[^{]*:disabled/.test(t
 ck("S105 end fill takes the real time", tui.includes("animation: itd-end-fill var(--itd-end-ms, 1.5s) linear forwards;") && /--itd-end-ms: \$\{autoDelay\(e\)\}ms/.test(rd("../tactics/ui/dock.mjs")));
 const sp = rd("../../styles/sheet-plus.css");
 ck("S106 reduced motion draws no landing ring", /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.invincible\.sheet\.actor \.isp-landed::after \{ display: none; \}/.test(sp));
-ck("U188 the queue word drops its trailing space", rd("../tactics/ui/model-pure.mjs").includes('if (w.kind === "triggerQueue") return String(titleOf({ ...w, to: "player" }, t, facts)).trim();'));
+{ /* IPU-0: called, not read: a waiting start-of-round queue names itself without the space its title keeps for a round number */
+  const tPl = (k, p, d) => TL.tIn("pl", k, p, d), title = TL.tIn("pl", "ITAC.Prompt.triggerQueue.Title.roundStart", { round: "", name: "" });
+  const word = M.waitingData?.([{ to: ["u1"], kind: "triggerQueue", data: { at: "roundStart" }, what: "card" }], { me: "u2", userName: () => "Ala" }, tPl)?.[0]?.what?.[0] ?? "";
+  ck("U188 the queue word drops its trailing space", word.length > 0 && word === title.trim() && !/\s$/.test(word));
+}
 ck("S096 no dead heading ink rule after the blanket inherit", !rd("../../styles/chat.css").includes(":is(h1, h2, h3, h4, h5, h6, strong, b) { color: var(--isp-ink); }"));
 
 console.log(`sweep q185: ${n} checks, ${f} failed`);

@@ -13,12 +13,13 @@ import "../tokenreact/impact-node-prime.mjs";      // CALLERS2: the vendored eng
      S5  the call sites: main.mjs hands the shared instant to Stage.play and no per-seat poll or sleep sits between the shared start and it;
      S6  token reactions: the blow's instant comes from the change's server stamp (sharedHit), not from this seat's timer. */
 import fs from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done, seeded } from "./testkit.mjs";
 import * as SL from "../splash/logic.mjs";
 import * as C from "../shared-clock.mjs";
 import { impactApi } from "../tokenreact/impact-node.mjs";   // CALLERS2: fake engines carry the engine's public impact table
 
-const src = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
+const src = (p) => readSource(new URL(p, import.meta.url));
 
 /* ================================================================== S1: the table's clock */
 {

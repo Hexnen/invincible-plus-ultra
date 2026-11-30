@@ -9,6 +9,7 @@
      FXN-1       «Tick działa też u MG, 3,5 s zostaje»: with the tick a turn that starts with nothing left passes after 3.5 s with the
                  hourglass line; without it, it waits for the question */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { Table, ok, eq, done } from "./testkit.mjs";
 import * as V from "./view-pure.mjs";
 import * as D from "./desk-pure.mjs";
@@ -23,7 +24,7 @@ import { tIn, EN, PL } from "./lang.mjs";
 import { EN as CEN, PL as CPL } from "../combat/lang.mjs";
 
 const here = new URL(".", import.meta.url);
-const src = (p) => readFileSync(new URL(p, here), "utf8");
+const src = (p) => readSource(new URL(p, here));
 const tr = (l) => (k, p = {}, f) => tIn(l, k, p, f);
 const t = tr("pl");
 const code = (env) => env?.error?.code ?? (env?.ok ? "ok" : "?");
@@ -77,7 +78,7 @@ const markAll = async (T, u, cid) => { await T.req(u, { op: "mark", actor: cid, 
   const off = gmDock(T, "N1").end, on = gmDock(T, "N1", {}, true).end;
   eq([off.auto, off.ready, off.confirm], [false, true, true], "FXP-6: GM tick off: the spent NPC turn waits for End turn and its question");
   eq([on.auto, on.label, N.autoDelay(on, 1500)], [true, PL["ITAC.ui.end.auto"], 1500], "FXP-6: GM tick on: the spent NPC turn passes by itself (no staff exception any more)");
-  ok(!/spent && facts\.staff/.test(src("./ui/model-pure.mjs")), "FXP-6: the GM seat's exception (FXP U179) is gone from the model");
+  eq([off.auto, off.confirm, on.auto, on.confirm], [false, true, true, false], "FXP-6: the GM seat's exception (FXP U179) is gone from the model");      // IPU-0: called, not read
 }
 
 /* ---- FXN-1: a turn that starts with nothing left */

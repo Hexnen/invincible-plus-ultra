@@ -22,6 +22,7 @@ import { ok, eq, done, summary } from "../tactics/testkit.mjs";
 import * as Lib from "./lib/splash-seat.mjs";
 import * as LP from "../splash/letter-plan.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -178,7 +179,7 @@ for (const bd of ["warehouse", "crowd"]) for (const stopAt of [1, 3, 9]) for (co
   ok(a.left > 0 && a2.left === 0, `F6 the roller moved after ${a.slots} slots; the layout ahead for the new place ends (${a2.slots} slots)`);
   eq(pic(moved), pic(fresh), "F6 the roller moved between two slots: the picture of a seat that lays out for the new place only");
   /* many inputs begun and left: the store of searches put by stays small */
-  const src = readFileSync(join(here, "../splash/stage.mjs"), "utf8");
+  const src = readSource(join(here, "../splash/stage.mjs"));
   const max = Number(src.match(/STEPS_MAX = (\d+)/)?.[1]);
   ok(max >= 2 && max <= 12 && /if \(pending\.size > STEPS_MAX\) pending\.delete\(pending\.keys\(\)\.next\(\)\.value\)/.test(src), `F6 at most ${max} searches are put by (the oldest dropped)`);
 }
@@ -192,7 +193,7 @@ for (const bd of ["warehouse", "crowd"]) for (const stopAt of [1, 3, 9]) for (co
   tick = 0;
   ok(a.left === 0 && a.slots > 20 && a.slots <= steps + 2, `F7 a slot used up before its layout still takes one step: the prepare ends (${a.slots} slots, ${steps} steps)`);
   eq(pic(hard), pic(plain), "F7 ... the same picture");
-  const src = readFileSync(join(here, "../splash/stage.mjs"), "utf8");
+  const src = readSource(join(here, "../splash/stage.mjs"));
   const rounds = Number(src.match(/PREP_ROUNDS = (\d+)/)?.[1]);
   ok(rounds >= a.slots, `F7 the prepare may take as many slots as the finest cut needs (${rounds} allowed, ${a.slots} needed)`);
   ok(/round < PREP_ROUNDS/.test(src), "F7 the slots go on up to PREP_ROUNDS");
@@ -207,14 +208,14 @@ for (const bd of ["warehouse", "crowd"]) for (const stopAt of [1, 3, 9]) for (co
   ok(short.long <= lim(6), `F8 a slot the page has 2 ms for is 6 ms at most (${short.long.toFixed(2)})`);
   ok(mid.long <= lim(9) && mid.long > 8, `F8 a slot the page has 9 ms for is 9 ms (${mid.long.toFixed(2)})`);
   ok(wide.long <= lim(12) && wide.long > 11, `F8 a slot the page has 49 ms for is 12 ms (${wide.long.toFixed(2)})`);
-  const src = readFileSync(join(here, "../splash/stage.mjs"), "utf8"), main = readFileSync(join(here, "../splash/main.mjs"), "utf8");
+  const src = readSource(join(here, "../splash/stage.mjs")), main = readSource(join(here, "../splash/main.mjs"));
   const retry = Number(src.match(/PREP_RETRY_MS = (\d+)/)?.[1]);
   ok(retry > 0 && retry <= 50 && /requestIdleCallback\(again, \{ timeout: PREP_RETRY_MS \}\)/.test(src), `F8 the next slot is asked for ${retry} ms later at the latest`);
   ok(/Stage\.prepare\(ev, [^;]*when === 'idle', 0, when === 'idle' \? \(idle \?\? null\) : null\)/.test(main), "F8 the roll's layout ahead hands the page's idle time to the stage");
 }
 /* the callers: the layout's two searches are run in steps by the stage, and nowhere in one go */
 {
-  const src = readFileSync(join(here, "../splash/stage.mjs"), "utf8");
+  const src = readSource(join(here, "../splash/stage.mjs"));
   ok(/LP\.composeMomentSteps\(/.test(src) && !/LP\.composeMoment\(/.test(src.replace(/\/\*[\s\S]*?\*\//g, "")), "F2 the stage composes in steps (LP.composeMomentSteps), never in one go");
   ok(/LP\.seatPlaceSteps\(/.test(src) && !/LP\.seatPlace\(/.test(src.replace(/\/\*[\s\S]*?\*\//g, "")), "F2 the stage places in steps (LP.seatPlaceSteps), never in one go");
 }

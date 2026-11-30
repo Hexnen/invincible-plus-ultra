@@ -1,4 +1,5 @@
 import "../tokenreact/impact-node-prime.mjs";      // CALLERS2: the vendored engine's impact table for pure.mjs (on a page: the running engine's L.impact)
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 // node scripts/sweep-checks/fxi-token.mjs  (FXI-TOKEN: the token reactions' fixes after the blind review ADVI: findings 1, 2, 3, 5, 8, 13,
 // 15, 16). The harness is wire1-tokenreact's fake Foundry; the engine is a recording stand-in whose words carry a real-shaped entrance
 // (a contact drawing) and whose L.impact records its calls and plans. Every check names the finding it guards (I<n> = ADVI finding n) and
@@ -258,7 +259,7 @@ async function seats(build, run, ms = 1500) {
 }
 /* ---- I8: the splash may make room: the blow's instant is announced */
 ck(`I8 every moment announces its blow's instant and tokens (${reacted.length} announcements)`, reacted.length > 0 && reacted.filter((d) => d.phase !== "place").every((d) => d.phase === "hit" && Number.isFinite(d.at) && Array.isArray(d.ids)));   // FIN-CALLERS: "place" asks where the splash stands
-{ const src = (await import("node:fs")).readFileSync(new URL("../tokenreact/main.mjs", import.meta.url), "utf8");
+{ const src = readSource(new URL("../tokenreact/main.mjs", import.meta.url));
   ck("I8 the splash's announcements are heard (invincible-plus-ultra.splashMoment)", /splashMoment/.test(src) && /Hooks\.on\(SPLASH_HOOK, onSplash\)/.test(src));
   ck("never a timer or a loop of impacts", !/setInterval\([^)]*impact/i.test(src)); }
 console.log(`sweep fxi-token: ${n} checks, ${f} failed`);

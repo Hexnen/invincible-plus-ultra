@@ -1,12 +1,13 @@
 import "../tokenreact/impact-node-prime.mjs";      // CALLERS2: the vendored engine's impact table for pure.mjs (on a page: the running engine's L.impact)
 // node scripts/sweep-checks/ltok.mjs  (LTOK: token reactions to Health / Resolve changes, comic lettering at the token)
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import * as P from "../tokenreact/pure.mjs";
 import * as Owner from "../tokenreact/owner.mjs";
 import * as FP from "../tactics/ui/feedback-pure.mjs";
 let n = 0, f = 0;
 const ck = (name, c) => { n++; if (!c) { f++; console.log("FAIL", name); } };
-const rd = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+const rd = (p) => readSource(new URL(p, import.meta.url));
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /* A: what happened */

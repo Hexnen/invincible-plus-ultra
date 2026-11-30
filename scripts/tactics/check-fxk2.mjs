@@ -26,6 +26,7 @@ import { whyOf } from "./ui/feedback-pure.mjs";
 import { EN, PL, t, tIn, errText } from "./lang.mjs";
 import { REAL } from "./check-pwb-items.mjs";
 import { readFileSync, readdirSync } from "node:fs";
+import { fnSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -118,7 +119,7 @@ for (const l of ["en", "pl"]) {
   eq(moveWhy(tt, "held").text, L["ITAC.why.held"], `U208 ${l}: a reason with no move words of its own keeps its sentence`);
 }
 {
-  const src = readFileSync(join(dir, "ui/model-pure.mjs"), "utf8"), body = src.slice(src.indexOf("function movePanel("), src.indexOf("function doorPanel("));
+  const body = fnSource("tactics/ui/model-pure.mjs", "movePanel");      // IPU-0: the one function, wherever a split puts it
   const calls = [...body.matchAll(/\b(whyText|whyOf|wayWhy|moveWhy)\(([^()]|\([^()]*\))*\)/g)].map((m) => m[0]);
   ok(calls.length >= 5 && calls.every((c) => /^(wayWhy|moveWhy)\(/.test(c) || /MOVE\)$/.test(c)), `U208: every refusal of the move panel is worded as a move (${calls.filter((c) => !(/^(wayWhy|moveWhy)\(/.test(c) || /MOVE\)$/.test(c))).join(" ; ")})`);
 }

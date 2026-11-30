@@ -1,11 +1,12 @@
 // node scripts/sweep-checks/m048.mjs  (S048: the Damage Taken card shows Health numbers, bar and BROKEN stamp only to a viewer who may read that character)
 import { readFileSync } from "node:fs";
+import { readSource, fnSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 let n = 0, f = 0;
 const ck = (name, c) => { n++; if (!c) { f++; console.log("FAIL", name); } };
-const src = readFileSync(new URL("../module.js", import.meta.url), "utf8");
-const i = src.indexOf("function dmgMayRead(");
-ck("dmgMayRead defined", i >= 0);
-const fnSrc = i >= 0 ? src.slice(i, src.indexOf("\n}\n", i) + 2) : "function dmgMayRead() { return true; }";
+const src = readSource(new URL("../module.js", import.meta.url));
+const found = fnSource("module.js", "dmgMayRead");      // IPU-0: the one function, wherever a split puts it (run below, not pattern-matched)
+ck("dmgMayRead defined", !!found);
+const fnSrc = found || "function dmgMayRead() { return true; }";
 const may = new Function("game", `${fnSrc}; return dmgMayRead;`)({ user: { isGM: false } });
 const actor = (perm, type = "npc") => ({ type, testUserPermission: (_u, lvl) => ({ NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 })[perm] >= ({ LIMITED: 1, OBSERVER: 2, OWNER: 3 })[lvl] });
 ck("player, monster with no rights: hidden", may(actor("NONE")) === false);

@@ -17,6 +17,7 @@
 // that comes to stand on a splash makes it crumble away at once (CLEAR_FAST), a splash clear of it stays; the seat's log tells it;
 // api.debug({ clear: false }) is GORE4's behaviour. Source pins: the token reactions answer "ink" with their standing boxes.
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -364,7 +365,7 @@ function lifeOn(ge, se, p, K) {
 
 /* ---------------- source pins ---------------- */
 {
-  const tr = readFileSync(join(root, "tokenreact", "main.mjs"), "utf8"), gm = readFileSync(join(root, "gore", "main.mjs"), "utf8");
+  const tr = readSource(join(root, "tokenreact", "main.mjs")), gm = readSource(join(root, "gore", "main.mjs"));
   ck("the token reactions answer the hook's phase \"ink\" with their standing boxes (layout.mjs standAt, where follow() last drew them)", /phase === "ink"\) inkNow\(d\.rects\)/.test(tr) && /function inkNow\(rects\)[\s\S]{0,900}Lay\.standAt\(c, p\.g, k\)/.test(tr) && /plan\.at = \{ c, k \}/.test(tr));
   ck("the glass asks them when a splash is laid out, while one stays, and when a blow announces itself", /Hooks\.callAll\(REACT_HOOK, \{ phase: "ink", rects \}\)/.test(gm) && /tick % P\.GUARD_TICKS === 0\) guard\(now\)/.test(gm) && /if \(G\.items\.length\) setTimeout\(guard, 0\)/.test(gm));
   ck("the glass is drawn again when the camera moves, from the stage's own pivot and scale (a frame ahead of the drawn transform)", gm.includes('Hooks.on("canvasPan"') && gm.includes("(c.x - st.pivot.x) * st.scale.x + st.position.x + o.left"));

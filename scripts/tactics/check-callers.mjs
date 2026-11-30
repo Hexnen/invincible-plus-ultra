@@ -9,6 +9,7 @@
      W  every sound word plus-ultra itself ships passes the engine's own checks in BOTH languages' readings
      M  placement on the engine's measured standing footprint (L.measure stand) */
 import fs from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done } from "./testkit.mjs";
 import * as P from "../tokenreact/pure.mjs";
 import * as C from "../shared-clock.mjs";
@@ -19,7 +20,7 @@ import * as IPL from "../letters/impact/plan.mjs";
 import * as IP from "../splash/impact-plan.mjs";
 import { impactApi } from "../tokenreact/impact-node.mjs";
 
-const src = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
+const src = (p) => readSource(new URL(p, import.meta.url));
 
 /* ---------- I: the impact table of the running engine (CALLERS2: no copy, no import of the engine's files) ---------- */
 {

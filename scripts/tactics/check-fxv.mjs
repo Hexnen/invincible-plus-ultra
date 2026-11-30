@@ -17,6 +17,7 @@
      Z21 (W1-9)       the end-of-turn zone warns "may collapse" (a challenge ending this round) and "someone holds off" (provisional readings)
      Z25 Z28 Z29 Z31 Z42 Z57 Z58  found done already (or fixed by a text edit): pinned as they stand */
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { Table, ok, eqc as eq, done } from "./testkit.mjs";
 import * as D from "./desk-pure.mjs";
 import * as V from "./view-pure.mjs";
@@ -25,7 +26,7 @@ import * as M from "./ui/model-pure.mjs";
 import { tIn, EN, PL } from "./lang.mjs";
 
 const here = new URL(".", import.meta.url);
-const src = (p) => readFileSync(new URL(p, here), "utf8");
+const src = (p) => readSource(new URL(p, here));
 const css = () => readFileSync(new URL("../../styles/tactics-ui.css", here), "utf8");
 const t = (k, p = {}, f) => tIn("pl", k, p, f);
 const code = (env) => env?.error?.code ?? (env?.ok ? "ok" : "?");

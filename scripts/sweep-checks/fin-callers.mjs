@@ -10,13 +10,14 @@
         word's own accent tick, else its squash pose, else its biggest pose; the engine's plan.contactMs first when it has one.
    The splash's page, canvas and engine are fakes (as fxi-splash.mjs); the 1.9 plans are the real engine's (design.mjs with its fonts). */
 import fs from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { ok, eq, done, summary } from "../tactics/testkit.mjs";
 import * as SL from "../splash/logic.mjs";
 import * as IP from "../splash/impact-plan.mjs";
 import { planImpact } from "../letters/impact/plan.mjs";
 import { impStart } from "./align-imp.mjs";
 
-const src = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
+const src = (p) => readSource(new URL(p, import.meta.url));
 const seq = (vals) => { let i = 0; return () => vals[i++ % vals.length]; };
 const ev = (rd) => SL.buildEvent({ newSixes: 0, rerolled: 0, pushed: false, stress: 0, action: "slugfest", ...rd }, { rng: seq([0.1, 0.5, 0.9, 0.3]), st: null, dryN: 0 });
 const TICK = 1000 / 24;

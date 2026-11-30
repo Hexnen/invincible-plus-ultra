@@ -2,6 +2,7 @@
    1) EN and PL define exactly the same keys. 2) Every ITR.* key used in the code exists in both. */
 import { EN, PL } from "./lang.mjs";
 import { readFileSync } from "node:fs";
+import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code area, whole after a file split
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 const dir = dirname(fileURLToPath(import.meta.url));
@@ -12,7 +13,7 @@ for (const k of miss(EN, PL)) fail(`in EN, missing in PL: ${k}`);
 for (const k of miss(PL, EN)) fail(`in PL, missing in EN: ${k}`);
 const used = new Set();
 for (const f of ["main.mjs"]) {
-  const src = readFileSync(join(dir, f), "utf8");
+  const src = readSource(join(dir, f));
   for (const m of src.matchAll(/\bt\(\s*"(ITR\.[\w.]+)"/g)) used.add(m[1]);
 }
 for (const id of ["overlay", "weather", "tokens", "ground", "top"]) used.add(`ITR.Settings.Layer.${id}`);      // built from the engine's layer ids
