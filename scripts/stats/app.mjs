@@ -12,6 +12,7 @@ import { fightSection, collectedStrip } from "./titles-ui.mjs";
 import { radarFigure } from "./radar-ui.mjs";
 import * as SP from "./show-pure.mjs";      // POLS: the K/D in words, the fights by session
 import { esc } from "../util.mjs";
+import { isRecordingCamera } from "../shared/obs-camera.mjs"; // the OBS director's Kamera is not a player of the table
 
 const MOD = Store.MOD;
 const ID = "ipu-stats";
@@ -37,7 +38,7 @@ const names = {
   user: (id) => game.users.get(id)?.name ?? null,
   /* RADR: the attributes as they are now (prepared data: an active effect counts); the model asks only for the rail's characters */
   attrs: (id) => { const at = game.actors?.get(id)?.system?.attributes; return at ? Object.fromEntries(Object.entries(at).map(([k, x]) => [k, x?.value])) : null; },
-  players: () => game.users.filter((u) => !u.isGM).map((u) => ({ id: u.id, name: u.name, avatar: u.avatar || u.character?.img || null })),
+  players: () => game.users.filter((u) => !u.isGM && !isRecordingCamera(u)).map((u) => ({ id: u.id, name: u.name, avatar: u.avatar || u.character?.img || null })),
   when: (ms) => { try { return new Date(ms).toLocaleString(game.i18n.lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return ""; } },
   day: (ms) => { try { return new Date(ms).toLocaleDateString(game.i18n.lang, { weekday: "short", day: "numeric", month: "short" }); } catch { return ""; } }
 };

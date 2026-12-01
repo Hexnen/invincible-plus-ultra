@@ -17,6 +17,7 @@ import { seesToken } from './seen.mjs';
 import * as Moment from '../moment.mjs';
 import * as Clock from '../shared-clock.mjs';
 import { MOD } from "../util.mjs";
+import { isRecordingCamera } from '../shared/obs-camera.mjs'; /* the OBS director's Kamera is no seat: the shared start never waits for it */
 
 const FLAG = 'invincible-splash';
 const STANDALONE = 'invincible-splash';
@@ -414,7 +415,7 @@ function seatsFor(message) {
     const author = message.author?.id ?? message.user?.id;
     /* hunt-r4: the same rule as ChatMessage#isContentVisible (a seat that cannot read the roll never reports): the author unless a blind roll of a
        player; anybody else only when the message whispers to nobody or to them (a GM outside the whisper list too) */
-    return game.users.filter(u => u.active && (u.id === author ? !(message.blind && !u.isGM) : (!w.length || w.includes(u.id)))).map(u => u.id);
+    return game.users.filter(u => u.active && !isRecordingCamera(u) && (u.id === author ? !(message.blind && !u.isGM) : (!w.length || w.includes(u.id)))).map(u => u.id);
   } catch (e) { return []; }
 }
 /* SYNC: a roll of the tactical fight on a seat that hears its verdicts and its camera waits for them after the shared start; the seats that
