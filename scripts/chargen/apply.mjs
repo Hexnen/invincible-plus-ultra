@@ -20,7 +20,7 @@
    module flag + backup) -> Health/Resolve current = derived max LAST. Transfer-effect bonuses (Windfall, Hard Times, Renowned ...) ride along
    in the copied items and are never pre-added. Empty text values are never written (existing text is not blanked). Karma is not touched.
    Undo: created items are deleted again and the wiped ones are re-created with their OLD ids (keepId), so powerSource/power links survive. */
-import { docWrite } from "../sync-local.mjs";
+import { docWrite, lease } from "../sync-local.mjs";
 import { t } from "./apply-lang.mjs";
 import * as Catalog from "./catalog.mjs";
 import { RANKS, ATTRS, validate } from "./rules.mjs";
@@ -32,10 +32,14 @@ const BACKUP_LIMIT = 150_000;
 const SOURCE_IMG = "systems/invincible/assets/icons/powersource.svg";
 const memory = new Map(); // actor.uuid -> snapshot (for undo in this session)
 /* phase 9 (A1 / A2). UNDO_TTL: an undo offer expires after 24 hours (memory snapshot and flag backup alike); before that, undo refuses to run over later changes of the hero
-   unless the caller confirms the listed drift. LOCK_TTL: the per-hero write lock (flag chargenLock {runId, userId, at}) of a running apply is ignored after 90 s (crashed client). */
+   unless the caller confirms the listed drift. LOCK_TTL: the per-hero write lock of a running apply / undo (flag chargenLock) lives at most 90 s.
+   IPU-5 (2026-12-02): the lock is the moinen-sync S7 lease (record {page, user, until, gen, born}, sync-local.mjs `lease`): its age is server EPOCH time
+   (D51; the old {runId, userId, at} lock aged with game.time.serverTime = world UPTIME, so a lock written before a server restart looked fresh for the
+   uptime it had), a lock whose user left or whose page (a sibling tab of the same user) is gone is free at once instead of after 90 s, and the claim
+   decides on a copy made current first (D111). An old-shape record is not a live lease (free). */
 export const UNDO_TTL = 24 * 3600 * 1000;
 export const LOCK_TTL = 90 * 1000;
-/* hunt-r4: the lock and the backup are stamped by one client and aged by another: Foundry's server-synchronised clock, never Date.now() alone */
+/* hunt-r4: the backup is stamped by one client and aged by another: Foundry's server-synchronised clock, never Date.now() alone (the lock: the S7 lease) */
 const clock = () => { try { const t = Number(globalThis.game?.time?.serverTime); return Number.isFinite(t) && t > 0 ? t : Date.now(); } catch { return Date.now(); } };
 const inflight = new Set();   // actor.uuid of applies / undos running in THIS client
 const lockPath = `flags.${MODULE_ID}.chargenLock`;
@@ -334,33 +338,32 @@ export async function planPublic(actor, state) { return publicPlan(await plan(ac
 
 /* ------------------------------------------------------------------ apply */
 const userName = (id) => game.users?.get(id)?.name ?? "?";
-/** A1 (phase 9): one write at a time per hero, across clients. In-memory set for this client + a flag {runId, userId, at} (TTL) for the others. Best effort in the
-    absence of a server-side transaction: after writing the flag we wait one round trip and check that OUR run id is the one that stuck; the loser backs off. */
-async function acquireLock(actor, lockId) {
+/** A1 (phase 9): one write at a time per hero, across clients. In-memory set for this page (the lease treats a second claim of the SAME page as its own)
+    + the S7 lease on the hero's flag chargenLock for every other page (IPU-5). No server-side transaction: the lease writes, waits its settle window and
+    reads back; the loser backs off. In doubt (offline, no fresh copy) the lease is not taken and the caller gets Busy. */
+const lockLease = (actor) => lease({ read: () => actor._source, update: (changes, options) => actor.update(changes, options) }, lockPath, { ttl: LOCK_TTL });
+async function acquireLock(actor) {
   if (inflight.has(actor.uuid)) return { ok: false, by: game.user.name };
-  const cur = getp(actor._source, lockPath);
-  if (cur?.runId && clock() - (cur.at ?? 0) < LOCK_TTL) return { ok: false, by: userName(cur.userId) };
   inflight.add(actor.uuid);
   try {
-    await actor.update({ [lockPath]: { runId: lockId, userId: game.user.id, at: clock() } });
-    await sleep(300);
-    const now = getp(actor._source, lockPath);
-    if (now?.runId !== lockId) { inflight.delete(actor.uuid); return { ok: false, by: userName(now?.userId) }; }
+    const l = lockLease(actor);
+    if (await l.claim()) return { ok: true, l };
+    const { rec, live } = l.current();
+    inflight.delete(actor.uuid);
+    return { ok: false, by: live && rec?.user ? userName(rec.user) : game.user.name };
   } catch (err) { inflight.delete(actor.uuid); throw err; }
-  return { ok: true };
 }
-async function releaseLock(actor, lockId) {
+async function releaseLock(actor, l) {
   inflight.delete(actor.uuid);
-  try { if (getp(actor._source, lockPath)?.runId === lockId) await actor.update(Object.fromEntries([dropKey(`flags.${MODULE_ID}`, "chargenLock")])); } catch (err) { console.warn(`${MODULE_ID} | chargen: could not release the lock`, err); }
+  try { await l.release(); } catch (err) { console.warn(`${MODULE_ID} | chargen: could not release the lock`, err); }
 }
 /** run fn() holding the hero's write lock; the loser gets a Busy error and nothing is written */
 async function withLock(actor, fn, busyResult) {
   if (!actor || actor.type !== "superhero" || !actor.isOwner || !mayUse()) return fn();   // the refusals below report these themselves
-  const lockId = foundry.utils.randomID();
   let lock;
-  try { lock = await acquireLock(actor, lockId); } catch (err) { console.warn(`${MODULE_ID} | chargen: lock failed`, err); return fn(); }
+  try { lock = await acquireLock(actor); } catch (err) { console.warn(`${MODULE_ID} | chargen: lock failed`, err); return fn(); }
   if (!lock.ok) return busyResult(lock.by);
-  try { return await fn(); } finally { await releaseLock(actor, lockId); }
+  try { return await fn(); } finally { await releaseLock(actor, lock.l); }
 }
 
 export function apply(actor, state, opts = {}) {

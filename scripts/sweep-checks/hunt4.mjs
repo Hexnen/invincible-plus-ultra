@@ -77,7 +77,8 @@ ok(/tagOf\(mesh\)\?\.pushed \?\? armedPushed/.test(de) && /d\.options\.ipuArm = 
 const go = rd("gore/main.mjs");
 ok(/Hooks\.on\("deleteChatMessage", onDeleteMessage\)/.test(go) && /c\.stat === "resolve" && !c\.tac\) c\.push = true/.test(go), "gore: a push / accepted stress marks the waiting Resolve change (no cracks)");
 const ch = rd("chargen/apply.mjs");
-ok(!/Date\.now\(\) - \(cur\.at/.test(ch) && /clock\(\) - \(cur\.at/.test(ch) && /const age = clock\(\)/.test(ch), "chargen lock and undo age use the server clock");
+// IPU-5 (2026-12-02): the lock is the moinen-sync S7 lease (server epoch time, D51) instead of {runId, userId, at} aged by world uptime
+ok(!/Date\.now\(\) - \(cur\.at/.test(ch) && /lease\(\{ read: \(\) => actor\._source/.test(ch) && /ttl: LOCK_TTL/.test(ch) && /const age = clock\(\)/.test(ch), "chargen lock is the S7 lease; undo age uses the server clock");
 ok(/if \(getp\(actor\._source, `\$\{flagPath\}\.chargenBackup`\)\) \{ const \[dk, dv\] = dropKey\(flagPath, "chargenBackup"\)/.test(ch), "a failed run drops its own backup before the older one is restored");
 ok(/tactics\.sum\.\$\{game\.user\?\.id/.test(rd("tactics/ui/feedback.mjs")), "the fight summary's storage is per user");
 ok(/over\.map\(\(i\) => esc\(i\.name\)\)/.test(rd("challenges/hud.mjs")), "the +N chip tooltip escapes names");

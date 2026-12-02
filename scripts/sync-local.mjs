@@ -180,6 +180,11 @@ export const docWrite = Object.freeze({
   del(parent, key) { return forcedDeletion() ? { [`${parent}.${key}`]: docWrite.deletion() } : { [`${parent}.-=${key}`]: null }; }
 });
 
+/* ------------------------------------------------------------------ S7 lease */
+/** lease(doc, path, opts): the library's S7 lease (claim / renew / release / check / held / fence) on a document path. doc: a Document, a UUID or
+    any {read(), update(changes, options)} (node checks pass such a handle: the node io has no document lookup). IPU-5: the chargen per-hero lock. */
+export const lease = (doc, path, opts) => syncLib().lease(doc, path, opts);
+
 /* ------------------------------------------------------------------ S10 scope: an area's hooks, taken off together */
 /** scope(name): sc.on(hook, fn) -> Foundry's hook id (Hooks.on, fn as given); sc.listen(target, event, fn, options); sc.add(offFn);
     sc.size (how many are on); sc.dispose() takes them all off (last in, first out; an error in one never stops the rest) and leaves
