@@ -26,6 +26,7 @@
 import { setting, settings, scope, atPhase } from "../sync-local.mjs";
 import { t } from "./lang.mjs";
 import { MOD } from "../util.mjs";
+import { warmProgram as warmLink } from "../shared/glwarm/index.mjs";
 
 const LOG = `${MOD} (slash) |`;
 export const KEY = { dflt: "slashDefault", calm: "slashCalm" };
@@ -469,27 +470,22 @@ function unregister() {
 /* ---------- the program linked before the first transition ----------
    Stall audit 2026-12-03: the first transition's first draw compiled and linked the slash program on the main thread (PIXI's generateProgram:
    400-970 ms, a 2.5 s frame). Each time a scene is ready the program is linked in the background (KHR_parallel_shader_compile, polled once a
-   frame) by the shared warm-up of Moinen's AI Gen (its public api.parallaxLib.warmProgram, the one Moinen's Map Parallax uses; nothing of it
-   is copied here), so the transition finds it compiled. The program is the very one core's transition draws with (filterClass.create(),
-   as core makes it; PIXI keeps one Program per source). Without that module, or on a browser without the extension, nothing is warmed and
-   the first transition compiles it as before. Nothing is drawn: the look is untouched. */
-const AIGEN = "moinens-ai-gen", WARM_LIB = 2;      // parallaxLib version that brought warmProgram
+   frame) by the shared warm-up library moinen-glwarm (scripts/shared/glwarm/, vendored byte-identically from Data/dev-shared/moinen-glwarm:
+   the same warmProgram Moinen's AI Gen and Map Parallax use; nothing of it is copied here), so the transition finds it compiled. Until
+   2026-12-03 this went through AI Gen's public api, so without that module the first slash still stalled; now it needs no other module.
+   The program is the very one core's transition draws with (filterClass.create(), as core makes it; PIXI keeps one Program per source). On a
+   browser without the extension nothing is warmed and the first transition compiles it as before. Nothing is drawn: the look is untouched. */
 let warmLife = 0;
-function warmLib() {
-  const m = game.modules?.get?.(AIGEN), p = m?.active ? m.api?.parallaxLib : null;
-  return p && typeof p.load === "function" && Number(p.version) >= WARM_LIB && !(Number(p.compat) > WARM_LIB) ? p : null;
-}
 async function warmProgram() {
   const my = ++warmLife;
   try {
-    const r = canvas?.app?.renderer, lib = warmLib();
-    if (!r?.gl || !lib) return;
+    const r = canvas?.app?.renderer;
+    if (!r?.gl) return;
     const Filter = Object.values(CONFIG.Canvas?.sceneTransitions ?? {}).find((d) => d?.module === MOD)?.filterClass;
     const program = Filter?.create?.()?.program;
     if (!program || program.glPrograms?.[r.CONTEXT_UID]) return;
     const live = () => my === warmLife && started && canvas?.app?.renderer === r;
-    const L = await lib.load();
-    if (live()) await L.warmProgram(r, program, live, { label: `${LOG} warm` });
+    await warmLink(r, program, live, { label: `${LOG} warm` });
   } catch (e) { console.warn(LOG, "warm", e); }
 }
 
@@ -566,7 +562,6 @@ export function start(phases = {}) {
       on("canvasReady", giveBack);
       on("canvasReady", wrapRun);
       on("canvasReady", () => { warmProgram(); });
-      on("aiImageGen.ready", () => { setTimeout(() => { if (canvas?.ready) warmProgram(); }, 0); });      // AI Gen's api comes after our ready (its own listener of this hook sets it)
       try { register(); } catch { /* retried at ready */ }
       run("ready", () => {
         const mod = game.modules.get(MOD);

@@ -5,10 +5,13 @@
 //   S3  slicer (util.mjs): resolves at once under its budget, else after an idle callback;
 //   S4  the chronicle catch-up (log/scribe.mjs catchUp) gives the page an idle turn between actors and ends with the SAME states and the SAME
 //       journal writes as before; an actor deleted or held (its log being deleted) by its turn is skipped; a scribe switched off stops;
-//   S5  the slash transition's program is warmed in the background through Moinen's AI Gen's public api.parallaxLib.warmProgram (the very
-//       program core's transition draws with), only when that library is there; nothing warmed without it.
+//   S5  the slash transition's program is warmed in the background by the vendored shared library moinen-glwarm (scripts/shared/glwarm/,
+//       its warmProgram; the very program core's transition draws with), without needing Moinen's AI Gen; the copy equals its MANIFEST.
 // A fake Foundry: what is proved is this module's own logic, not Foundry's or the GPU's (those are the live measurement's).
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
 import { MOD, slicer } from "../util.mjs";
 import { settings } from "../sync-local.mjs";
 
@@ -206,9 +209,14 @@ const count = (k) => (hooks[k] ?? []).length;
 /* ================================================================== S5 the slash program */
 {
   const src = rd("../slash/main.mjs");
-  ck("S5 slash: warmed through AI Gen's public parallaxLib (version 2+), nothing of it copied here", /m\?\.active \? m\.api\?\.parallaxLib : null/.test(src) && /L\.warmProgram\(r, program, live, \{ label: `\$\{LOG\} warm` \}\)/.test(src) && !/COMPLETION_STATUS_KHR|linkProgram/.test(src));
+  ck("S5 slash: warmed by the vendored moinen-glwarm library (no AI Gen needed), nothing of it copied here", /import \{ warmProgram as warmLink \} from "\.\.\/shared\/glwarm\/index\.mjs";/.test(src) && /await warmLink\(r, program, live, \{ label: `\$\{LOG\} warm` \}\)/.test(src) && !/COMPLETION_STATUS_KHR|linkProgram|parallaxLib/.test(src));
+  {
+    const r = spawnSync(process.execPath, [fileURLToPath(new URL("../../../../dev-shared/moinen-glwarm/sync.mjs", import.meta.url)), "--check", fileURLToPath(new URL("../../", import.meta.url))], { encoding: "utf8" });
+    ck("S5 slash: the vendored moinen-glwarm copy (scripts/shared/glwarm/) equals its MANIFEST (dev-shared/moinen-glwarm/sync.mjs --check)", r.status === 0);
+    if (r.status !== 0) console.log(`${r.stdout}${r.stderr}`.trim());
+  }
   ck("S5 slash: the program is the one core's transition makes (filterClass.create())", /const program = Filter\?\.create\?\.\(\)\?\.program;/.test(src));
-  ck("S5 slash: warmed on canvasReady, at ready when the scene was there, and when AI Gen's api arrives", /on\("canvasReady", \(\) => \{ warmProgram\(\); \}\);/.test(src) && /if \(canvas\?\.ready\) warmProgram\(\);/.test(src) && /on\("aiImageGen\.ready"/.test(src));
+  ck("S5 slash: warmed on canvasReady and at ready when the scene was there", /on\("canvasReady", \(\) => \{ warmProgram\(\); \}\);/.test(src) && /if \(canvas\?\.ready\) warmProgram\(\);/.test(src));
   ck("S5 slash: stop() ends a warm-up in flight", /export function stop\(\) \{\s*warmLife\+\+;/.test(src));
 }
 
