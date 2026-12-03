@@ -71,7 +71,8 @@ let T = 100000;
 Object.defineProperty(globalThis, "performance", { value: { now: () => T, timeOrigin: 0 }, configurable: true, writable: true });
 const hooks = {};
 globalThis.Hooks = { on: (k, fn) => ((hooks[k] ??= []).push(fn), hooks[k].length), once: (k, fn) => ((hooks[k] ??= []).push(fn), 1), off: () => {}, callAll: (k, ...a) => { for (const fn of hooks[k] ?? []) fn(...a); } };
-const values = {}, settings = new Map();
+/* a world setting written fires Foundry's updateSetting (the token animations read their settings through a cache that this hook keeps fresh, stall audit 2026-12-03) */
+const values = new Proxy({}, { set: (t, k, v) => { t[k] = v; Hooks.callAll("updateSetting", { key: k, value: v }); return true; } }), settings = new Map();
 globalThis.game = { user: { isGM: false, id: "P1" }, i18n: { lang: "en" }, settings: { settings, register: (m, k, o) => { settings.set(`${m}.${k}`, o); if (!(`${m}.${k}` in values)) values[`${m}.${k}`] = o.default; }, get: (m, k) => values[`${m}.${k}`] }, modules: new Map() };
 globalThis.CONST = { CANVAS_PERFORMANCE_MODES: { LOW: 0 } };
 let reduce = false;

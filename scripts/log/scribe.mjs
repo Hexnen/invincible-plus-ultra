@@ -12,6 +12,7 @@ import * as CO from "./coalesce.mjs";
 import * as C from "./capture-pure.mjs";
 import * as Store from "./store.mjs";
 import { isLabel } from "../i18n/sys-labels.mjs";
+import { slicer } from "../util.mjs";
 
 const MOD = E.MOD_ID;
 const LOG = `${MOD} | log |`;
@@ -254,18 +255,32 @@ export async function catchUp() {
       await Store.flagJournal(aid, { deletedAt: Date.now() });
     }
   }
-  for (const a of game.actors) {
+  /* stall audit 2026-12-03: one actor's baseline is 30-40 ms of mirrors and snapshots and most of them await nothing, so the whole world
+     used to run as ONE task (up to 0.6 s at load): the page gets an idle turn between actors (slicer). An actor gone, or whose log is being
+     deleted (FXY), by the time its turn comes is skipped; a scribe switched off meanwhile stops (the next evaluate() catches up again). */
+  const turn = slicer(CATCHUP_SLICE_MS);
+  for (const a of [...game.actors]) {
+    await turn();
+    if (!S.on) return;
+    if (game.actors.get(a.id) !== a || heldOff(a.id)) continue;
     const scope = scopeOf(a);
     if (!scope) continue;
     try { await baselineActor(a, scope); await Store.reconcile(a); }
     catch (err) { console.warn(`${LOG} catch-up failed for ${a.name}`, err); }
   }
 }
+const CATCHUP_SLICE_MS = 8;
 /** after the scope setting / enabled flag changed: baseline newly eligible actors, forget the others */
 export async function rescan() {
   if (!S.on) return;
   for (const [id] of [...S.states]) { const a = game.actors.get(id); if (!a || !scopeOf(a)) { await flushActor(id); S.states.delete(id); } }
-  for (const a of game.actors) { const scope = scopeOf(a); if (scope && !S.states.has(a.id)) { try { await baselineActor(a, scope); await Store.reconcile(a); } catch (e) { console.warn(`${LOG} baseline failed`, e); } } }
+  const turn = slicer(CATCHUP_SLICE_MS);      // the same idle turns between actors as catchUp
+  for (const a of [...game.actors]) {
+    await turn();
+    if (!S.on) return;
+    if (game.actors.get(a.id) !== a || heldOff(a.id)) continue;
+    const scope = scopeOf(a); if (scope && !S.states.has(a.id)) { try { await baselineActor(a, scope); await Store.reconcile(a); } catch (e) { console.warn(`${LOG} baseline failed`, e); } }
+  }
 }
 async function flushActor(id) { void id; tick(true); await S.chain; }
 /** Stop capturing an actor right now (the maintenance window is about to delete its log): in-flight flushes find no state and write nothing, so they cannot re-create the journal. */

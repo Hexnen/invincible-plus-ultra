@@ -22,7 +22,7 @@
      look (`_mmDead`) = nothing of ours lies (the map owns the body and the look).
    Settings (all the GM's, for the table; GMALL): world tokenAnimOn, world tokenAnimEvents (per event: animation, intensity), world tokenAnimMine
    (full / gentle / off). */
-import { setting, atPhase } from "../sync-local.mjs";
+import { setting, settings, atPhase } from "../sync-local.mjs";
 import * as P from "./pure.mjs";
 import * as S from "./state.mjs";
 import { t } from "./lang.mjs";
@@ -44,7 +44,12 @@ const stats = { frames: 0, applied: 0, restored: 0, healed: 0, ms: 0, maxMs: 0 }
 const recent = [];             // the last reactions started on this seat (api state: live checks compare seats on the shared clock)
 
 const once = warnOnce(LOG, "a failure here never affects the canvas:");
-const get = (key, fallback) => setting(key, fallback);      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
+/* the three table settings are read on every drawing while a token reacts or lies (onPre: mode, lieOn): through the module's settings cache
+   (sync-local settings.memo, made at init; stall audit 2026-12-03: game.settings.get on every render was 30-59 ms frames on a scene with
+   many tokens). Before init (the node checks) the plain read. */
+let memo = null;
+const get = (key, fallback) => (memo ? memo(`${MOD}.${key}`, fallback) : setting(key, fallback));      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
+const changed = () => { memo?.drop(); };      // a setting's onChange runs before the hooks the cache listens to: drop first
 export const worldOn = () => get(KEY.on, true) !== false;
 export const events = () => P.cleanEvents(get(KEY.events, null));
 export const mine = () => { const v = get(KEY.mine, "full"); return MINE.includes(v) ? v : "full"; };
@@ -282,13 +287,14 @@ function detach() {
 
 /* ---------- settings, hooks, start ---------- */
 function registerSettings() {
+  try { memo ??= settings.memo(Object.values(KEY).map((k) => `${MOD}.${k}`)); } catch (err) { memo = null; once(err); }
   const has = (key) => game.settings.settings.has(`${MOD}.${key}`);
-  if (!has(KEY.on)) game.settings.register(MOD, KEY.on, { scope: "world", config: false, type: Boolean, default: true, onChange: (v) => { if (!v) stopAll(); refresh(); } });
-  if (!has(KEY.events)) game.settings.register(MOD, KEY.events, { scope: "world", config: false, type: Object, default: P.cleanEvents(null), onChange: () => refresh() });
+  if (!has(KEY.on)) game.settings.register(MOD, KEY.on, { scope: "world", config: false, type: Boolean, default: true, onChange: (v) => { changed(); if (!v) stopAll(); refresh(); } });
+  if (!has(KEY.events)) game.settings.register(MOD, KEY.events, { scope: "world", config: false, type: Object, default: P.cleanEvents(null), onChange: () => { changed(); refresh(); } });
   /* GMALL (the owner, 2026-11-15: «wszystko mg wybiera dla stołu. wszystko»; closes TOKANIM-2a / KODOWN-6): the motion of the animations
      (full / gentle / off) is the table's, chosen by the GM, no longer each screen's own; a seat's own reduced motion still makes it "still" */
   if (!has(KEY.mine)) game.settings.register(MOD, KEY.mine, { name: t("ITA.Settings.Mine.Name"), hint: t("ITA.Settings.Mine.Hint"), scope: "world", config: false, type: String, default: "full",
-    choices: Object.fromEntries(MINE.map((k) => [k, t(`ITA.Mine.${k}`)])), onChange: (v) => { if (v === "off") stopAll(); refresh(); } });
+    choices: Object.fromEntries(MINE.map((k) => [k, t(`ITA.Mine.${k}`)])), onChange: (v) => { changed(); if (v === "off") stopAll(); refresh(); } });
 }
 function registerHooks() {
   Hooks.on("canvasTearDown", () => { stopAll(); detach(); lying.clear(); known.clear(); });

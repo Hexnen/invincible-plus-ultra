@@ -466,6 +466,33 @@ function unregister() {
   if (defs) for (const id of Object.keys(LABELS)) if (defs[id]?.module === MOD) delete defs[id];
 }
 
+/* ---------- the program linked before the first transition ----------
+   Stall audit 2026-12-03: the first transition's first draw compiled and linked the slash program on the main thread (PIXI's generateProgram:
+   400-970 ms, a 2.5 s frame). Each time a scene is ready the program is linked in the background (KHR_parallel_shader_compile, polled once a
+   frame) by the shared warm-up of Moinen's AI Gen (its public api.parallaxLib.warmProgram, the one Moinen's Map Parallax uses; nothing of it
+   is copied here), so the transition finds it compiled. The program is the very one core's transition draws with (filterClass.create(),
+   as core makes it; PIXI keeps one Program per source). Without that module, or on a browser without the extension, nothing is warmed and
+   the first transition compiles it as before. Nothing is drawn: the look is untouched. */
+const AIGEN = "moinens-ai-gen", WARM_LIB = 2;      // parallaxLib version that brought warmProgram
+let warmLife = 0;
+function warmLib() {
+  const m = game.modules?.get?.(AIGEN), p = m?.active ? m.api?.parallaxLib : null;
+  return p && typeof p.load === "function" && Number(p.version) >= WARM_LIB && !(Number(p.compat) > WARM_LIB) ? p : null;
+}
+async function warmProgram() {
+  const my = ++warmLife;
+  try {
+    const r = canvas?.app?.renderer, lib = warmLib();
+    if (!r?.gl || !lib) return;
+    const Filter = Object.values(CONFIG.Canvas?.sceneTransitions ?? {}).find((d) => d?.module === MOD)?.filterClass;
+    const program = Filter?.create?.()?.program;
+    if (!program || program.glPrograms?.[r.CONTEXT_UID]) return;
+    const live = () => my === warmLife && started && canvas?.app?.renderer === r;
+    const L = await lib.load();
+    if (live()) await L.warmProgram(r, program, live, { label: `${LOG} warm` });
+  } catch (e) { console.warn(LOG, "warm", e); }
+}
+
 /* ---------- settings ---------- */
 function registerSettings() {
   const has = (key) => game.settings.settings.has(`${MOD}.${key}`);
@@ -538,12 +565,15 @@ export function start(phases = {}) {
       on("canvasInit", lend);
       on("canvasReady", giveBack);
       on("canvasReady", wrapRun);
+      on("canvasReady", () => { warmProgram(); });
+      on("aiImageGen.ready", () => { setTimeout(() => { if (canvas?.ready) warmProgram(); }, 0); });      // AI Gen's api comes after our ready (its own listener of this hook sets it)
       try { register(); } catch { /* retried at ready */ }
       run("ready", () => {
         const mod = game.modules.get(MOD);
         if (mod) mod.api = { ...(mod.api ?? {}), slash: { preview, clear, stop } };
         try { register(); } catch (e) { console.warn(LOG, "register", e); }   // idempotent
         wrapRun();
+        if (canvas?.ready) warmProgram();      // the scene was ready before this area started
         console.debug(`${LOG} ready`);
       });
     } catch (e) { console.warn(LOG, "start failed", e); }
@@ -551,6 +581,7 @@ export function start(phases = {}) {
 }
 
 export function stop() {
+  warmLife++;      // a warm-up in flight stops at its next poll
   hookBag.dispose();
   clear();
   unwrapRun();

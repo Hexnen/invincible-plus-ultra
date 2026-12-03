@@ -120,6 +120,30 @@ export const settings = Object.freeze({
     const handler = (s, ...rest) => { if (hit(String(s?.key ?? ""))) return fn(s, ...rest); };
     const ids = on.map((h) => [h, Hooks.on(h, handler)]);
     return () => { for (const [h, id] of ids.splice(0)) { try { Hooks.off(h, id); } catch { /* gone */ } } };
+  },
+  /** settings.memo(keys) -> read(key, fallback): settings.get of the full keys `keys` through a cache, for readers that run on every frame
+      (stall audit 2026-12-03: game.settings.get finds a world Setting by a linear search over all of them and builds a new Setting document
+      each time the value is the default; the token animations read three of them on every drawing). An entry is dropped when a Setting of
+      its key is created, updated or deleted (watch) or a client setting of it changes (clientSettingChanged); read.drop() drops them all
+      (a setting's own onChange runs BEFORE those hooks: an onChange that reads must drop first); read.off() stops watching. A read that
+      throws (not registered yet) gives `fallback` and is not kept. The value is the one game.settings.get gave: the same object on every
+      read until a change, never mutate it. */
+  memo(keys) {
+    const cache = new Map(), list = [...keys];
+    const offWatch = settings.watch(list, (s) => cache.delete(String(s?.key ?? "")));
+    const onClient = (key) => { cache.delete(String(key ?? "")); };
+    const clientId = Hooks.on("clientSettingChanged", onClient);
+    const read = (key, fallback) => {
+      if (cache.has(key)) return cache.get(key);
+      const [ns, name] = split(key);
+      let v;
+      try { v = game.settings.get(ns, name); } catch { return fallback; }
+      if (list.includes(key)) cache.set(key, v);
+      return v;
+    };
+    read.drop = () => cache.clear();
+    read.off = () => { offWatch(); try { Hooks.off("clientSettingChanged", clientId); } catch { /* gone */ } cache.clear(); };
+    return read;
   }
 });
 /** setting(name, fallback) = settings.get(`${MOD}.${name}`, fallback): this module's own settings. */
