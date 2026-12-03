@@ -798,6 +798,7 @@ export function start() {
     watchDice();      // U108
     Aim.watch();      // perf4: the aim mark of U140 on the panels' roots (ui/aim.mjs)
     Hooks.on("controlToken", onControl);      // U60
+    // hook-veto: holdInZone stops a player's drag out of a held zone
     Hooks.on("preUpdateToken", holdInZone);      // Z4 [B2386]
     Hooks.on("canvasTearDown", () => { down = true; Pick.stop(); zonePick = null; shownDock = shownDesk = ""; Board.reset(); Camera.reset(); Dock.hide(); });
     Hooks.on("createChatMessage", () => { for (const ms of [60, 400, 1200]) setTimeout(relayout, ms); });      // a toast floats in: the desk and the dock step aside once it has its size

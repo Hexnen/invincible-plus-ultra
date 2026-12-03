@@ -77,7 +77,9 @@ export function start(phases = {}) {
       Hooks.on("renderActorDirectory", Dir.decorate);
       Hooks.on("preCreateActor", S.forceSheetOnCreate);
       Hooks.on("preCreateActor", S.stripCopiedLink);                                    // B11 (A2): a duplicated / imported hero does not stay in the team
+      // hook-veto: guardDelete refuses deleting a team base card without the staff role
       Hooks.on("preDeleteActor", S.guardDelete);
+      // hook-veto: Lock.guard cancels an update when only locked team fields were in it
       Hooks.on("preUpdateActor", Lock.guard);
       // a hero joined / left a team (its link flag changed), its OWNERSHIP changed (B11, A3), or a base changed its policy: the active GM re-grants the base's ownership
       Hooks.on("updateActor", (actor, change) => {

@@ -294,6 +294,7 @@ export function start() {
   Hooks.on("createChatMessage", (m) => onRollMessage(m));
   Hooks.on("updateChatMessage", (m) => onRollMessage(m));                                  // a push re-writes the message's roll
   /* stage 3 (sync-primitives §12): a state write this page still had on its way when it stopped being the acting page is refused here (B3) */
+  // hook-veto: a combat-state write not allowed by Store.mayWriteState is cancelled
   Hooks.on("preUpdateCombat", (c, changes, options) => (Store.mayWriteState(changes, options) ? undefined : false)); Store.watchWriter();
   /* B4: the page that BECOMES the executor (a new GM, a reload, a takeover of a crashed tab) brings every fight's roster in line with the
      combatants as they are now and looks at the rolls still owed: a change made while nobody executed is not lost */

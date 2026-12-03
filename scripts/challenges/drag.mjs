@@ -47,6 +47,7 @@ function onDragOver(ev) {
 
 /* ---------- start / stop (idempotent) ---------- */
 export function start() {
+  // hook-veto: our own drag type is swallowed (core must not place it)
   if (hookId === null) hookId = Hooks.on("dropCanvasData", onDropCanvasData);
   if (!listening) {
     listening = true;
