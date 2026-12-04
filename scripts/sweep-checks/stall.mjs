@@ -7,6 +7,9 @@
 //       journal writes as before; an actor deleted or held (its log being deleted) by its turn is skipped; a scribe switched off stops;
 //   S5  the slash transition's program is warmed in the background by the vendored shared library moinen-glwarm (scripts/shared/glwarm/,
 //       its warmProgram; the very program core's transition draws with), without needing Moinen's AI Gen; the copy equals its MANIFEST.
+//   S6  the token halo's programs (SmoothGraphics' direct shader, the smooth batch plugin's shader) are linked by the same library when a
+//       scene is ready (one linking in another warm-up is waited for), the rings wait for them (capped), so the first bake compiles nothing
+//       on the main thread; its table settings are read through settings.memo.
 // A fake Foundry: what is proved is this module's own logic, not Foundry's or the GPU's (those are the live measurement's).
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -218,6 +221,45 @@ const count = (k) => (hooks[k] ?? []).length;
   ck("S5 slash: the program is the one core's transition makes (filterClass.create())", /const program = Filter\?\.create\?\.\(\)\?\.program;/.test(src));
   ck("S5 slash: warmed on canvasReady and at ready when the scene was there", /on\("canvasReady", \(\) => \{ warmProgram\(\); \}\);/.test(src) && /if \(canvas\?\.ready\) warmProgram\(\);/.test(src));
   ck("S5 slash: stop() ends a warm-up in flight", /export function stop\(\) \{\s*warmLife\+\+;/.test(src));
+}
+
+/* ================================================================== S6 the token halo: programs and settings reads */
+{
+  const src = rd("../tokenhalo/main.mjs");
+  ck("S6 halo: warmed by the vendored moinen-glwarm library, nothing of it copied here", /import \{ warmProgram, frame \} from "\.\.\/shared\/glwarm\/index\.mjs";/.test(src) && /warmProgram\(r, p, live, \{ label: `\$\{LOG\} warm` \}\)/.test(src) && !/COMPLETION_STATUS_KHR|linkProgram/.test(src));
+  ck("S6 halo: the programs are the ones PIXI draws the rings with (SmoothGraphics' direct shader, the smooth batch plugin's shader)", /g\._resolveDirectShader\?\.\(r\)\?\.program/.test(src) && /r\.plugins\?\.smooth\?\._shader\?\.program/.test(src));
+  ck("S6 halo: started at the scene draw (canvasInit, a turn later), rings after it (canvasReady, ready), capped", /on\("canvasInit", \(\) => \{ setTimeout\(warmGate, 0\); \}\);/.test(src) && /on\("canvasReady", \(\) => syncWhenWarm\(\)\);/.test(src) && /function onReady\(\) \{[\s\S]*?syncWhenWarm\(\);/.test(src) && /const WARM_CAP_MS = \d{3,4};/.test(src));
+  ck("S6 halo: a sync before the programs are ready waits (no bake), syncAll too", /function sync\(token\) \{\s*if \(!warm\(\)\) return syncWhenWarm\(\);/.test(src) && /if \(!warm\(\)\) return syncWhenWarm\(\);\s*for \(const token of canvas\.tokens\.placeables\)/.test(src));
+  ck("S6 halo: stop() drops the gate", /ready = false; started = false; gate = null;/.test(src));
+  ck("S6 halo: the settings go through settings.memo (made at init), every onChange drops it first", /const get = \(key\) => \(memo \? memo\(`\$\{MOD\}\.\$\{key\}`\) : setting\(key\)\);/.test(src) && /function registerSettings\(\) \{\s*try \{ memo \?\?= settings\.memo\(Object\.values\(KEY\)/.test(src)
+    && /const changed = \(\) => \{ memo\?\.drop\(\); syncAll\(\); \};/.test(src) && (src.match(/onChange: changed/g) ?? []).length === 3 && !/onChange: \(\) => syncAll\(\)/.test(src));
+  /* the gate's logic on fakes: one warm-up per renderer, a program another copy links is waited for, rings once it settles */
+  const body = src.slice(src.indexOf("const WARM_CAP_MS"), src.indexOf("function sync(token)"));
+  const env = { synced: 0, warmed: [] };
+  const resolvers = [];
+  const r = { gl: {}, CONTEXT_UID: 1, plugins: { smooth: { _shader: { program: { name: "batch", glPrograms: {} } } } }, shader: { _mmLinking: new Map() } };
+  const direct = { name: "direct", glPrograms: {} };
+  r.shader._mmLinking.set(direct, {});
+  let frames = 0;
+  const frame = () => { frames++; if (frames === 3) r.shader._mmLinking.delete(direct); return Promise.resolve(); };
+  const fn = new Function("env", "warmProgram", "frame", "PIXI", "canvasRef", `let started = true, ready = true; const LOG = "x"; const canvas = canvasRef;
+    const syncAll = () => { env.synced++; };
+    ${body}
+    return { warmGate, syncWhenWarm, warm };`);
+  const canvasRef = { app: { renderer: r } };
+  const PIXI = { Graphics: class { _resolveDirectShader() { return { program: direct }; } destroy() {} } };
+  const G = fn(env, (rr, p) => { env.warmed.push(p.name); return new Promise((res) => { resolvers.push(res); }); }, frame, PIXI, canvasRef);
+  G.warmGate(); G.warmGate();
+  ck("S6 halo gate: a program another warm-up links is not linked again while it links", env.warmed.join() === "batch");
+  ck("S6 halo gate: not warm while linking", G.warm() === false);
+  G.syncWhenWarm(); G.syncWhenWarm();
+  for (let i = 0; i < 6; i++) await new Promise((res) => setTimeout(res, 0));
+  ck("S6 halo gate: once the other link is gone it goes through the library (which finds it adopted or links it), each once", env.warmed.join() === "batch,direct" && frames === 3);
+  for (const res of resolvers) res("linked");
+  for (let i = 0; i < 3; i++) await new Promise((res) => setTimeout(res, 0));
+  ck("S6 halo gate: one ring sync once the programs are ready", env.synced === 1 && G.warm() === true);
+  canvasRef.app.renderer = { gl: {}, CONTEXT_UID: 2, plugins: {} };
+  ck("S6 halo gate: a new renderer is warmed again", G.warm() === false && env.warmed.length === 3);
 }
 
 console.log(`sweep stall: ${n} checks, ${f} failed`);
