@@ -7,7 +7,7 @@ import "./i18n/early-lang.mjs";   // FIRST: the client's language before the ini
 import { isLabel } from "./i18n/sys-labels.mjs";
 import "./letters-api.mjs";   // LETR: the comic sound-effect lettering engine (scripts/letters/, shared with moinen-maps): api.letters()
 import { MOD as MODULE_ID } from "./util.mjs";
-import { setting, docWrite, syncLib } from "./sync-local.mjs";      // cleanup C6: the module's one settings read and deletion; stage 3: the moinen-sync library
+import { docWrite, syncLib } from "./sync-local.mjs";      // cleanup C6: the module's deletion; stage 3: the moinen-sync library
 import { loadAreas } from "./loader.mjs";      // cleanup C6 (IPU-18): the areas loaded after this script's own code
 import { reduced, stuntEsc, stuntTip, openablePortrait } from "./card-common.mjs";      // cleanup C7 (IPU-25): the helpers the chat-card parts share
 import { installDamageCard, installDamageUndo } from "./damage-undo.mjs";      // cleanup C7 (IPU-25): the "Damage taken" card and the undo ledger
@@ -17,25 +17,6 @@ const T0 = performance.now(); // shared clock: looping animations keep their pha
 const LAST = new Map();       // `${uuid}:${kind}` -> last fill (0-100), so bars animate between values
 
 const isSheet = (el) => !!el?.classList?.contains("invincible") && el.classList.contains("actor");
-const isCharacter = (el) => !el.classList.contains("challenge") && !el.classList.contains("vehicle");
-/* ---------- settings: blood, cracks, the wound flash and the bloody logo are experimental and off by default ---------- */
-const EXPERIMENTAL = "experimental";
-
-function registerSettings() {
-  if (game.settings.settings.has(`${MODULE_ID}.${EXPERIMENTAL}`)) return;
-  game.settings.register(MODULE_ID, EXPERIMENTAL, {
-    name: "Eksperymentalne: krew i pęknięcia",
-    hint: "Zakrwawienie kart przy niskim Zdrowiu, pęknięcia przy niskiej Determinacji, błysk rany i krwawe logo. Domyślnie wyłączone.",
-    scope: "world",      // GMGOVERN: the table's (the GM chooses; shown in the table settings window)
-    config: false,
-    type: Boolean,
-    default: false,
-    onChange: () => foundry.applications.instances.forEach((app) => { if (isSheet(app.element)) app.render(); })
-  });
-}
-try { if (game?.settings) registerSettings(); else Hooks.once("init", registerSettings); } catch { Hooks.once("init", registerSettings); }
-Hooks.once("init", registerSettings);
-
 /* hidden bookkeeping for the one-time copy of the settings from the old id (see scripts/migrate-id.mjs) */
 function registerLegacyFlags() {
   for (const [key, scope] of [["migratedFromSheetPlus", "client"], ["migratedFromSheetPlusWorld", "world"]]) {
@@ -47,18 +28,8 @@ Hooks.once("init", registerLegacyFlags);
 /* stage 3 of the sync migration (Data/dev-shared/sync-primitives.md §12): the page election starts at init, so its settle window is over by "ready" */
 Hooks.once("init", () => { try { syncLib(); } catch (e) { console.warn(`${MODULE_ID} | moinen-sync not started`, e); } });
 
-const experimental = () => {
-  return !!setting(EXPERIMENTAL, false);      // cleanup C6 (IPU-10)
-};
-
-/* ---------- bars, blood stages, cracks, wound flash ---------- */
+/* ---------- bars (the sheet's blood is scripts/sheet-splatter.mjs, drawn with Splatter; the owner, 2026-12-06) ---------- */
 const FILL = /(?:#ffe72a|rgb\(\s*255,\s*231,\s*42\s*\))\s+([\d.]+)%/i; // the system paints the fill as an inline gradient
-const WOUND_SPOTS = [
-  { pos: "right 30px top 70px", origin: "80% 22%" },
-  { pos: "left 40px top 120px", origin: "14% 28%" },
-  { pos: "right 90px bottom 110px", origin: "76% 72%" },
-  { pos: "left 120px bottom 70px", origin: "26% 80%" }
-];
 
 function barKind(bar, index) {
   const name = bar.closest(".bar")?.querySelector("input[name]")?.name ?? "";
@@ -69,8 +40,6 @@ function barKind(bar, index) {
 
 function updateBars(app, element) {
   const id = app.document?.uuid ?? app.id;
-  const pct = {};
-  let hurt = false;
   element.querySelectorAll(".bar .inner-bar").forEach((bar, i) => {
     const kind = barKind(bar, i);
     if (!kind) return;
@@ -82,42 +51,13 @@ function updateBars(app, element) {
     const now = Math.max(0, Math.min(100, parseFloat(bar.dataset.ispPct ?? LAST.get(key) ?? "100")));
     const prev = LAST.get(key) ?? 0;
     LAST.set(key, now);
-    pct[kind] = now;
     bar.style.setProperty("--isp-from", prev / 100);
     bar.style.setProperty("--isp-to", now / 100);
     bar.classList.toggle("isp-low", now <= 34);
     bar.classList.toggle("isp-empty", now === 0);
     bar.classList.toggle("isp-gain", known && now > prev);
     bar.classList.toggle("isp-loss", known && now < prev);
-    if (kind === "health" && known && now < prev) hurt = true;
-    if (kind === "resolve") bar.closest(".bar")?.classList.toggle("isp-cracked-bar", now <= 50 && experimental());
   });
-
-  const stages = isCharacter(element) && experimental();
-  const h = stages ? pct.health : undefined;
-  const r = stages ? pct.resolve : undefined;
-  element.classList.toggle("isp-wounded", h !== undefined && h <= 50);
-  element.classList.toggle("isp-bloody", h !== undefined && h <= 34);
-  element.classList.toggle("isp-bloody-heavy", h !== undefined && h === 0);
-  element.classList.toggle("isp-cracked", r !== undefined && r <= 50);
-  element.classList.toggle("isp-cracked-heavy", r !== undefined && r <= 34);
-  element.classList.toggle("isp-shattered", r !== undefined && r === 0);
-  element.classList.toggle("isp-staged", (h !== undefined && h <= 50) || (r !== undefined && r <= 50));
-  element.querySelector(".isp-logo")?.classList.toggle("isp-blood", experimental() && !!element.querySelector(".bar .inner-bar.isp-low"));
-
-  // taking damage: a fresh splat slaps onto the window, fades, and the window shudders
-  if (hurt && stages && !reduced(element)) {
-    const spot = WOUND_SPOTS[Math.floor(Math.random() * WOUND_SPOTS.length)];
-    element.style.setProperty("--isp-wound-pos", spot.pos);
-    element.style.setProperty("--isp-wound-origin", spot.origin);
-    for (const cls of ["isp-wound", "isp-hit"]) {
-      element.classList.remove(cls);
-      void element.offsetWidth; // restart
-      element.classList.add(cls);
-    }
-    clearTimeout(element._ispWound);
-    element._ispWound = setTimeout(() => element.classList.remove("isp-wound", "isp-hit"), 2500);
-  }
 }
 
 /* ---------- portrait parallax: the picture lags a little behind the window while you drag the sheet ---------- */
@@ -257,7 +197,7 @@ Hooks.on("renderApplicationV2", (app, element) => {
     wrap.append(logo, shine);
   }
 
-  updateBars(app, element); // after the logo wrapper exists: it toggles the blood class on it
+  updateBars(app, element);
 
   // portrait frame (parallax), focusable controls
   const img = element.querySelector("section.portrait > img.profile-img");

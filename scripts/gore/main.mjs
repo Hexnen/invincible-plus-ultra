@@ -31,6 +31,7 @@ import * as R from "./raster.mjs";
 import * as Clock from "../shared-clock.mjs";
 import { choseStress } from "../tokenreact/pure.mjs";
 import { MOD, warnOnce } from "../util.mjs";
+import { splatterActive } from "./splatter.mjs";
 
 const LOG = `${MOD} (gore) |`;
 const REACT_HOOK = `${MOD}.tokenReact`, TAC_HOOK = `${MOD}.tactics`, TAC_HOOK_GM = `${MOD}.tacticsGm`;
@@ -459,6 +460,8 @@ let uid = 0;
     performance.now() of the contact), raw (true: the strength as given, the table's level not applied) } -> handle | null */
 function play(kind, o = {}) {
   try {
+    /* SPLATTER (owner decision 2026-12-06): while theripper93's Splatter is on in the world it owns blood: no screen blood here (cracks stay) */
+    if (kind === "blood" && splatterActive()) return null;
     const tok = typeof o.token === "string" ? canvas?.tokens?.get?.(o.token) : o.token ?? null;
     let near = o.near ?? null;
     if (tok && !near) { near = tokScreen(tok); if (!near?.inView) return null; }

@@ -36,9 +36,9 @@ ok(/Hooks\.on\("preUpdateCombat", \(c, changes, options\) => \(Store\.mayWriteSt
 /* ---- migrate-id: browser values of table (world) options only from the GM who migrates the world; the standalone splash skips, not blocks ---- */
 {
   const run = async ({ worldDone, standalone, isGM = true, old = {} }) => {
-    const stored = { migratedFromSheetPlus: false, migratedFromSheetPlusWorld: worldDone, experimental: false, inlineStunts: true };
+    const stored = { migratedFromSheetPlus: false, migratedFromSheetPlusWorld: worldDone, inlineStunts: true };
     const reg = new Map([["migratedFromSheetPlus", { scope: "client", default: false, type: Boolean }], ["migratedFromSheetPlusWorld", { scope: "world", default: false, type: Boolean }],
-      ["experimental", { scope: "world", default: false, type: Boolean }], ["inlineStunts", { scope: "world", default: true, type: Boolean }],
+      ["inlineStunts", { scope: "world", default: true, type: Boolean }],
       ...["challengesEnabled", "challengesScale", "challengesCamera", "challengesCollapsed"].map((k) => [k, { scope: "world", default: null, type: String }])]);
     globalThis.window = { localStorage: { getItem: (k) => (k.startsWith("invincible-sheet-plus.") && k.slice(22) in old ? JSON.stringify(old[k.slice(22)]) : null) } };
     globalThis.game = { user: { isGM }, modules: new Map(standalone ? [["invincible-splash", { active: true }]] : []),
@@ -48,10 +48,10 @@ ok(/Hooks\.on\("preUpdateCombat", \(c, changes, options\) => \(Store\.mayWriteSt
     delete globalThis.game; delete globalThis.window;
     return stored;
   };
-  let s = await run({ worldDone: true, standalone: false, old: { experimental: true } });
-  ok(s.experimental === false, "a co-GM's stale browser value does not overwrite a table option the world already migrated");
-  s = await run({ worldDone: false, standalone: false, old: { experimental: true } });
-  ok(s.experimental === true, "the first GM's browser values are copied (the world is not migrated yet)");
+  let s = await run({ worldDone: true, standalone: false, old: { inlineStunts: false } });
+  ok(s.inlineStunts === true, "a co-GM's stale browser value does not overwrite a table option the world already migrated");
+  s = await run({ worldDone: false, standalone: false, old: { inlineStunts: false } });
+  ok(s.inlineStunts === false, "the first GM's browser values are copied (the world is not migrated yet)");
   s = await run({ worldDone: true, standalone: true, old: {} });
   ok(s.migratedFromSheetPlus === true, "with the standalone splash active the unregistered splash keys are skipped: the browser flag is written");
 }

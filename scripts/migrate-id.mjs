@@ -13,7 +13,7 @@ import { MOD } from "./util.mjs";
 
 const OLD = 'invincible-sheet-plus';
 const LOG = `${MOD} |`;
-export const CLIENT_KEYS = ['experimental', 'inlineStunts',
+export const CLIENT_KEYS = ['inlineStunts',
   'splashEnabled', 'splashOthers', 'splashPlacement', 'splashScale', 'splashHold', 'splashEffects', 'splashMotion', 'splashFullscreen', 'splashFullFrom', 'splashDebug', 'splashChat',
   'challengesEnabled', 'challengesScale', 'challengesCamera', 'challengesCollapsed'];   // GMALL: 'splashMigrated' is a raw browser marker now, not a setting
 export const WORLD_KEYS = ['splashDry', 'splashK0', 'splashState', 'splashMigratedWorld'];

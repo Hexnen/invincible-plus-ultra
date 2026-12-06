@@ -93,7 +93,7 @@ const D = await import("../table/defs.mjs");
 const OLD_GM = {
   diceFxEnabled: false, diceFxOnesPushOnly: false, comicFont: "anton", captionFont: "patrickhand", slashCalm: true, tokenHaloAnimate: false, tokenHaloSize: "large",
   combatBannerEnabled: false, combatBannerSize: "small", combatBarSize: "normal", tacticsUiScale: 120, tacticsSoundVolume: 0.2, partySize: "large", partyDisplay: "full",
-  turnSound: true, experimental: true, splashLayer: "overlay"
+  turnSound: true, splashLayer: "overlay"
 };
 for (const [k, v] of Object.entries(OLD_GM)) local.setItem(`${MOD}.${k}`, JSON.stringify(v));
 worldStore.set(`${MOD}.${D.MIGRATED_KEY}`, 2);
@@ -101,14 +101,14 @@ worldStore.set(`${MOD}.combatBannerSize`, "large");      // a value the world al
 
 /* ---------------- start every area that registers a setting (init) ---------------- */
 const AREAS = ["splash/main.mjs", "tokenreact/main.mjs", "tokenanim/main.mjs", "gore/main.mjs", "diceeffects/main.mjs", "tokenhalo/main.mjs", "combat/main.mjs", "turn/main.mjs",
-  "tactics/main.mjs", "challenges/main.mjs", "party/main.mjs", "slash/main.mjs", "fontoption.mjs", "hotpan-quiet.mjs", "base/main.mjs", "chargen/main.mjs", "log/main.mjs", "session/main.mjs", "table/main.mjs"];
+  "tactics/main.mjs", "challenges/main.mjs", "party/main.mjs", "slash/main.mjs", "fontoption.mjs", "hotpan-quiet.mjs", "sheet-splatter.mjs", "base/main.mjs", "chargen/main.mjs", "log/main.mjs", "session/main.mjs", "table/main.mjs"];
 const started = {}, mods = {};
 for (const a of AREAS) {
   try { const m = await import(`../${a}`); mods[a] = m; m.start({ init: true }); started[a] = true; } catch (e) { started[a] = String(e?.message ?? e); }
 }
-/* scripts/module.js is the page's entry script (not loadable in node): its two options are registered here exactly as its source does */
+/* scripts/module.js is the page's entry script (not loadable in node): its option is registered here exactly as its source does */
 const moduleSrc = readSource(join(root, "module.js"));
-for (const [id, key] of [["EXPERIMENTAL", "experimental"], ["INLINE_STUNTS", "inlineStunts"]]) {
+for (const [id, key] of [["INLINE_STUNTS", "inlineStunts"]]) {
   const m = new RegExp(`game\\.settings\\.register\\(MODULE_ID, ${id}, \\{([\\s\\S]*?)\\n  \\}\\);`).exec(moduleSrc);
   const body = m?.[1] ?? "";
   registry.set(`${MOD}.${key}`, { namespace: MOD, key, id: `${MOD}.${key}`, name: /name: "([^"]*)"/.exec(body)?.[1], hint: /hint: "([^"]*)"/.exec(body)?.[1],
@@ -127,7 +127,7 @@ if (NAMES) {      // the child run: the registered words of the newly governed o
 
 /* ---------------- A inventory ---------------- */
 for (const a of AREAS) ck(`A1 ${a} starts on the fake (${started[a] === true ? "ok" : started[a]})`, started[a] === true);
-ck("A1 module.js: its two options are read from its source", byKey("experimental")?.fromSource && byKey("inlineStunts")?.fromSource);
+ck("A1 module.js: its option is read from its source", byKey("inlineStunts")?.fromSource);
 const notWorld = ours.filter((c) => c.scope !== "world");
 ck(`A2 every setting that is not world-scoped is a seat's own memory, named in SEAT_MEMORY (${notWorld.filter((c) => !(c.key in D.SEAT_MEMORY)).map((c) => c.key).join(", ") || "none other"})`,
   notWorld.every((c) => c.scope === "client" && c.key in D.SEAT_MEMORY));
@@ -206,8 +206,8 @@ const out = await Table.migrate();
 const W = (k) => worldStore.get(`${MOD}.${k}`);
 ck("B1 the GM's dice marks switched off stay off, for the table", W("diceFxEnabled") === false && W("diceFxOnesPushOnly") === false);
 ck("B2 the GM's typefaces became the table's", W("comicFont") === "anton" && W("captionFont") === "patrickhand");
-ck("B3 the GM's plain fade, halo size, panel size, interface size, volume, turn sound and sheet blood became the table's",
-  W("slashCalm") === true && W("tokenHaloSize") === "large" && W("partySize") === "large" && W("tacticsUiScale") === 120 && W("tacticsSoundVolume") === 0.2 && W("turnSound") === true && W("experimental") === true);
+ck("B3 the GM's plain fade, halo size, panel size, interface size, volume and turn sound became the table's",
+  W("slashCalm") === true && W("tokenHaloSize") === "large" && W("partySize") === "large" && W("tacticsUiScale") === 120 && W("tacticsSoundVolume") === 0.2 && W("turnSound") === true);
 ck("B4 the halo's older on/off switch (off) is carried as motion off", W("tokenHaloMotion") === "off");
 ck("B5 a value the world already holds is never replaced by the GM's browser value", W("combatBannerSize") === "large");
 ck("B6 a value equal to the default writes nothing", !worldStore.has(`${MOD}.combatBarSize`));
@@ -254,7 +254,7 @@ ck("C10 a GM's change is what the player's seat reads next", settingsApi.get(MOD
 const live = D.GOVERNED.filter((k) => typeof byKey(k)?.onChange === "function");
 const LIVE_NEED = ["diceFxEnabled", "diceFxStrength", "diceFxSixes", "diceFxOnes", "tokenHaloEnabled", "tokenHaloHover", "tokenHaloSelected", "tokenHaloTurn", "tokenHaloSize", "tokenHaloMotion",
   "combatBannerEnabled", "combatBannerSize", "combatBarEnabled", "combatBarSize", "combatBarResources", "turnMessage", "turnTray", "challengesEnabled", "challengesScale", "challengesVisible", "challengesCompact",
-  "partyPips", "partySize", "partyStyle", "comicFont", "captionFont", "tacticsUiScale", "tacticsHints", "baseHeaderButton", "chargenButton", "experimental", "logRevealJournals"];
+  "partyPips", "partySize", "partyStyle", "comicFont", "captionFont", "tacticsUiScale", "tacticsHints", "baseHeaderButton", "chargenButton", "logRevealJournals"];
 ck(`C11 an option whose picture is standing on the screen repaints on every seat when the table changes it (onChange; missing: ${LIVE_NEED.filter((k) => !live.includes(k)).join(", ") || "none"})`, LIVE_NEED.every((k) => live.includes(k)));
 
 /* ---------------- D the seat's own safeguards ---------------- */
