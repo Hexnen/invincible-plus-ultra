@@ -43,9 +43,9 @@ export const AREAS = Object.freeze([
   /* TOKEN ANIMATIONS (scripts/tokenanim/, TOKANIM): the token's own picture moves with its reaction (knocked back, toppling, getting up),
      on the word's blow, for one drawing at a time (never its document). Options in the map's Tokens dock and the Plus Ultra menu. */
   { path: "./tokenanim/main.mjs", phases: true, warn: "token animations not loaded (everything else is unaffected)" },
-  /* GORE (scripts/gore/): pixel-art blood splashing onto the screen when a character loses Health, glass cracks when it loses Resolve to
-     an attack; the table's options (tab "Blood and cracks" of the Comic effects window), api.gore. */
-  { path: "./gore/main.mjs", phases: true, warn: "blood and cracks not loaded (everything else is unaffected)" },
+  /* GORE (scripts/gore/): pixel-art blood splashing onto the screen when a character loses Health; the table's options (tab "Blood"
+     of the Comic effects window), api.gore. */
+  { path: "./gore/main.mjs", phases: true, warn: "blood not loaded (everything else is unaffected)" },
   /* SPLATTER HEALTH (scripts/gore/splatter.mjs): theripper93's System Abstraction reads an Invincible actor's Health, so the Splatter
      module (blood on the ground and on the token) fires for this system; does nothing without that module. */
   { path: "./gore/splatter.mjs", phases: true, warn: "Splatter health not loaded (everything else is unaffected)" },

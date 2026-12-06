@@ -137,7 +137,7 @@ const rgbOf = (key) => [key >>> 24, (key >>> 16) & 255, (key >>> 8) & 255, key &
   const src = readFileSync(join(root, "gore/main.mjs"), "utf8");
   ck("main.mjs builds that glass: a shade pane blended 'darken', put right after #board after the blood's pane (so under it), fed the blood's pixels at full alpha",
     /export const SHADE_BLEND = "darken";/.test(src) && /m\.wrap\.style\.mixBlendMode = SHADE_BLEND;/.test(src) && /const m = make\("ipu-gore-shade", zBoard\);[\s\S]{0,160}board\.after\(m\.wrap\);/.test(src)
-    && src.indexOf('make("ipu-gore-shade"') > src.indexOf("if (name === \"blood\") { board.after(m.wrap)") && /buf\[o \+ 3\] = 255;/.test(src) && /if \(name === "blood"\) shade\(L\.sf\.rgba,/.test(src));
+    && src.indexOf('make("ipu-gore-shade"') > src.indexOf('make("ipu-gore", zBoard)') && src.indexOf('make("ipu-gore", zBoard)') > 0 && /buf\[o \+ 3\] = 255;/.test(src) && /\bshade\(L\.sf\.rgba,/.test(src));
 }
 
 /* ---------------- 6. the crumbling stage is still there to see ---------------- */

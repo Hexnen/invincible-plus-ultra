@@ -1,5 +1,6 @@
-// node scripts/sweep-checks/goreown.mjs  (GOREOWN, 2026-11-16. The owner ruled: blood and cracks only for the token's owner.)
-// The rule for a table that has chosen nothing: when a character is hurt, its screen blood and screen cracks are shown only on the
+// node scripts/sweep-checks/goreown.mjs  (GOREOWN, 2026-11-16. The owner ruled: blood and cracks only for the token's owner. The
+// cracks went on 2026-12-06, owner decision 1 in dev-shared/proposals/moinens-screen-effects.md: checked ABSENT here.)
+// The rule for a table that has chosen nothing: when a character is hurt, its screen blood is shown only on the
 // seats of the players who own that character (each of them, when several do), never on another player's seat. Provisional
 // (question GOREOWN-1): a GM's seat shows them only for a character no player owns. The GM still chooses for the table: "the
 // character's owners and the GM" and "every screen that sees the character" stay in the window.
@@ -9,9 +10,10 @@
 // Runtime on a fake Foundry (scripts/gore/main.mjs), one module copy per seat, five seats (the GM, an assistant GM, the owning player,
 // a second player who co-owns one hero, a player who owns nothing) x six characters x three choices, through the real damage path
 // (the actor's Health and Resolve updates):
-//   OWNER   under the owner rule a seat that does not own the hurt character gets NO blood and NO cracks (the checks the brief asks
+//   OWNER   under the owner rule a seat that does not own the hurt character gets NO blood (the checks the brief asks
 //           for: they fail on tag tactics-integrated-163, where the default showed every seat that saw the token); the owning seats
-//           get both; a GM seat only for characters no player owns; a hidden character only on a GM seat;
+//           get it; a GM seat only for characters no player owns; a hidden character only on a GM seat; a Resolve loss and a
+//           vehicle's hull get nothing on any seat (no cracks any more);
 //   MODES   the other two choices behave as their labels say;
 //   OLD     a world that stored the earlier key (either value) is on the owner rule all the same, and nothing registers that key;
 //   WAY     the splash's direction needs the attacker only to be SEEN (an owner hit by someone else's character keeps it);
@@ -37,7 +39,7 @@ const MOD = "invincible-plus-ultra";
 {
   ck("the choice has a new key; the earlier one is named only to say it is not read", P.KEYS.seats === "goreWho" && P.OLD_SEATS_KEY === "goreSeats" && !Object.values(P.KEYS).includes(P.OLD_SEATS_KEY));
   ck("a value stored under the earlier key changes nothing", P.cleanOpts({ goreSeats: "all" }).seats === "owner" && P.cleanOpts({ goreSeats: "owners" }).seats === "owner" && P.cleanOpts({ goreSeats: "all", goreWho: "owners" }).seats === "owners");
-  ck("the other options are untouched by it", JSON.stringify(P.cleanOpts({ goreSeats: "all", goreBlood: 3, goreCracks: 1, goreHold: 1.5 })) === JSON.stringify({ blood: 3, cracks: 1, seats: "owner", hold: 1.5 }));
+  ck("the other options are untouched by it (a stored goreCracks is read by nobody either)", JSON.stringify(P.cleanOpts({ goreSeats: "all", goreBlood: 3, goreCracks: 1, goreHold: 1.5 })) === JSON.stringify({ blood: 3, seats: "owner", hold: 1.5 }));
 }
 
 /* ---------------- runtime: five seats ---------------- */
@@ -50,7 +52,7 @@ const CHARS = {
   SEEN: { ownership: { default: 2, P3: 2 } },                    // an NPC the players may look at (observer), still nobody's
   OPEN: { ownership: { default: 3 } },                           // everyone's (default owner)
   HID: { ownership: { default: 0 }, hidden: true },              // a hidden NPC
-  CAR: { ownership: { default: 0, P2: 3 }, type: "vehicle" }     // a player's vehicle: cracks instead of blood
+  CAR: { ownership: { default: 0, P2: 3 }, type: "vehicle" }     // a player's vehicle: no blood (it cracked the glass until the cracks went)
 };
 const realST = globalThis.setTimeout, realCT = globalThis.clearTimeout, realPerf = globalThis.performance;
 async function seat(user, stored = {}) {
@@ -103,16 +105,17 @@ async function seat(user, stored = {}) {
     for (const fn of hooks.updateActor ?? []) fn(tok.actor, { system: { derived: d } }, { modifiedTime: ++stamp });
     advance(M.QUIET + 20);
     const log = api.log();
-    return { live: api.state().live, blood: log.filter((q) => q.tok === id && q.kind !== "cracks").length, cracks: log.filter((q) => q.kind === "cracks").length, who: api.who() };
+    return { live: api.state().live, blood: log.filter((q) => q.tok === id).length, who: api.who() };
   };
   const set = (k, v) => { values[`${MOD}.${k}`] = v; };
   return { user, M, api, hurt, set, settings, values, T, hooks, reset, advance, enter, state: () => { enter(); return api.state(); } };
 }
-const got = (r) => `${r.blood}b${r.cracks}c`;
+const got = (r) => `${r.blood}b${r.live}l`;
 
 /* ---------------- OWNER: the rule in force for a table that chose nothing ---------------- */
-/* who is shown what under the owner rule: seat -> the characters whose effects it gets */
+/* who is shown what under the owner rule: seat -> the characters whose effects it gets (CAR: its owner is asked, but a vehicle has none) */
 const OWNER_RULE = { GM: ["NPC", "SEEN", "HID"], AGM: ["NPC", "SEEN", "HID"], P1: ["HERO", "DUO", "OPEN"], P2: ["DUO", "OPEN", "CAR"], P3: ["OPEN"] };
+const BLEEDS = (id) => CHARS[id].type !== "vehicle";
 const seats = {};
 for (const u of USERS) seats[u.id] = await seat(u);
 for (const u of USERS) {
@@ -121,14 +124,13 @@ for (const u of USERS) {
   for (const id of Object.keys(CHARS)) {
     const mine = OWNER_RULE[u.id].includes(id), car = CHARS[id].type === "vehicle";
     const h = s.hurt(id, ["health"]), r = s.hurt(id, ["resolve"]), both = s.hurt(id, ["health", "resolve"]);
+    ck(`OWNER ${u.id} / ${id}: a Resolve loss shows nothing (no cracks any more)`, got(r) === "0b0l", got(r));
     if (mine) {
-      ck(`OWNER ${u.id} / ${id}: shown its ${car ? "cracks" : "blood"} on a Health loss`, car ? got(h) === "0b1c" : got(h) === "1b0c", got(h));
-      ck(`OWNER ${u.id} / ${id}: shown its cracks on a Resolve loss`, got(r) === "0b1c", got(r));
-      ck(`OWNER ${u.id} / ${id}: both together`, car ? got(both) === "0b1c" : got(both) === "1b1c", got(both));
+      ck(`OWNER ${u.id} / ${id}: shown its ${car ? "nothing (a vehicle does not bleed)" : "blood"} on a Health loss`, car ? got(h) === "0b0l" : got(h) === "1b1l", got(h));
+      ck(`OWNER ${u.id} / ${id}: both together: the blood only`, car ? got(both) === "0b0l" : got(both) === "1b1l", got(both));
     } else {
-      ck(`OWNER ${u.id} / ${id}: NOT this seat's character: no blood on a Health loss`, h.live === 0 && h.blood === 0 && h.cracks === 0, got(h));
-      ck(`OWNER ${u.id} / ${id}: ... no cracks on a Resolve loss`, r.live === 0 && r.blood === 0 && r.cracks === 0, got(r));
-      ck(`OWNER ${u.id} / ${id}: ... nothing when it loses both`, both.live === 0 && both.blood === 0 && both.cracks === 0, got(both));
+      ck(`OWNER ${u.id} / ${id}: NOT this seat's character: no blood on a Health loss`, got(h) === "0b0l", got(h));
+      ck(`OWNER ${u.id} / ${id}: ... nothing when it loses both`, got(both) === "0b0l", got(both));
     }
     /* a character this seat's canvas does not show is not judged at all (no token here); otherwise the seat's log says what it decided */
     const here = u.isGM || !CHARS[id].hidden;
@@ -136,11 +138,12 @@ for (const u of USERS) {
   }
 }
 /* the headline, counted over the table: every player-owned character's effects land on its owners' seats and on no other seat */
-for (const id of ["HERO", "DUO", "OPEN", "CAR"]) {
+for (const id of ["HERO", "DUO", "OPEN"]) {
   const shownOn = USERS.filter((u) => seats[u.id].hurt(id, ["health", "resolve"]).live > 0).map((u) => u.id);
   const owners = USERS.filter((u) => !u.isGM && (CHARS[id].ownership[u.id] ?? CHARS[id].ownership.default) >= 3).map((u) => u.id);
   ck(`OWNER ${id}: shown on exactly its owning players' seats (${owners.join(", ")})`, JSON.stringify(shownOn) === JSON.stringify(owners), shownOn.join(", "));
 }
+ck("OWNER CAR: a player's vehicle shows nothing on any seat", USERS.every((u) => seats[u.id].hurt("CAR", ["health", "resolve"]).live === 0));
 for (const id of ["NPC", "SEEN"]) {
   const shownOn = USERS.filter((u) => seats[u.id].hurt(id, ["health", "resolve"]).live > 0).map((u) => u.id);
   ck(`OWNER ${id} (no player owns it; SEEN: players may only look at it): shown on the GM seats only, on no player's`, JSON.stringify(shownOn) === JSON.stringify(["GM", "AGM"]), shownOn.join(", "));
@@ -152,12 +155,12 @@ for (const u of USERS) {
   const s = seats[u.id];
   s.set("goreWho", "owners");
   for (const id of Object.keys(CHARS)) {
-    const want = u.isGM || OWNER_RULE[u.id].includes(id);
+    const want = BLEEDS(id) && (u.isGM || OWNER_RULE[u.id].includes(id));
     ck(`MODES owners + GM, ${u.id} / ${id}: ${want ? "shown" : "not shown"}`, (s.hurt(id, ["health", "resolve"]).live > 0) === want);
   }
   s.set("goreWho", "all");
   for (const id of Object.keys(CHARS)) {
-    const want = u.isGM || VISIBLE_TO_PLAYERS.includes(id);
+    const want = BLEEDS(id) && (u.isGM || VISIBLE_TO_PLAYERS.includes(id));
     ck(`MODES every screen, ${u.id} / ${id}: ${want ? "shown" : "not shown (a hidden token is never told to a player)"}`, (s.hurt(id, ["health", "resolve"]).live > 0) === want);
   }
   s.set("goreWho", "owner");
@@ -167,10 +170,11 @@ for (const u of USERS) {
 /* ---------------- OLD: a world with a stored earlier choice ---------------- */
 for (const old of ["all", "owners"]) for (const uid of ["GM", "P1", "P3"]) {
   const u = USERS.find((x) => x.id === uid);
-  const s = await seat(u, { [`${MOD}.goreSeats`]: old, [`${MOD}.goreBlood`]: 3, [`${MOD}.goreHold`]: 1.5 });
+  const s = await seat(u, { [`${MOD}.goreSeats`]: old, [`${MOD}.goreBlood`]: 3, [`${MOD}.goreHold`]: 1.5, [`${MOD}.goreCracks`]: 1 });
   ck(`OLD a world that stored "${old}" under the earlier key, ${uid}: on the owner rule`, s.state().opts.seats === "owner" && (s.hurt("HERO", ["health", "resolve"]).live > 0) === (uid === "P1") && (s.hurt("NPC", ["health"]).live > 0) === (uid === "GM"));
   ck(`OLD ... ${uid}: nothing registers or writes the earlier key; its stored value is left as it was`, !s.settings.has(`${MOD}.goreSeats`) && s.values[`${MOD}.goreSeats`] === old);
-  ck(`OLD ... ${uid}: the table's other stored choices are kept (blood 3, hold 1.5, cracks at its default)`, s.state().opts.blood === 3 && s.state().opts.hold === 1.5 && s.state().opts.cracks === 2);
+  ck(`OLD ... ${uid}: the table's other stored choices are kept (blood 3, hold 1.5)`, s.state().opts.blood === 3 && s.state().opts.hold === 1.5);
+  ck(`OLD ... ${uid}: a stored goreCracks (the cracks are gone) is registered by nobody, read by nobody and left as it was`, !s.settings.has(`${MOD}.goreCracks`) && s.values[`${MOD}.goreCracks`] === 1 && !("cracks" in s.state().opts));
 }
 
 /* ---------------- WAY: the attacker only has to be seen ---------------- */
@@ -182,7 +186,7 @@ for (const old of ["all", "owners"]) for (const uid of ["GM", "P1", "P3"]) {
   const s = seats.P1;
   s.enter();
   for (const fn of s.hooks[`${MOD}.tactics`] ?? []) { fn({ combat: "C", type: "roll", key: "attack", who: "cNPC" }); fn({ combat: "C", type: "damage", target: "cHERO" }); }
-  ck("an owner hit by somebody else's character: his blood plays on his seat", got(s.hurt("HERO", ["health"])) === "1b0c");
+  ck("an owner hit by somebody else's character: his blood plays on his seat", got(s.hurt("HERO", ["health"])) === "1b1l");
 }
 
 /* ---------------- WINDOW ---------------- */

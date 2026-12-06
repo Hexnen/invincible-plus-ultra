@@ -175,9 +175,9 @@ export const TABS = [
     { id: "halo", rows: [O("halo.enabled", "tokenHaloEnabled"), O("halo.hover", "tokenHaloHover", "halo.enabled"), O("halo.selected", "tokenHaloSelected", "halo.enabled"), O("halo.turn", "tokenHaloTurn", "halo.enabled"),
       O("halo.size", "tokenHaloSize", "halo.enabled"), O("halo.motion", "tokenHaloMotion", "halo.enabled"), O("halo.hideBorder", "tokenHaloHideBorder", "halo.enabled"), O("halo.hideMarker", "tokenHaloHideMarker", "halo.turn")] }
   ] },
-  /* GORE: blood and cracks on the screen (scripts/gore/): the table's too */
+  /* GORE: blood on the screen (scripts/gore/): the table's too */
   { id: "gore", icon: "fa-solid fa-droplet", sections: [
-    { id: "show", rows: [M("gore.blood", "goreBlood"), M("gore.cracks", "goreCracks"), M("gore.seats", "goreWho"), M("gore.hold", "goreHold")] }
+    { id: "show", rows: [M("gore.blood", "goreBlood"), M("gore.seats", "goreWho"), M("gore.hold", "goreHold")] }
   ] },
   /* GMGOVERN: the fight's own surfaces (scripts/combat/, scripts/turn/, scripts/tactics/) */
   { id: "combat", icon: "fa-solid fa-hand-fist", sections: [

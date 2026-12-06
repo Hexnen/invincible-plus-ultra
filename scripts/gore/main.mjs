@@ -1,13 +1,13 @@
-/* GORE: blood and cracks on the screen, the Foundry part. Started from scripts/module.js by a guarded dynamic import, like the other areas.
+/* GORE: blood on the screen, the Foundry part. Started from scripts/module.js by a guarded dynamic import, like the other areas.
    What is drawn and when is plan.mjs (pure), how it is drawn raster.mjs (pure); here:
      - the GLASS: <canvas> panes of the art grid (plan.grid: one art px = round(3 x DPR) device px): blood over the map (right
        after #board: over the scene, under the interface) with its SHADE under it (GOREPINK: the blood's colour, opaque, blended
-       "darken", so no light ground shines through a splash as pink: tone.mjs), cracks over the interface's bars (CRACK_Z, under windows); scaled by a whole number of device px with no smoothing (image-rendering:
+       "darken", so no light ground shines through a splash as pink: tone.mjs); scaled by a whole number of device px with no smoothing (image-rendering:
        pixelated), so every art pixel is a crisp square at any window size, zoom of the scene or DPR. Drawn on the comic's 24 Hz beat and
        only while something changes; nothing runs when the glass is empty;
-     - the TABLE's options (world, GM only, live; shown in the "Comic effects" window, tab Blood and cracks): blood 0..3, cracks 0..3,
+     - the TABLE's options (world, GM only, live; shown in the "Comic effects" window, tab Blood): blood 0..3,
        who sees it (GOREOWN: by default only the seats of the players who own the hurt character), how long it stays. A seat's own reduced motion and Foundry's photosensitive mode still apply on that seat;
-     - a character's Health / Resolve drop (any way: a roll, the tactical engine, the sheet) seen on every seat by the same hooks,
+     - a character's Health drop (any way: a roll, the tactical engine, the sheet) seen on every seat by the same hooks,
        landed on the token reaction's blow (hook invincible-plus-ultra.tokenReact, phase "hit") when one plays, else after the same short
        wait on every seat; the seed is the change's server stamp, so every seat draws the same splash;
      - never for a token this seat does not see (hidden, another scene) nor one outside this seat's view (GORE3, finding 5 of the blind
@@ -18,32 +18,31 @@
        other tokens this seat sees and of the token reactions' standing words and numbers (asked on the reactions' hook, phase "ink":
        plan.mjs keep-outs); while it stays, the glass draws no blood over a token under it (the camera moved, a token walked in:
        raster.mjs cutOut) and a splash that later lettering comes to stand on crumbles away at once (CLEAR_FAST);
-     - GOREUI (blind review of tag 161, D6 and D10): neither effect lies over anything a seat reads. The cracks' pane sits UNDER the
-       interface like the blood's (it was over the bars: hairlines across the toolbar's and the sidebar's icons and a panel's header),
-       each seat breaks the corner that shows the web best (plan.mjs pickCorner: the share of each corner's quarter the interface, the
-       tokens and the markers take on this seat), and both panes are cut round the tokens AND the map's markers this seat draws: the
-       zone badges and the note pins (markShapes); a splash is also laid out clear of them, as of the other tokens and round every control
-       of the interface (uiRects: much of it is see-through, so being under it is not enough);
+     - GOREUI (blind review of tag 161, D6 and D10): the blood lies over nothing a seat reads. Its pane is cut round the tokens AND
+       the map's markers this seat draws: the zone badges and the note pins (markShapes); a splash is also laid out clear of them, as of
+       the other tokens and round every control of the interface (uiRects: much of it is see-through, so being under it is not enough);
+     - no Resolve effect: the glass cracks that a Resolve drop (and a vehicle's hull) played went on 2026-12-06 (owner decision 1 in
+       dev-shared/proposals/moinens-screen-effects.md); Moinen's Screen Effects darkens the screen for Resolve now. Their world setting
+       (goreCracks) is read by nobody and left in the world untouched (plan.mjs, as OLD_SEATS_KEY);
      - the public API (game.modules.get("invincible-plus-ultra").api.gore, also globalThis.PlusUltraGore). Nothing here throws. */
 import { role, setting, bus, atPhase } from "../sync-local.mjs";
 import * as P from "./plan.mjs";
 import * as R from "./raster.mjs";
 import * as Clock from "../shared-clock.mjs";
-import { choseStress } from "../tokenreact/pure.mjs";
 import { MOD, warnOnce } from "../util.mjs";
-import { splatterActive } from "./splatter.mjs";
+import { moduleOn } from "./splatter.mjs";
 
 const LOG = `${MOD} (gore) |`;
 const REACT_HOOK = `${MOD}.tokenReact`, TAC_HOOK = `${MOD}.tactics`, TAC_HOOK_GM = `${MOD}.tacticsGm`;
 const CHANNEL = `module.${MOD}`;
-export const QUIET = 180;          // ms a change waits for its other half (Health and Resolve together, a crowd's updates)
+export const QUIET = 180;          // ms a change waits for the rest of its moment (a crowd's updates)
 export const HIT_WAIT = 3200;      // ms a change waits for its token reaction's blow; then it plays on its own
-const PUSH_MS = 9000, ATTACK_MS = 6000;
+const ATTACK_MS = 6000;
 export const IMPACT_MAX = 1500;     // ms the blood waits at most for an impact frame to end
 /* GORECLEAR: on (the rule above). api.debug({ clear: false }) lays blood out as before it (GORE4's plan, no mask, no guard) on THIS page
    only, so a live take can count what the rule changes; nothing stores it */
 let CLEAR = true;
-/* GOREUI: on. api.debug({ marks: false }) forgets the map's markers and the choice of corner on THIS page only (a take's "before") */
+/* GOREUI: on. api.debug({ marks: false }) forgets the map's markers and the interface's boxes on THIS page only (a take's "before") */
 let MARKS = true;
 const LOG_MAX = 80;
 const wlog = [];                     // GOREOWN: this seat's last answers to "is this hurt character's effect shown here"
@@ -59,9 +58,8 @@ function registerSettings() {
   const has = (k) => game.settings.settings.has(`${MOD}.${k}`);
   const K = P.KEYS;
   if (!has(K.blood)) game.settings.register(MOD, K.blood, { name: "Blood on the screen", scope: "world", config: false, type: Number, default: P.DEFAULTS.goreBlood, range: { min: 0, max: 3, step: 1 } });
-  if (!has(K.cracks)) game.settings.register(MOD, K.cracks, { name: "Cracks on the screen", scope: "world", config: false, type: Number, default: P.DEFAULTS.goreCracks, range: { min: 0, max: 3, step: 1 } });
-  if (!has(K.seats)) game.settings.register(MOD, K.seats, { name: "Who sees blood and cracks", scope: "world", config: false, type: String, default: P.DEFAULTS.goreWho, choices: Object.fromEntries(P.SEATS.map((s) => [s, s])) });
-  if (!has(K.hold)) game.settings.register(MOD, K.hold, { name: "How long blood and cracks stay", scope: "world", config: false, type: Number, default: P.DEFAULTS.goreHold, range: { min: 0.5, max: 2, step: 0.25 } });
+  if (!has(K.seats)) game.settings.register(MOD, K.seats, { name: "Who sees the blood", scope: "world", config: false, type: String, default: P.DEFAULTS.goreWho, choices: Object.fromEntries(P.SEATS.map((s) => [s, s])) });
+  if (!has(K.hold)) game.settings.register(MOD, K.hold, { name: "How long the blood stays", scope: "world", config: false, type: Number, default: P.DEFAULTS.goreHold, range: { min: 0.5, max: 2, step: 0.25 } });
 }
 function opts() {
   const v = {};
@@ -72,22 +70,17 @@ function photosensitive() { try { return game.settings.settings.has("core.photos
 function osReduced() { try { return !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches; } catch { return false; } }
 
 /* ---------------- the glass ---------------- */
-/* two panes of the same grid (GORE2): the BLOOD pane right after #board (over the scene, under the interface: a splash never hides the
-   chat or a button) and the CRACKS pane right after it. GOREUI: the cracks' pane was over the interface's bars and panels (z 32), so
-   its hairlines crossed the toolbar's and the sidebar's icons and, at level 3, a panel's header; it is under the interface now, in
-   the board's own stacking place: a button, a panel or a window is always drawn over a crack, on every seat and at every level. What
-   the bars hide of a corner is answered by breaking the corner this seat shows best (cornerScores).
-   Both ignore the pointer, so the board and every button stay playable. */
+/* the BLOOD pane of the grid (GORE2), right after #board (over the scene, under the interface, in the board's own stacking place: a
+   splash never hides the chat or a button). It ignores the pointer, so the board and every button stay playable. */
 /* GOREPINK: the SHADE, a third pane right under the blood's (same grid, same place in the page): every blood pixel's colour at full
    alpha, blended "darken" with the map: each channel of the ground under a splash is cut down to the blood's (blood soaks the light
    out of what it lies on). Red at a low alpha over a light map is pink; with the shade a shown pixel is never lighter than the colour
    painted there, on any map (tone.mjs onGround is this stack; the checks composite with it). A dark map is left as it was. */
 export const SHADE_BLEND = "darken";
 const pane = () => ({ wrap: null, cv: null, ctx: null, sf: null, img: null, dirtyAll: true });
-const G = { L: { blood: pane(), cracks: pane() }, shade: { wrap: null, cv: null, ctx: null, buf: null, img: null }, g: null, items: [], raf: 0, lastTick: -1, arrivals: [], cost: [], frames: 0 };
-const layerOf = (kind) => (kind === "blood" ? "blood" : "cracks");
+const G = { blood: pane(), shade: { wrap: null, cv: null, ctx: null, buf: null, img: null }, g: null, items: [], raf: 0, lastTick: -1, arrivals: [], cost: [], frames: 0 };
 function ensureGlass() {
-  if (G.L.blood.wrap?.isConnected && G.L.cracks.wrap?.isConnected && G.shade.wrap?.isConnected) return true;
+  if (G.blood.wrap?.isConnected && G.shade.wrap?.isConnected) return true;
   const board = document.getElementById("board");
   if (!board) return false;
   const make = (id, z) => {
@@ -102,13 +95,11 @@ function ensureGlass() {
   };
   const zBoard = getComputedStyle(board).zIndex || "auto";
   let moved = false;
-  for (const name of ["blood", "cracks"]) {
-    const L = G.L[name];
-    if (L.wrap?.isConnected) continue;
-    const m = make(name === "blood" ? "ipu-gore" : "ipu-gore-cracks", zBoard);
-    /* the order after #board: shade, blood, cracks (each later one over the earlier; all under the interface) */
-    if (name === "blood") { board.after(m.wrap); moved = true; } else (G.L.blood.wrap?.isConnected ? G.L.blood.wrap : board).after(m.wrap);
-    Object.assign(L, m);
+  if (!G.blood.wrap?.isConnected) {
+    /* the order after #board: shade, blood (the later one over the earlier; both under the interface) */
+    const m = make("ipu-gore", zBoard);
+    board.after(m.wrap); moved = true;
+    Object.assign(G.blood, m);
   }
   /* the shade goes in right after #board, so UNDER the blood's pane (made again whenever the blood's pane is, to keep that order) */
   if (moved || !G.shade.wrap?.isConnected) {
@@ -127,17 +118,16 @@ function fit() {
   const g = P.grid(vw, vh, dpr);
   if (G.g && G.g.w === g.w && G.g.h === g.h && G.g.px === g.px && G.g.dpr === g.dpr) return false;
   G.g = g;
-  for (const L of Object.values(G.L)) {
-    L.cv.width = g.w; L.cv.height = g.h;
-    /* the canvas covers w x px device px: CSS size = that / dpr (a whole number of device px per art px) */
-    L.cv.style.width = `${(g.w * g.px) / g.dpr}px`; L.cv.style.height = `${(g.h * g.px) / g.dpr}px`;
-    L.sf = R.surface(g.w, g.h);
-    L.img = new ImageData(L.sf.rgba, g.w, g.h);
-    L.dirtyAll = true;
-  }
+  const L = G.blood;
+  L.cv.width = g.w; L.cv.height = g.h;
+  /* the canvas covers w x px device px: CSS size = that / dpr (a whole number of device px per art px) */
+  L.cv.style.width = `${(g.w * g.px) / g.dpr}px`; L.cv.style.height = `${(g.h * g.px) / g.dpr}px`;
+  L.sf = R.surface(g.w, g.h);
+  L.img = new ImageData(L.sf.rgba, g.w, g.h);
+  L.dirtyAll = true;
   const Sh = G.shade;
   Sh.cv.width = g.w; Sh.cv.height = g.h;
-  Sh.cv.style.width = G.L.blood.cv.style.width; Sh.cv.style.height = G.L.blood.cv.style.height;
+  Sh.cv.style.width = L.cv.style.width; Sh.cv.style.height = L.cv.style.height;
   Sh.buf = new Uint8ClampedArray(g.w * g.h * 4);
   Sh.img = new ImageData(Sh.buf, g.w, g.h);
   /* the plans are laid out on the grid: a new grid lays them out again (the same seeds: the same splash, in this view's fractions) */
@@ -202,7 +192,7 @@ export function inkBoxes() {
   } catch (err) { once(err); }
   return out;
 }
-/* ---------------- GOREUI: the map's markers this seat draws, and what fills a corner ---------------- */
+/* ---------------- GOREUI: the map's markers this seat draws ---------------- */
 /* world px -> this window's client px, from the stage's own pivot and scale (as tokScreen: a frame ahead of the drawn transform) */
 function toClient(x, y) {
   const st = canvas.stage, o = boardOrigin(), sx = st.scale.x, sy = st.scale.y ?? sx;
@@ -268,22 +258,6 @@ export function markShapes() {
   } catch (err) { once(err); }
   return out;
 }
-/** how much of each corner's quarter (a web of `reach` x the view's short side) is taken on this seat: by the interface, a token or
-    a marker -> [0..1] x 4 (plan.mjs CORNERS), or null when this page cannot tell */
-export function cornerScores(reach) {
-  try {
-    if (!MARKS || !document.body?.children) return null;
-    const vw = window.innerWidth, vh = window.innerHeight, m = Math.min(vw, vh), ui = uiRects(0);
-    const shapes = [...tokDiscs(), ...markShapes()];
-    const inShape = (q, fx, fy) => (q.fr !== undefined ? ((fx - q.fx) * vw) ** 2 + ((fy - q.fy) * vh) ** 2 < (q.fr * m) ** 2 : fx > q.l && fx < q.r && fy > q.t && fy < q.b);
-    return [0, 1, 2, 3].map((c) => {
-      const pts = P.cornerProbe(c, reach, vw, vh);
-      let n = 0;
-      for (const q of pts) { const x = q.fx * vw, y = q.fy * vh; if (ui.some((b) => x >= b.l && x < b.r && y >= b.t && y < b.b) || shapes.some((sh) => inShape(sh, q.fx, q.fy))) n++; }
-      return pts.length ? n / pts.length : 0;
-    });
-  } catch (err) { once(err); return null; }
-}
 /* GOREUI: the interface over an effect. The glass lies under the interface, but much of Foundry's interface is see-through (faded
    controls, the scene bar, the sidebar's tabs): a white hairline or a blot under a faded icon is still a line through the icon. So
    every control the page draws is cut out of the panes by its own box. The boxes are READ (one pass over the page's panels and the
@@ -314,20 +288,16 @@ export function uiRects(fresh = UI_MS) {
   } catch (err) { once(err); }
   return out;
 }
-/* the part of the window an item may draw in (window px): a web's corner, a splash's surroundings */
+/* the part of the window an item may draw in (window px): a splash's surroundings */
 function uiRegion(it) {
   const vw = window.innerWidth, vh = window.innerHeight, k = vw / G.g.w;
-  if (it.kind === "cracks") {
-    const R = (it.log?.reach ?? 0.3 * Math.min(vw, vh)) * 1.08 + 6, c = P.CORNERS[it.plan.corner] ?? [0, 0];
-    return { l: c[0] ? vw - R : 0, t: c[1] ? vh - R : 0, r: c[0] ? vw : R, b: c[1] ? vh : R };
-  }
   if (it.plan.none) return null;
   const d = it.tok ? tokDiscs().find((q) => q.id === it.tok) : null;
   if (!d) return { l: 0, t: 0, r: vw, b: vh };
   const e = d.fr * Math.min(vw, vh) + (it.plan.R ?? 0) * k * 8 + 12, x = d.fx * vw, y = d.fy * vh;
   return { l: x - e, t: y - e, r: x + e, b: y + e };
 }
-/** the interface's boxes (fractions of the view) that the items of one pane may reach */
+/** the interface's boxes (fractions of the view) that the items on the glass may reach */
 function uiShapes(items) {
   const out = [];
   try {
@@ -346,7 +316,7 @@ function quicken(plan) { for (const q of plan.second ? [plan, plan.second.plan] 
 function guard(now = pnow()) {
   try {
     if (!G.g) return;
-    const live = G.items.filter((it) => it.kind === "blood" && !it.plan.none);
+    const live = G.items.filter((it) => !it.plan.none);
     if (!live.length) return;
     const boxes = boxesPx(inkBoxes()), discs = discsPx(tokDiscs());
     for (const it of live) {
@@ -374,28 +344,26 @@ function frame() {
       G.lastTick = tick;
       const t0 = pnow();
       let moving = false;
-      for (const [name, L] of Object.entries(G.L)) {
-        const mine = G.items.filter((it) => layerOf(it.kind) === name);
-        if (!mine.length && !L.sf.box && !L.dirtyAll) continue;
+      const L = G.blood, mine = G.items;
+      if (mine.length || L.sf.box || L.dirtyAll) {
         /* GORECLEAR: the tokens under the glass at this tick (every one this seat sees, the struck one too): no blood over them.
-           GOREUI: nor over the map's markers this seat draws, and the cracks' pane is cut by the same list */
-        const mask = mine.length && (name === "blood" ? CLEAR : MARKS) ? [...discsPx([...tokDiscs(), ...markShapes()], P.MASK_GAP), ...discsPx(uiShapes(mine), 0)] : null;
+           GOREUI: nor over the map's markers this seat draws and the interface's controls */
+        const mask = mine.length && CLEAR ? [...discsPx([...tokDiscs(), ...markShapes()], P.MASK_GAP), ...discsPx(uiShapes(mine), 0)] : null;
         const out = R.render(L.sf, mine, now, mask);
-        if (name === "cracks" && L.sf.cut) for (const it of mine) if (it.log) it.log.masked = Math.max(it.log.masked, L.sf.cut);
-        if (name === "blood" && mine.length) {
+        if (mine.length) {
           if (L.sf.cut) for (const it of mine) if (it.log) it.log.masked = Math.max(it.log.masked, L.sf.cut);
           if (tick % P.GUARD_TICKS === 0) guard(now);
         }
-        moving = moving || out.moving;
+        moving = out.moving;
         const all = L.dirtyAll;
         if (all) { L.ctx.putImageData(L.img, 0, 0); L.dirtyAll = false; }
         else if (out.box) L.ctx.putImageData(L.img, 0, 0, out.box.x0, out.box.y0, out.box.x1 - out.box.x0 + 1, out.box.y1 - out.box.y0 + 1);
-        if (name === "blood") shade(L.sf.rgba, all ? { x0: 0, y0: 0, x1: G.g.w - 1, y1: G.g.h - 1 } : out.box);
+        shade(L.sf.rgba, all ? { x0: 0, y0: 0, x1: G.g.w - 1, y1: G.g.h - 1 } : out.box);
       }
       G.cost.push(pnow() - t0); if (G.cost.length > 240) G.cost.shift();
       G.frames++;
       /* (GORECLEAR: a splash that was made to clear early is over when its crumbling is, not at its planned end) */
-      G.items = G.items.filter((it) => now - it.t0 < Math.min(P.endOf(it.plan), it.kind === "blood" && Number.isFinite(it.cutAt) ? Math.max(0, it.cutAt - it.t0) + it.plan.life.dissolve + (it.plan.second ? it.plan.second.delay : 0) : Infinity) + 100);
+      G.items = G.items.filter((it) => now - it.t0 < Math.min(P.endOf(it.plan), Number.isFinite(it.cutAt) ? Math.max(0, it.cutAt - it.t0) + it.plan.life.dissolve + (it.plan.second ? it.plan.second.delay : 0) : Infinity) + 100);
       if (!moving && !G.items.length) { hideIfEmpty(); return; }
       if (!moving) { G.raf = 0; G.idle = setTimeout(kick, nextChange(now)); return; }
     }
@@ -416,12 +384,12 @@ function shade(rgba, b) {
   }
   Sh.ctx.putImageData(Sh.img, 0, 0, b.x0, b.y0, b.x1 - b.x0 + 1, b.y1 - b.y0 + 1);
 }
-/* nothing moves: sleep until the next stage (drying, dissolve, retract) of any live item */
+/* nothing moves: sleep until the next stage (drying, dissolve) of any live item */
 function nextChange(now) {
   let soon = 1000;
   for (const it of G.items) {
     const ms = now - it.t0, p = it.plan;
-    const marks = p.kind === "blood" ? [p.life.wet, p.life.dry, Math.min(p.life.gone, Number.isFinite(it.cutAt) ? it.cutAt - it.t0 : Infinity)] : [P.breakAt(p)];
+    const marks = [p.life.wet, p.life.dry, Math.min(p.life.gone, Number.isFinite(it.cutAt) ? it.cutAt - it.t0 : Infinity)];
     for (const m of marks) if (m > ms) soon = Math.min(soon, m - ms);
   }
   return Math.max(16, soon - 10);
@@ -429,8 +397,6 @@ function nextChange(now) {
 /* a splash's drawings are recorded ahead, one tick per task (a whole knock-down splash takes ~25 ms of recording: never one long task) */
 function warmLater(it) {
   const plan = it.plan;
-  /* cracks: their shards are cut once, a task of its own after the strike (GORE2) */
-  if (plan.kind !== "blood") { setTimeout(() => { try { if (it.plan === plan && G.items.includes(it)) R.warm(plan); } catch (err) { once(err); } }, 400); return; }
   let k = 0;
   const step = () => {
     if (it.plan !== plan || k > R.SETTLED || !G.items.includes(it)) return;
@@ -443,10 +409,10 @@ function warmLater(it) {
 function kick() { clearTimeout(G.idle); if (!G.raf) G.raf = requestAnimationFrame(frame); }
 function hideIfEmpty() {
   if (G.items.length || !G.g) return;
-  for (const L of Object.values(G.L)) {
-    if (!L.ctx) continue;
+  const L = G.blood;
+  if (L.ctx) {
     L.ctx.clearRect(0, 0, G.g.w, G.g.h);
-    if (L.sf) { L.sf.rgba.fill(0); L.sf.T.fill(0); L.sf.C.fill(0); L.sf.box = null; }
+    if (L.sf) { L.sf.rgba.fill(0); L.sf.T.fill(0); L.sf.box = null; }
   }
   /* the shade: empty and out of the page's compositing while there is no blood (a blended pane costs a pass only while it shows) */
   const Sh = G.shade;
@@ -454,44 +420,42 @@ function hideIfEmpty() {
 }
 
 /* ---------------- playing ---------------- */
+/* SCREEN EFFECTS (owner, 2026-12-06): while Moinen's Screen Effects is on in the world it owns the SCREEN (the owner saw both play at
+   once and does not want that): the legacy blood here is never drawn, from any source (a Health drop, api.blood, api.net.blood, the
+   Preview). Splatter does NOT switch it off (owner's correction, 2026-12-06): Splatter draws on the map, this blood on the screen. */
+export const SCREEN_EFFECTS_ID = "moinens-screen-effects";
+/** the id of the module that owns the screen's blood now, or null (then the legacy blood plays) */
+export const bloodOwner = () => (moduleOn(SCREEN_EFFECTS_ID) ? SCREEN_EFFECTS_ID : null);
 let uid = 0;
-/** play an effect on THIS seat. o = { strength 0..1.25, seed, dir (radians, the way the blood flies), at ({ fx, fy }), token (a Token
+/** play blood on THIS seat. o = { strength 0..1.25, seed, dir (radians, the way the blood flies), at ({ fx, fy }), token (a Token
     or its id: the blood lands beside it as this seat sees it; nothing when it is outside this seat's view), startAt (this page's
     performance.now() of the contact), raw (true: the strength as given, the table's level not applied) } -> handle | null */
-function play(kind, o = {}) {
+function play(o = {}) {
   try {
-    /* SPLATTER (owner decision 2026-12-06): while theripper93's Splatter is on in the world it owns blood: no screen blood here (cracks stay) */
-    if (kind === "blood" && splatterActive()) return null;
+    /* SCREEN EFFECTS: another module owns the screen's blood (bloodOwner): no legacy blood here */
+    if (bloodOwner()) return null;
     const tok = typeof o.token === "string" ? canvas?.tokens?.get?.(o.token) : o.token ?? null;
     let near = o.near ?? null;
     if (tok && !near) { near = tokScreen(tok); if (!near?.inView) return null; }
     const op = opts();
-    const level = kind === "blood" ? op.blood : op.cracks;
-    const s = o.raw ? P.scaled(o.strength ?? 0.5, 2) : P.scaled(o.strength ?? 0.5, level);
+    const s = o.raw ? P.scaled(o.strength ?? 0.5, 2) : P.scaled(o.strength ?? 0.5, op.blood);
     if (!s) return null;
     const safe = photosensitive(), still = osReduced();
     const want = Number.isFinite(o.startAt) ? o.startAt : pnow();
     const t0 = P.arrivalAt(want, s, G.arrivals, safe);
     if (s >= P.BIG || safe) { G.arrivals.push(t0); G.arrivals = G.arrivals.filter((t) => t > pnow() - 3000); }
-    const seed = o.seed ?? `${kind}|${++uid}|${Math.random()}`;
+    const seed = o.seed ?? `blood|${++uid}|${Math.random()}`;
     /* GORECLEAR: beside a token the blood keeps clear of the other tokens this seat sees and of the lettering standing now */
-    const others = kind === "blood" && tok ? tokDiscs(tok.id) : [], ink = kind === "blood" && tok ? inkBoxes() : [];
+    const others = tok ? tokDiscs(tok.id) : [], ink = tok ? inkBoxes() : [];
     /* GOREUI: ... and of the map's markers this seat draws (zone badges, note pins) */
-    const marks = kind === "blood" && tok && CLEAR ? markShapes() : [];
+    const marks = tok && CLEAR ? markShapes() : [];
     const keep = CLEAR && others.length + ink.length + marks.length ? [...others, ...marks, ...ink] : null;
-    const spec = { strength: s, seed, dir: Number.isFinite(o.dir) ? o.dir : null, at: o.at ?? null, near: kind === "blood" ? near : null, safe, still, hold: op.hold, ...(keep ? { keep } : {}) };
-    /* GOREUI: a break is sized by the table's level and breaks the corner this seat shows best (the seed's own when it is as free) */
-    let scores = null;
-    if (kind === "cracks") {
-      spec.level = o.raw ? 2 : level;
-      scores = Number.isInteger(o.corner) ? null : cornerScores(P.crackReachOf(s, spec.level, safe));
-      spec.corner = Number.isInteger(o.corner) ? o.corner : P.pickCorner(seed, scores);
-    }
-    const make = (g) => (kind === "blood" ? P.bloodPlan(g, spec) : P.crackPlan(g, spec));
+    const spec = { strength: s, seed, dir: Number.isFinite(o.dir) ? o.dir : null, at: o.at ?? null, near, safe, still, hold: op.hold, ...(keep ? { keep } : {}) };
+    const make = (g) => P.bloodPlan(g, spec);
     if (!ensureGlass()) return null;
     fit();
-    const it = { id: ++uid, kind, t0, make, plan: make(G.g), tok: tok?.id ?? null, pv: !!o.pv };
-    if (kind === "blood" && tok) {
+    const it = { id: ++uid, t0, make, plan: make(G.g), tok: tok?.id ?? null, pv: !!o.pv };
+    if (tok) {
       /* the seat's log: how it was placed, and what of its standing ink lies on another token or on lettering as laid out */
       const on = it.plan.none ? { ink: 0, discs: 0, boxes: 0 } : R.inkOn(it.plan, discsPx(others), boxesPx(ink));
       const onMark = it.plan.none || !marks.length ? 0 : R.inkOn(it.plan, discsPx(marks), []).discs;
@@ -499,41 +463,35 @@ function play(kind, o = {}) {
         r: Math.round(it.plan.R * 10) / 10, tokR: Math.round((near?.fr ?? 0) * Math.min(G.g.w, G.g.h) * 10) / 10, ink: on.ink, onTok: on.discs, onInk: on.boxes, onMark, maxTok: on.discs, maxInk: on.boxes, masked: 0, gaveWay: null };
       glog.push(it.log); if (glog.length > LOG_MAX) glog.shift();
     }
-    if (kind === "cracks") {
-      it.log = { id: it.id, kind: "cracks", at: Date.now(), strength: s, level: spec.level, corner: it.plan.corner, seedCorner: P.seedCorner(seed), scores: scores ? scores.map((v) => Math.round(v * 100) / 100) : null,
-        reach: Math.round(P.crackReachOf(s, spec.level, safe) * Math.min(window.innerWidth, window.innerHeight)), masked: 0 };
-      glog.push(it.log); if (glog.length > LOG_MAX) glog.shift();
-    }
     /* GORE4: no room beside the token in this view (it fills the screen): no blood here rather than blood on it */
     if (it.plan.none) return null;
     /* GORE3: a new splash on a token: its older ones start to crumble as this one lands (one stain per character, no piling) */
-    if (kind === "blood" && it.tok) for (const x of G.items) if (x.kind === "blood" && x.tok === it.tok && !(x.cutAt <= t0)) x.cutAt = Math.max(x.t0, t0);
+    if (it.tok) for (const x of G.items) if (x.tok === it.tok && !(x.cutAt <= t0)) x.cutAt = Math.max(x.t0, t0);
     G.items.push(it);
     warmLater(it);
     /* too many alive: the oldest blood dissolves now */
-    const blood = G.items.filter((x) => x.kind === "blood" && !Number.isFinite(x.cutAt));
+    const blood = G.items.filter((x) => !Number.isFinite(x.cutAt));
     if (G.items.length > P.MAX_LIVE && blood.length) blood[0].cutAt = pnow();
     kick();
-    return { id: it.id, kind, startAt: t0, strength: s, stop: () => { it.cutAt = pnow(); kick(); } };
+    return { id: it.id, kind: "blood", startAt: t0, strength: s, stop: () => { it.cutAt = pnow(); kick(); } };
   } catch (err) { once(err); return null; }
 }
 function clear({ quick = false } = {}) {
   if (quick) { G.items = []; hideIfEmpty(); return; }
   const now = pnow();
-  for (const it of G.items) { if (it.kind === "blood") it.cutAt = Math.min(it.cutAt ?? Infinity, now); else it.t0 = Math.min(it.t0, now - P.breakAt(it.plan)); }
+  for (const it of G.items) it.cutAt = Math.min(it.cutAt ?? Infinity, now);
   kick();
 }
 
 /* ---------------- the table: a change of a character ---------------- */
-const seen = new Map();        // token id -> { h, hm, r, rm }
+const seen = new Map();        // token id -> { h, hm }
 const pending = new Map();     // token id -> { tok, changes: [], timer, waitHit, seed }
-const lastPush = new Map();    // actor id -> Date.now() of a roll whose stress the character chose
 const attacks = new Map();     // combat id -> { who, t }
 const sources = new Map();     // target token id -> { src token id, t }
 const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.round(Number(v)) : null);
 function read(actor) {
   const d = actor?.system?.derived;
-  return d ? { h: num(d.health?.value), hm: num(d.health?.max), r: num(d.resolve?.value), rm: num(d.resolve?.max) } : null;
+  return d ? { h: num(d.health?.value), hm: num(d.health?.max) } : null;
 }
 function remember(tok) { try { const v = read(tok?.actor); if (v && tok?.id) seen.set(tok.id, v); } catch (e) { once(e); } }
 function rememberAll() { seen.clear(); try { for (const t of canvas?.tokens?.placeables ?? []) remember(t); } catch (e) { once(e); } }
@@ -600,14 +558,13 @@ function changed(tok, options) {
     if (!now) return;
     seen.set(tok.id, now);
     if (!was) return;
-    for (const [stat, a, b, m] of [["health", was.h, now.h, now.hm], ["resolve", was.r, now.r, now.rm]]) {
-      if (a === null || b === null || !(b < a)) continue;
-      let e = pending.get(tok.id);
-      if (!e) { e = { tok, changes: [], stamp: options?.modifiedTime ?? null }; pending.set(tok.id, e); }
-      e.changes.push({ stat, from: a, to: b, max: m, type: tok.actor.type, push: stat === "resolve" && Date.now() - (lastPush.get(tok.actor.id) ?? -1e9) < PUSH_MS && !options?.ipuTactics, tac: !!options?.ipuTactics });
-      clearTimeout(e.timer);
-      e.timer = setTimeout(() => settle(tok.id), QUIET);
-    }
+    const a = was.h, b = now.h;
+    if (a === null || b === null || !(b < a)) return;
+    let e = pending.get(tok.id);
+    if (!e) { e = { tok, changes: [], stamp: options?.modifiedTime ?? null }; pending.set(tok.id, e); }
+    e.changes.push({ stat: "health", from: a, to: b, max: now.hm, type: tok.actor.type });
+    clearTimeout(e.timer);
+    e.timer = setTimeout(() => settle(tok.id), QUIET);
   } catch (err) { once(err); }
 }
 function reactionsOn() { return setting("tokenReactEnabled", false) !== false; }      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
@@ -656,17 +613,16 @@ function fire(id, at) {
     wlog.push({ tok: tok.id, name: tok.name ?? null, at: Date.now(), seats: opts().seats, gm: !!game.user?.isGM, shown: may, stats: e.changes.map((c) => c.stat) });
     if (wlog.length > LOG_MAX) wlog.shift();
     if (!may) return;
-    /* GORE3 (finding 5): a seat whose view does not hold the struck token saw no blow: no blood, no cracks there */
+    /* GORE3 (finding 5): a seat whose view does not hold the struck token saw no blow: no blood there */
     const near = tokScreen(tok);
     if (!near?.inView) return;
     const seedBase = `${tok.id}|${e.stamp ?? e.changes.map((c) => `${c.stat}${c.from}>${c.to}`).join(",")}`;
     const dir = dirOf(tok);
-    const done = new Set();
     for (const c of e.changes) {
       const fx = P.effectOf(c);
-      if (!fx || done.has(fx.kind)) continue;
-      done.add(fx.kind);
-      play(fx.kind, { strength: fx.strength, seed: `${seedBase}|${fx.kind}`, dir: fx.kind === "blood" ? dir : null, startAt: at, token: tok, near });
+      if (!fx) continue;
+      play({ strength: fx.strength, seed: `${seedBase}|${fx.kind}`, dir, startAt: at, token: tok, near });
+      break;
     }
   } catch (err) { once(err); }
 }
@@ -696,21 +652,6 @@ function onTactics(ev) {
     if (tgt && src) sources.set(tgt, { src, t: Date.now() });
   } catch (err) { once(err); }
 }
-/* hunt-r4 (as tokenreact markPush): the system lowers Resolve BEFORE the card that says the stress was chosen exists (#pushRoll deletes the old card,
-   applies the stress, then posts the pushed one; #acceptRoll applies, then updates the card): the sign also marks the waiting Resolve changes */
-function markPush(actor) {
-  if (!actor?.id) return;
-  lastPush.set(actor.id, Date.now());
-  for (const e of pending.values()) if (e.tok?.actor?.id === actor.id) for (const c of e.changes) if (c.stat === "resolve" && !c.tac) c.push = true;
-}
-function onMessage(m) {
-  try { if (m?.speakerActor && m.rolls?.some?.((r) => choseStress(r))) markPush(m.speakerActor); } catch { /* a courtesy */ }
-}
-/* a push deletes the pushable card first (the new one comes after the stress) */
-function onDeleteMessage(m) {
-  try { if (m?.speakerActor && m.rolls?.some?.((r) => r?.pushable === true)) markPush(m.speakerActor); } catch { /* a courtesy */ }
-}
-
 /* ---------------- everyone's call: the same effect on every seat ---------------- */
 function send(op, o = {}) {
   try {
@@ -725,36 +666,33 @@ const staffSender = (id) => { try { return role.isStaff(game.users?.get?.(id)); 
 function receive(msg) {
   if (!msg || msg.k !== "gore") return null;
   if (msg.op === "clear") { clear(msg.o ?? {}); return null; }
-  if (msg.op !== "blood" && msg.op !== "cracks") return null;
+  if (msg.op !== "blood") return null;
   const o = msg.o && typeof msg.o === "object" ? msg.o : {};
   /* hunt-r5: blood "beside a token" shows only on a seat that sees that token here (its scene, not hidden from it, visible): never next to a hidden
      token, never at a random spot on a seat that views another scene */
   if (typeof o.token === "string" && !seesTok(canvas?.tokens?.get?.(o.token))) return null;
-  return play(msg.op, { strength: Number(o.strength), seed: String(o.seed ?? ""), dir: Number.isFinite(o.dir) ? o.dir : null, token: typeof o.token === "string" ? o.token : null,
+  return play({ strength: Number(o.strength), seed: String(o.seed ?? ""), dir: Number.isFinite(o.dir) ? o.dir : null, token: typeof o.token === "string" ? o.token : null,
     at: o.at && Number.isFinite(o.at.fx) && Number.isFinite(o.at.fy) ? { fx: o.at.fx, fy: o.at.fy } : null, startAt: Number.isFinite(msg.at) ? Clock.toPage(msg.at) : pnow() });
 }
 
 export const api = {
   /** blood on THIS screen: { strength 0..1 (1 = a knock-down), dir, token (beside it), at: { fx, fy }, seed, startAt, raw } -> handle | null */
-  blood: (o) => play("blood", o),
-  /** cracks on THIS screen: { strength, at, seed, startAt, raw } */
-  cracks: (o) => play("cracks", o),
+  blood: (o) => play(o),
   clear,
   /** where a token sits on THIS screen: { fx, fy, fr, inView } (fractions of the view; the blood's anchor) */
   tokScreen: (t) => tokScreen(typeof t === "string" ? canvas?.tokens?.get(t) : t),
   /** the same effect on EVERY seat at one instant (each seat still applies the table's levels and its own accessibility; GOREOWN: a
       call made on purpose is not asked "who sees it", that rule is for a character being hurt) */
-  net: { blood: (o) => send("blood", { ...o, token: typeof o?.token === "string" ? o.token : o?.token?.id }), cracks: (o) => send("cracks", o), clear: (o) => send("clear", o) },
-  /** a sample on this screen (the table window's Preview): a light blow, a crack, a knock-down, AS THE TABLE IS SET (GORE4: it
-      played at the normal level whatever the GM had chosen, so a change of level showed nothing; a level at 0 now shows nothing, the
-      hold applies). Pressing it again replaces the last sample. -> how many of the three played */
+  net: { blood: (o) => send("blood", { ...o, token: typeof o?.token === "string" ? o.token : o?.token?.id }), clear: (o) => send("clear", o) },
+  /** a sample on this screen (the table window's Preview): a light blow, then a knock-down, AS THE TABLE IS SET (GORE4: it played
+      at the normal level whatever the GM had chosen, so a change of level showed nothing; a level at 0 now shows nothing, nor does
+      Moinen's Screen Effects being on; the hold applies). Pressing it again replaces the last sample. -> how many of the two played */
   preview() {
     try {
       G.items = G.items.filter((it) => !it.pv);
       const t = pnow();
-      return [play("blood", { strength: 0.35, seed: "preview|1", dir: 0.3, startAt: t, pv: true }),
-        play("cracks", { strength: 0.6, seed: "preview|2", startAt: t + 700, pv: true }),
-        play("blood", { strength: 1, seed: "preview|3", dir: 2.6, startAt: t + 1400, pv: true })].filter(Boolean).length;
+      return [play({ strength: 0.35, seed: "preview|1", dir: 0.3, startAt: t, pv: true }),
+        play({ strength: 1, seed: "preview|3", dir: 2.6, startAt: t + 1400, pv: true })].filter(Boolean).length;
     } catch (err) { once(err); return 0; }
   },
   state: () => {
@@ -769,14 +707,11 @@ export const api = {
       another token / on lettering as laid out), maxTok / maxInk (the most through its life), masked (px the glass left out over
       tokens), gaveWay (ms after landing it started to crumble for lettering) }; { clear: true } empties it */
   log: (o) => { if (o?.clear) glog.length = 0; return glog.map((e) => ({ ...e })); },
-  /** GOREOWN: this seat's last hurt characters and whether their blood / cracks were for this seat: { tok, name, seats (the table's
+  /** GOREOWN: this seat's last hurt characters and whether their blood was for this seat: { tok, name, seats (the table's
       choice then), gm, shown, stats }; { clear: true } empties it */
   who: (o) => { if (o?.clear) wlog.length = 0; return wlog.map((e) => ({ ...e })); },
   /** what the blood would keep clear of on this seat now: { tokens: discs, words: boxes } in fractions of the view */
   keepOuts: () => ({ tokens: tokDiscs(), words: inkBoxes(), marks: markShapes(), ui: uiRects(0).length }),
-  /** GOREUI: how much of each corner's quarter is taken on this seat for a web of `reach` (share of the view's short side; default a
-      level 2 break of strength 0.6) -> [top left, top right, bottom right, bottom left] 0..1, or null */
-  corners: (reach) => cornerScores(Number.isFinite(reach) ? reach : P.crackReachOf(0.6, 2)),
   /** a take's switch, this page only, never stored: { clear: false } lays blood out as before GORECLEAR */
   debug: (o) => { if (o && typeof o.clear === "boolean") CLEAR = o.clear; if (o && typeof o.marks === "boolean") MARKS = o.marks; return { clear: CLEAR, marks: MARKS }; }
 };
@@ -787,7 +722,7 @@ function registerHooks() {
   Hooks.on("updateActor", (actor, changes, options) => {
     try {
       const d = changes?.system?.derived;
-      if (!d || (!("health" in d) && !("resolve" in d))) return;
+      if (!d || !("health" in d)) return;
       for (const tok of actor.getActiveTokens?.(true) ?? []) changed(tok, options);
     } catch (err) { once(err); }
   });
@@ -796,15 +731,12 @@ function registerHooks() {
   Hooks.on(REACT_HOOK, onReact);
   Hooks.on(TAC_HOOK, onTactics);
   Hooks.on(TAC_HOOK_GM, onTactics);
-  Hooks.on("createChatMessage", onMessage);
-  Hooks.on("updateChatMessage", onMessage);
-  Hooks.on("deleteChatMessage", onDeleteMessage);
   window.addEventListener("resize", () => { if (G.items.length) kick(); });
   /* GORECLEAR: the camera moves under a splash: the glass is drawn again at once, in the camera's own step (not on its next 24 Hz
      beat), so the part of it over a token goes in the same frame the token arrives under it */
   Hooks.on("canvasPan", () => {
     try {
-      if (!(CLEAR && G.items.some((it) => it.kind === "blood")) && !(MARKS && G.items.some((it) => it.kind !== "blood"))) return;
+      if (!CLEAR || !G.items.length) return;
       clearTimeout(G.idle);
       if (G.raf) { try { cancelAnimationFrame(G.raf); } catch { /* none */ } G.raf = 0; }
       G.lastTick = -1;

@@ -1,8 +1,12 @@
-/* GORE: blood and cracks on the screen, the PURE part (no Foundry, no DOM; node checks: scripts/sweep-checks/gore.mjs).
+/* GORE: blood on the screen, the PURE part (no Foundry, no DOM; node checks: scripts/sweep-checks/gore.mjs).
    The owner, 2026-11-15: «Nowy efekt, krew na ekranie i drugi pęknięcia. Warto pixelartowe. Krew będzie potencjalnie pojawiać się przy
    obrażeniach postaci. Więc muszą pojawiać się jak chlapanie.»
 
-   Both effects live ON THE GLASS of the table's view (screen space), drawn as pixel art on a fixed grid of art pixels (ART_CSS CSS px
+   (The second, the CRACKS, went on 2026-12-06, owner decision 1 in dev-shared/proposals/moinens-screen-effects.md: «Na pewno
+   pęknięcia. Nie podobają mi się. Trzeba je zastąpić ciemniejszą winietą.» Moinen's Screen Effects darkens the screen for a Resolve
+   drop now. The world setting goreCracks is read by nobody any more and is left in the world untouched, like OLD_SEATS_KEY below.)
+
+   The blood lives ON THE GLASS of the table's view (screen space), drawn as pixel art on a fixed grid of art pixels (ART_CSS CSS px
    each, a whole number of device px: raster.mjs, main.mjs). Everything here is a pure function of (seed, strength, grid size, time since
    the contact): every seat with the same seed sees the same splash at the same instant, laid out in fractions of its own view.
 
@@ -20,13 +24,10 @@
      placement (GORE3, finding 5 of the blind review): beside the STRUCK token as this seat sees it, on its far side from the
                attacker, sized by the token on this screen (capped), never on a screen whose view does not hold the token; the whole
                splash and its clearing stay inside the view (nothing is ever cut by an edge)
-   CRACKS (GORE2 «gdzieś w rogach np.», GORE3 «Pęknięcia nie powinny być od impactów tylko np z rogów»): the glass breaks FROM a
-     CORNER of the screen: see-through hairlines start at the corner and on its two edges and run inward (a quarter web whose centre
-     is the corner itself, no strike point inside the view), a glint, a few crumbs; they hold, then the cracked glass FALLS OUT.
    SAFETY: an arrival is ONE change of the picture; big arrivals keep at least ARRIVAL_GAP ms apart (<= 2 a second, the photo-safety
    rationing of the impact frames: LIMITS.fullPerSec 2); a photosensitive seat gets the dim palette (no saturated red: R share < 0.7) and
    every arrival under SAFE_AREA of the view (WCAG 2.3.1's small safe area); a reduced-motion seat gets each stage as a still (no
-   flight, no running, no glint, no chips). The middle of the view stays readable (CENTRE: big blobs never centred there, blood there
+   flight, no running, no glint). The middle of the view stays readable (CENTRE: big blobs never centred there, blood there
    drawn see-through). */
 
 export const TICK_MS = 1000 / 24;          // the comic's beat: arrivals and runs step on it
@@ -67,8 +68,6 @@ export const CENTRE = { rx: 0.30, ry: 0.28, alpha: 0.55 };      // the readable 
 export const BIG = 0.4;                    // an arrival from this strength up counts in the rationing
 export const DISSOLVE = 1500;              // ms blood takes to crumble away (the last FLAKE_MS of it only flakes still falling)
 export const FLAKE_MS = 420;               // ms a flake of dried crust falls before it is gone
-export const FALL = 1200;                  // ms cracked glass takes to fall out (shards one after another, each FALL_MS)
-export const FALL_MS = 520;
 
 /* ---------------- seeded numbers ---------------- */
 export function hash(str) {
@@ -89,10 +88,9 @@ export function rng(seed) {
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, u) => a + (b - a) * u;
-const easeOut = (u) => 1 - (1 - clamp(u, 0, 1)) ** 2;
 
 /* ---------------- the table's options (world, GM: scripts/gore/main.mjs registers them) ---------------- */
-/* GOREOWN (the owner, 2026-11-16: blood and cracks only for the token's owner). Who is shown a hurt character's blood and cracks:
+/* GOREOWN (the owner, 2026-11-16: the effects only for the token's owner). Who is shown a hurt character's blood:
      "owner"   (the default) only the seats of the players who own the character (each of them, when several do); the GM's seat only
                for a character no player owns (provisional, question GOREOWN-1);
      "owners"  the character's owners and the GM (the GM for every character);
@@ -100,10 +98,10 @@ const easeOut = (u) => 1 - (1 - clamp(u, 0, 1)) ** 2;
    The choice is stored under a NEW key (goreWho). The earlier key (OLD_SEATS_KEY: "all" by default, or "owners") is read by nobody
    any more: whatever a world stored there, the table starts on "owner", on every seat at once and with no migration step, and the GM
    may then choose again in the window. The old document is left in the world untouched (an older build of the module still finds it). */
-export const KEYS = { blood: "goreBlood", cracks: "goreCracks", seats: "goreWho", hold: "goreHold" };
+export const KEYS = { blood: "goreBlood", seats: "goreWho", hold: "goreHold" };
 export const OLD_SEATS_KEY = "goreSeats";
 export const SEATS = ["owner", "owners", "all"];
-export const DEFAULTS = { goreBlood: 2, goreCracks: 2, goreWho: "owner", goreHold: 1 };
+export const DEFAULTS = { goreBlood: 2, goreWho: "owner", goreHold: 1 };
 /** whether a seat is shown an effect of a character under the table's choice (visibility is asked apart: main.mjs mayShow).
     gm: the seat is a GM's; owner: the seat's user owns the character; playerOwned: some player (not a GM) owns it */
 export function seatShows(seats, { gm = false, owner = false, playerOwned = false } = {}) {
@@ -117,26 +115,24 @@ export function cleanOpts(v = {}) {
   const lvl = (x, d) => (Number.isFinite(Number(x)) ? clamp(Math.round(Number(x)), 0, 3) : d);
   return {
     blood: lvl(v.goreBlood, DEFAULTS.goreBlood),
-    cracks: lvl(v.goreCracks, DEFAULTS.goreCracks),
     seats: SEATS.includes(v.goreWho) ? v.goreWho : DEFAULTS.goreWho,
     hold: Number.isFinite(Number(v.goreHold)) ? clamp(Number(v.goreHold), 0.5, 2) : DEFAULTS.goreHold
   };
 }
 
 /* ---------------- from a change of a character to an effect (GORE-1, GORE-2, GORE-3: provisional, combat-questions.md) ----------------
-   change = { stat: "health" | "resolve", from, to, max, type: actor type, push: the character chose that stress }
-   -> null | { kind: "blood" | "cracks", strength 0..1, down } */
+   change = { stat: "health" | "resolve", from, to, max, type: actor type }
+   -> null | { kind: "blood", strength 0..1, down }. Only a person's Health bleeds: a Resolve drop and a vehicle's hull have no effect
+   here (they cracked the glass until the cracks went; Moinen's Screen Effects darkens the screen for Resolve, Splatter leaks oil) */
 export function effectOf(ch) {
-  if (!ch || ch.type === "challenge") return null;      // a challenge's "Health" is its Challenge Rating: nothing bleeds
+  if (!ch || ch.stat !== "health" || ch.type === "challenge" || ch.type === "vehicle") return null;      // a challenge's "Health" is its Challenge Rating: nothing bleeds
   if (!Number.isFinite(ch.from) || !Number.isFinite(ch.to) || !(ch.to < ch.from)) return null;
   const loss = ch.from - ch.to, max = Math.max(1, Number.isFinite(ch.max) && ch.max > 0 ? ch.max : Math.max(ch.from, 1));
   const share = clamp(loss / max, 0, 1);
   const down = ch.to <= 0;
   let s = clamp(0.22 + 0.85 * share, 0.22, 0.9);
   if (down) s = 1;
-  if (ch.stat === "health") return { kind: ch.type === "vehicle" ? "cracks" : "blood", strength: s, down };
-  if (ch.stat === "resolve") return ch.push ? null : { kind: "cracks", strength: down ? 1 : clamp(s * 0.9, 0.2, 0.85), down };
-  return null;
+  return { kind: "blood", strength: s, down };
 }
 /** the strength a seat plays: the effect's, times the table's level (0 = off) */
 export function scaled(strength, level) {
@@ -493,175 +489,5 @@ export function dripAt(d, ms) {
   return { y: d.len, moving: false, swell: 1 };
 }
 
-/* ---------------- CRACKS: the plan of one break ----------------
-   GORE2 (the owner: «Nich pęknięcia będą dużo subtelniejsze, gdzieś w rogach np.»): small, see-through, in a CORNER of the view (the
-   seed picks the corner, so every seat shows the same one). GORE3 (the owner: «Pęknięcia nie powinny być od impactów tylko np z
-   rogów»): the glass breaks FROM that corner, not from a strike point: the web's centre is the screen's corner itself (a little crushed
-   glass right in it), the main cracks start in the corner and on its two edges and run INTO the view, fanning across the corner's
-   quarter; rings are arcs round the corner. A broken Resolve breaks it twice: a second burst three ticks later from farther along the
-   same corner's edges. It ends by FALLING OUT (GORE2): the cracked glass breaks into the shards its own cracks drew and they drop out
-   one after another, the crushed corner first (raster.mjs shardsOf). */
-export const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]];      // top left, top right, bottom right, bottom left (fractions of the view)
-/* GOREUI (blind review of tag 161, D6: level 3 was not visibly bigger than level 2). The table's level reached a break only through its
-   strength (x LEVEL), and a web's reach grew by 0.13 of the short side over the WHOLE strength range, capped at strength 1: the same
-   blow at level 2 and 3 differed by 13 % in reach, a broken Resolve by nothing. The level now also sizes the web itself:
-   CRACK_LEVEL x its reach (and the stretch of the corner's edges it starts on), so one blow at the three levels is a small break by the
-   corner / today's web / a web about a third as far again with one more ring. All three are the same hairlines (the same colours and
-   alphas: none is louder, a higher level is only larger); level 2 is exactly the web it was. */
-export const CRACK_LEVEL = [0, 0.66, 1, 1.35];
-/** a web's reach from its corner as a share of the view's short side: strength (already x the table's LEVEL), the table's level, a
-    photosensitive seat */
-export function crackReachOf(strength, level = 2, safe = false) {
-  const sm = Math.min(clamp(Number(strength) || 0.5, 0.12, 1.25), 1);
-  return (0.1 + 0.13 * sm) * (safe ? 0.8 : 1) * CRACK_LEVEL[clamp(Math.round(Number.isFinite(level) ? level : 2), 1, 3)];
-}
-/** the corner a seed breaks (0..3: CORNERS) when nothing else decides */
-export const seedCorner = (seed) => Math.floor(rng(`cracks|${seed ?? "x"}`)() * 4);
-/* GOREUI (D6: the web lay over the toolbar's and the sidebar's icons and over a panel's header): the cracks are drawn UNDER the
-   interface now (main.mjs), so nothing of the interface is ever under them; a corner that the interface, a token or a map marker fills
-   would hide the web or be crossed by it, so each seat breaks the corner that shows the web best. scores = for each corner the share
-   (0..1) of the web's quarter that is taken there on this seat. The seed's corner is kept whenever it is within CORNER_TOL of the
-   freest (seats with alike screens still break the same corner); else the next such corner clockwise from it. */
-export const CORNER_TOL = 0.12;
-export function pickCorner(seed, scores = null) {
-  const c0 = seedCorner(seed);
-  if (!Array.isArray(scores) || scores.length !== 4 || !scores.every((v) => Number.isFinite(v))) return c0;
-  const best = Math.min(...scores);
-  for (let k = 0; k < 4; k++) { const c = (c0 + k) % 4; if (scores[c] <= best + CORNER_TOL) return c; }
-  return c0;
-}
-/** the points (fractions of the view) a seat probes to score a corner: a grid over the quarter disc of the web's reach (share of the
-    view's short side) round that corner */
-export function cornerProbe(corner, reach, vw, vh, n = 9) {
-  const [kx, ky] = CORNERS[((corner % 4) + 4) % 4], R = reach * Math.min(vw, vh), out = [];
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const dx = ((i + 0.5) / n) * R, dy = ((j + 0.5) / n) * R;
-    if (dx * dx + dy * dy > R * R) continue;
-    out.push({ fx: (kx ? vw - dx : dx) / vw, fy: (ky ? vh - dy : dy) / vh });
-  }
-  return out;
-}
-export function crackPlan(g, opts = {}) {
-  const r = rng(`cracks|${opts.seed ?? "x"}`);
-  const s = clamp(Number(opts.strength) || 0.5, 0.12, 1.25);
-  const sm = Math.min(s, 1);
-  const m = Math.min(g.w, g.h);
-  const seeded = Math.floor(r() * 4);      // (always drawn: the web's own numbers do not depend on which corner it breaks)
-  const corner = Number.isInteger(opts.corner) ? ((opts.corner % 4) + 4) % 4 : seeded;
-  const level = clamp(Math.round(Number.isFinite(opts.level) ? opts.level : 2), 1, 3), lk = CRACK_LEVEL[level];
-  const [kx, ky] = CORNERS[corner];
-  const sx = kx ? -1 : 1, sy = ky ? -1 : 1;                   // the way into the view from that corner
-  const ox = kx * g.w, oy = ky * g.h;                         // the corner: the web's centre (a pixel's edge, not inside the view)
-  /* a direction into the view by its angle across the corner's quarter: u 0 = along the horizontal edge, 1 = along the vertical one */
-  const way = (u) => Math.atan2(sy * Math.sin(u * Math.PI / 2), sx * Math.cos(u * Math.PI / 2));
-  const reach = (0.1 + 0.13 * sm) * m * (opts.safe ? 0.8 : 1) * lk;      // = crackReachOf x m (in this order: level 2 is the web it was, to the last bit)
-  const rc = Math.max(1.6, lerp(1.8, 3.4, sm));
-  const strikes = [{ x: ox, y: oy, at: 0, s, corner: true }];
-  const craters = [{ x: ox, y: oy, r: rc, at: 0, seed: r() * 1e9 }];
-  const lines = [];      // { pts: [[x, y, d]...] (d = distance from the corner), t0 (ms the line starts), speed (px/ms), lvl, wave }
-  const chips = [], facets = [];
-  const speed = reach / 190;
-  const waves = s >= 0.95 && !opts.safe ? 2 : 1;
-  const mains = [];
-  for (let wv = 0; wv < waves; wv++) {
-    const n = wv ? 3 : 4 + Math.round(3 * sm);
-    const at = wv * 3 * TICK_MS;
-    for (let i = 0; i < n; i++) {
-      /* spread across the quarter, a little random; a crack starts IN the corner or ON one of its two edges (the second burst farther
-         out along them), never inside the view */
-      const u = clamp((i + 0.5) / n + (r() - 0.5) * (0.6 / n), 0.06, 0.94);
-      const onEdge = wv ? 1 : r() < 0.55 ? 1 : 0;
-      const e = onEdge ? (wv ? lerp(0.09, 0.2, r()) : lerp(0.02, 0.07, r())) * m * lk : 0;
-      const alongX = u < 0.5;                                 // a crack aiming low in the quarter starts on the horizontal edge
-      let x0 = ox + sx * (alongX ? e : 0), y0 = oy + sy * (alongX ? 0 : e);
-      if (!onEdge) { const a0 = way(u); x0 += Math.cos(a0) * rc; y0 += Math.sin(a0) * rc; }
-      const a = way(onEdge ? clamp(alongX ? u + 0.12 : u - 0.12, 0.08, 0.92) : u);
-      const L = reach * lerp(0.5, 1, r() ** 0.7) * (wv ? 0.8 : 1);
-      const pts = walk(r, x0, y0, a, L, 0.18, Math.hypot(x0 - ox, y0 - oy), [ox, oy], [sx, sy]);
-      const t0 = at + (Math.hypot(x0 - ox, y0 - oy) / speed) * 0.5;      // the break spreads out of the corner along the edges
-      lines.push({ pts, t0, speed, lvl: 0, wave: wv });
-      mains.push({ pts, t0 });
-      const nbr = Math.round(lerp(0, 1.3, sm) * r() + (L > reach * 0.7 ? 1 : 0));
-      for (let b = 0; b < nbr; b++) {
-        const k = Math.floor(lerp(0.35, 0.75, r()) * (pts.length - 1));
-        const p = pts[k];
-        const ba = a + (r() < 0.5 ? 1 : -1) * lerp(0.35, 0.7, r());
-        const bp = walk(r, p[0], p[1], ba, (pts[pts.length - 1][2] - p[2]) * lerp(0.3, 0.6, r()), 0.3, p[2], [ox, oy], [sx, sy]);
-        lines.push({ pts: bp, t0: t0 + ((p[2] - pts[0][2]) / speed) * 0.9, speed: speed * 0.8, lvl: 1, wave: wv });
-      }
-    }
-  }
-  /* rings: jagged arcs round the corner joining neighbouring main cracks (the quarter web); the cells between are the glass's FACETS,
-     faintly lit or shaded (alternating), and the SHARDS that fall out at the end */
-  const radial = mains.filter((q) => q.pts[q.pts.length - 1][2] > reach * 0.35);
-  const angOf = (q) => { const e = q.pts[q.pts.length - 1]; return Math.atan2(e[1] - oy, e[0] - ox); };
-  radial.sort((p, q) => angOf(p) - angOf(q));
-  const angs = radial.map(angOf);
-  const nr = 1 + (sm > 0.55 ? 1 : 0) + (level >= 3 ? 1 : 0);      // GOREUI: the largest web has one more ring
-  const rhos = [];
-  for (let k = 0; k < nr; k++) {
-    const rho = reach * lerp(0.28, 0.62, (k + 0.3 + r() * 0.5) / nr);
-    rhos.push(rho);
-    for (let i = 0; i + 1 < radial.length; i++) {
-      if (r() < (k === 0 ? 0.15 : 0.3)) continue;
-      const A = atRadius(radial[i].pts, rho, ox, oy), B = atRadius(radial[i + 1].pts, rho * lerp(0.92, 1.08, r()), ox, oy);
-      if (!A || !B) continue;
-      const pts = [[A[0], A[1], rho]];
-      const sag = (r() - 0.35) * 0.14 * rho;
-      for (const v of [0.33, 0.66]) {
-        const qx = A[0] + (B[0] - A[0]) * v, qy = A[1] + (B[1] - A[1]) * v;
-        const vx = qx - ox, vy = qy - oy, vl = Math.hypot(vx, vy) || 1;
-        pts.push([qx + (vx / vl) * sag + (r() - 0.5) * 2, qy + (vy / vl) * sag + (r() - 0.5) * 2, rho]);
-      }
-      pts.push([B[0], B[1], rho]);
-      for (let j = 1; j < pts.length; j++) pts[j][2] = pts[j - 1][2] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]);
-      lines.push({ pts, t0: Math.max(radial[i].t0, radial[i + 1].t0) + (rho / speed) * 0.9 + 30 * k, speed: speed * 0.9, lvl: 2, wave: 0 });
-    }
-  }
-  if (!opts.safe) for (let k = 0; k < nr; k++) for (let i = 0; i + 1 < angs.length; i++) {
-    facets.push({ x: ox, y: oy, a0: angs[i], a1: angs[i + 1], r0: k ? rhos[k - 1] * 0.97 : rc, r: rhos[k] * 0.97, light: (i + k) & 1, at: 60 + (rhos[k] / speed) });
-  }
-  Object.assign(strikes[0], { angs: [...angs], rhos, reach, rc });
-  /* a few glass crumbs drop out of the crushed corner */
-  const nc = opts.still ? 0 : 2 + Math.round(3 * sm);
-  for (let i = 0; i < nc; i++) chips.push({ x: ox + sx * lerp(0.5, 2.5, r()) * rc, y: oy + sy * lerp(0.5, 2.5, r()) * rc, vx: sx * lerp(8, 40, r()), vy: lerp(-30, 10, r()), at: r() * 140, big: r() < 0.3, spin: Math.floor(r() * 3) });
-  const hold = clamp(Number(opts.hold) || 1, 0.5, 2);
-  const life = { gone: (4500 + 4000 * sm) * hold, fall: FALL };
-  const maxD = Math.max(1, ...lines.map((l) => l.pts[l.pts.length - 1][2]));
-  return { kind: "cracks", seed: opts.seed ?? "x", s, level, corner, origin: { x: ox, y: oy }, waves, strikes, craters, lines, chips, facets, life, maxD, safe: !!opts.safe, still: !!opts.still, g: { w: g.w, h: g.h } };
-}
-/* a wandering crack from (x, y) along a, L px; d = its distance from `from` (the corner) when given, else its path length */
-function walk(r, x, y, a, L, jit, d0, from = null, into = null) {
-  const pts = [[x, y, d0]];
-  let d = d0, ang = a, run = 0;
-  while (run < L) {
-    const st = lerp(2, 4.5, r());
-    const was = ang;
-    ang += (r() - 0.5) * jit * 2;
-    ang = a + clamp(ang - a, -0.45, 0.45);
-    /* GORE3: a corner crack keeps heading INTO the view (both of its steps away from the corner's two edges), never back out along one */
-    if (into && (Math.cos(ang) * into[0] < 0.1 || Math.sin(ang) * into[1] < 0.1)) ang = was;
-    x += Math.cos(ang) * st; y += Math.sin(ang) * st; run += st;
-    d = from ? Math.max(d + 0.5, Math.hypot(x - from[0], y - from[1])) : d + st;
-    pts.push([x, y, d]);
-  }
-  return pts;
-}
-function atRadius(pts, rho, ox, oy) {
-  for (const p of pts) if (Math.hypot(p[0] - ox, p[1] - oy) >= rho) return p;
-  return null;
-}
-/** how far a crack line reaches at ms after contact (px of path) */
-export function crackReach(line, ms, still = false) {
-  if (still) return Infinity;
-  const t = ms - line.t0;
-  if (t < 0) return 0;
-  const total = line.pts[line.pts.length - 1][2] - line.pts[0][2];
-  const T = total / line.speed;
-  return line.pts[0][2] + total * easeOut(t / Math.max(1, T));
-}
-/** ms after contact when the glass starts to fall out */
-export const breakAt = (p) => p.life.gone - p.life.fall;
-
 /** ms after contact when a plan is over */
-export const endOf = (p) => (p.kind === "blood" ? p.life.gone + p.life.dissolve + (p.second ? p.second.delay : 0) : p.life.gone);
+export const endOf = (p) => p.life.gone + p.life.dissolve + (p.second ? p.second.delay : 0);

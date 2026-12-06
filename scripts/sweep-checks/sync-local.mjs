@@ -167,7 +167,7 @@ ck("settings.get: no game.settings at all -> fallback", settings.get(`${MOD}.a`,
   const splash = calls.find((c) => c[0] === "./splash/main.mjs")?.[1];
   ck("loader: a phases area gets a copy of the phases taken when its import is done", eqj(splash, { init: true, setup: true, ready: false }) && splash !== phases);
   ck("loader: a plain area is called with nothing", calls.find((c) => c[0] === "./rolldialog.mjs")?.[1] === undefined && calls.find((c) => c[0] === "./i18n/system-texts.mjs")?.[1] === "init");
-  ck("loader: a failed import or start is one warning each, the others still run", eqj(warned, [`${MOD} | shared kit not loaded (tooltips keep Foundry's default look, everything else is unaffected)`, `${MOD} | blood and cracks not loaded (everything else is unaffected)`]) && calls.length === want.length - 1);
+  ck("loader: a failed import or start is one warning each, the others still run", eqj(warned, [`${MOD} | shared kit not loaded (tooltips keep Foundry's default look, everything else is unaffected)`, `${MOD} | blood not loaded (everything else is unaffected)`]) && calls.length === want.length - 1);
 }
 
 console.log(`sweep sync-local: ${n} checks, ${f} failed`);

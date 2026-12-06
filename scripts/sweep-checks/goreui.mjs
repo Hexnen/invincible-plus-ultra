@@ -2,24 +2,20 @@
 // cracks are thin lines in one corner lying over the toolbar's and the sidebar's icons and, at level 3, over a panel's header, and
 // level 3 is not visibly bigger than level 2; D10 blood lies over the zone badges and a map pin, and at a far zoom (0.2) one
 // knock-down's blood spans about three token widths.)
-// The rule: no effect of the glass hides what a seat reads (interface, map pins, zone badges, tokens); the three crack levels are told
-// apart at a glance while all stay hairlines; blood keeps a sensible size beside its token at every zoom.
+// The rule: no effect of the glass hides what a seat reads (interface, map pins, zone badges, tokens); blood keeps a sensible size
+// beside its token at every zoom. (D6 was about the screen cracks; they went on 2026-12-06, owner decision 1 in
+// dev-shared/proposals/moinens-screen-effects.md, so their levels, corners and pane are no longer checked here: sweep-checks/gore.mjs
+// checks them ABSENT.)
 // Pure (scripts/gore/plan.mjs, raster.mjs):
-//   LEVELS  one blow at the table's levels 1, 2, 3: each web clearly larger than the one before (reach and ink), at every strength, a
-//           broken Resolve included (on tag 161: reach 2 -> 3 grew x 1.00 - 1.32); level 2 is the web it was (pinned fingerprint of
-//           60 plans taken on tag 161); all three keep the same colours and alphas, cover little, stay in their corner;
-//   CORNER  a seat breaks the seed's corner when it is as free as any, else the nearest free one; a seat that cannot tell keeps the seed's;
-//   CUT     a pane of cracks handed a token's disc or a pin's box draws nothing inside it through its whole life (strike, hold, the
-//           glass falling out) and is untouched elsewhere;
 //   MARKS   a splash handed a zone badge and a pin as keep-outs lays no pixel on them through its whole life (before: it does);
 //   FAR     a knock-down beside a one-square token at zooms 0.1 .. 2: the body never wider than the token's cap, the ink within a few
 //           token widths and a few token areas at every zoom (tag 161's numbers printed beside), still a splash with drops at 0.2;
 //           a token at FAR.from of the short side and up, or no token, is drawn exactly as before (pinned fingerprint);
-//   UI      (runtime) every control of the page is cut out of the panes by its own box (the interface is partly see-through, so a
-//           line UNDER a faded icon is still a line through it); the boxes are read, never hit-tested.
+//   UI      (runtime) every control of the page is cut out of the blood's pane by its own box (the interface is partly see-through,
+//           so a blot UNDER a faded icon is still a blot over it); the boxes are read, never hit-tested.
 // Runtime on a fake Foundry (scripts/gore/main.mjs): the markers a seat draws (the map's zone badges by who sees them, note pins) are
-// read into its view; a splash beside a badge keeps off it and the glass is cut round it; the cracks' pane is cut round tokens and
-// markers; a break takes the table's level and the corner this seat shows best; api.debug({ marks: false }) is the behaviour before.
+// read into its view; a splash beside a badge keeps off it and the glass is cut round it and round a control of the interface;
+// api.debug({ marks: false }) is the behaviour before.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -33,85 +29,6 @@ const T = P.TICK_MS;
 const g = P.grid(1600, 900, 1), m = Math.min(g.w, g.h), sf = R.surface(g.w, g.h);
 const wipe = () => R.render(sf, [], 1e7);
 const alphaAt = (x, y) => sf.rgba[(y * g.w + x) * 4 + 3];
-
-/* ---------------- LEVELS ---------------- */
-{
-  /* a web at 2 s: its reach from the corner (share of the view's short side), its line pixels, its colours */
-  const web = (p) => {
-    R.render(sf, [{ plan: p, t0: 0 }], 2000);
-    let far = 0, px = 0; const cols = new Set();
-    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) { const a = alphaAt(x, y); if (!a) continue; const o = (y * g.w + x) * 4; cols.add(`${sf.rgba[o]},${sf.rgba[o + 1]},${sf.rgba[o + 2]},${a}`); if (a > 60) px++; far = Math.max(far, Math.hypot(x + 0.5 - p.origin.x, y + 0.5 - p.origin.y)); }
-    wipe();
-    return { far: far / m, px, cover: px / (g.w * g.h), cols };
-  };
-  const pal = new Set(Object.values(R.CRACK).map((c) => c.join(",")));
-  let worst12 = Infinity, worst23 = Infinity, ink12 = Infinity, ink23 = Infinity, maxCover = 0, maxFar = 0, offPal = 0, each = 0, cases = 0;
-  const rows = [];
-  for (const s0 of [0.25, 0.45, 0.6, 0.85, 1]) {
-    const mean = [0, 0, 0], ink = [0, 0, 0];
-    for (let i = 0; i < 16; i++) {
-      const w = [1, 2, 3].map((lvl) => web(P.crackPlan(g, { strength: P.scaled(s0, lvl), seed: `lv|${i}`, level: lvl })));
-      w.forEach((q, k) => { mean[k] += q.far / 16; ink[k] += q.px / 16; maxCover = Math.max(maxCover, q.cover); maxFar = Math.max(maxFar, q.far); for (const c of q.cols) if (!pal.has(c)) offPal++; });
-      cases++; if (w[0].far < w[1].far && w[1].far < w[2].far) each++;
-    }
-    worst12 = Math.min(worst12, mean[1] / mean[0]); worst23 = Math.min(worst23, mean[2] / mean[1]); ink12 = Math.min(ink12, ink[1] / ink[0]); ink23 = Math.min(ink23, ink[2] / ink[1]);
-    rows.push(`${s0}: ${mean.map((v) => v.toFixed(2)).join(" < ")}`);
-  }
-  console.log(`  a web's reach (share of the short side) at levels 1 < 2 < 3 by the blow's strength: ${rows.join("; ")}   (tag 161, strength 0.6: 0.18, 0.20, 0.23; a broken Resolve: 0.21, 0.31, 0.31)`);
-  ck(`level 2 reaches at least 1.4 x level 1 at every strength (least ${worst12.toFixed(2)}), level 3 at least 1.3 x level 2 (least ${worst23.toFixed(2)}; on tag 161: 1.00 - 1.32)`, worst12 >= 1.4 && worst23 >= 1.3);
-  ck(`... and draws clearly more glass each step (ink x ${ink12.toFixed(2)} and x ${ink23.toFixed(2)} at least, >= 1.35)`, ink12 >= 1.35 && ink23 >= 1.35);
-  ck(`the same blow is larger at each level for every seed (${each} of ${cases})`, each === cases);
-  ck(`all three levels stay subtle: the same hairline colours and alphas (${offPal} pixels off the cracks' palette), at most ${(maxCover * 100).toFixed(2)} % of the view (<= 1.5 %), within ${maxFar.toFixed(2)} of the short side from the corner (<= 0.55)`, offPal === 0 && maxCover <= 0.015 && maxFar <= 0.55);
-  ck("a broken Resolve at level 3 is larger than at level 2 (on tag 161 they were the same web)", P.crackReachOf(P.scaled(1, 3), 3) > P.crackReachOf(P.scaled(1, 2), 2) * 1.3);
-  /* level 2 = the web it was: 60 plans' fingerprint taken on tag tactics-integrated-161 with this very loop */
-  const h = createHash("sha1");
-  for (let i = 0; i < 60; i++) { const p = P.crackPlan(g, { strength: 0.15 + (i % 10) * 0.12, seed: `cfp|${i}`, safe: i % 7 === 0, still: i % 11 === 0 }); delete p.level; h.update(JSON.stringify(p)); }
-  ck("level 2 (and a plan given no level) is exactly the web of tag 161 (60 plans, pinned fingerprint)", h.digest("hex") === "8e5d013cbc7b3e29317890440df8f5b79cfeefdc");
-  ck("a level out of range is cleaned (0, 9, NaN -> 1, 3, 2)", P.crackPlan(g, { seed: "x", level: 0 }).level === 1 && P.crackPlan(g, { seed: "x", level: 9 }).level === 3 && P.crackPlan(g, { seed: "x", level: NaN }).level === 2);
-  const a = P.crackPlan(g, { strength: 0.7, seed: "turn", corner: 0 }), b = P.crackPlan(g, { strength: 0.7, seed: "turn", corner: 2 });
-  ck("the corner a seat breaks does not change the web (the same lines, mirrored into that corner)", a.lines.length === b.lines.length && a.lines.every((l, i) => l.pts.length === b.lines[i].pts.length && Math.abs((l.pts[l.pts.length - 1][0] - a.origin.x) + (b.lines[i].pts[l.pts.length - 1][0] - b.origin.x)) < 1e-6));
-}
-
-/* ---------------- CORNER ---------------- */
-{
-  const c0 = P.seedCorner("pick");
-  ck("the seed's corner is the plan's own when nothing else decides", P.crackPlan(g, { seed: "pick" }).corner === c0 && P.pickCorner("pick", null) === c0 && P.pickCorner("pick", [0.2, NaN, 0, 0]) === c0);
-  ck("every corner equally free: the seed's (every seat the same)", P.pickCorner("pick", [0.3, 0.3, 0.3, 0.3]) === c0);
-  const sc = [0.1, 0.1, 0.1, 0.1]; sc[c0] = 0.1 + P.CORNER_TOL - 0.01;
-  ck("the seed's corner within the tolerance of the freest: kept", P.pickCorner("pick", sc) === c0);
-  const full = [0.2, 0.2, 0.2, 0.2]; full[c0] = 0.9;
-  ck("the seed's corner filled by the interface: the next free one clockwise", P.pickCorner("pick", full) === (c0 + 1) % 4);
-  const one = [0.95, 0.95, 0.95, 0.95]; one[(c0 + 2) % 4] = 0.3;
-  ck("only one corner shows the web: that one", P.pickCorner("pick", one) === (c0 + 2) % 4);
-  let seen = new Set(), inside = true;
-  for (let c = 0; c < 4; c++) { const pts = P.cornerProbe(c, 0.25, 1600, 900); seen.add(pts.length); const [kx, ky] = P.CORNERS[c]; for (const q of pts) if (!(q.fx > 0 && q.fx < 1 && q.fy > 0 && q.fy < 1) || Math.hypot((q.fx - kx) * 1600, (q.fy - ky) * 900) > 0.25 * 900 + 1e-6) inside = false; }
-  ck(`a corner is probed on a grid inside the web's quarter (${[...seen][0]} points, every corner alike)`, inside && seen.size === 1 && [...seen][0] >= 40);
-}
-
-/* ---------------- CUT: the cracks' pane round a token or a marker ---------------- */
-{
-  const p = P.crackPlan(g, { strength: 1, seed: "cut", corner: 3, level: 3 }), it = { plan: p, t0: 0 };
-  /* a token's disc and a pin's box, both where the web runs (bottom left corner) */
-  const disc = { x: 28, y: g.h - 30, r: 9 }, box = { x0: 52, y0: g.h - 16, x1: 66, y1: g.h - 4 };
-  const inD = (x, y) => Math.hypot(x + 0.5 - disc.x, y + 0.5 - disc.y) < disc.r, inB = (x, y) => x + 0.5 > box.x0 && x + 0.5 < box.x1 && y + 0.5 > box.y0 && y + 0.5 < box.y1;
-  let inside = 0, wasInside = 0, differs = 0, drawn = 0, cutMax = 0;
-  for (let ms = 0; ms <= p.life.gone; ms += ms < 600 || ms > P.breakAt(p) - 100 ? T : 400) {
-    R.render(sf, [it], ms + 1);
-    const plain = Uint8ClampedArray.from(sf.rgba);
-    wipe();
-    R.render(sf, [it], ms + 1, [disc, box]);
-    cutMax = Math.max(cutMax, sf.cut);
-    for (let y = g.h - 170; y < g.h; y++) for (let x = 0; x < 200; x++) {
-      const o = (y * g.w + x) * 4, hit = inD(x, y) || inB(x, y);
-      if (hit) { if (plain[o + 3]) wasInside++; if (sf.rgba[o + 3]) inside++; }
-      else { if (sf.rgba[o + 3]) drawn++; if (sf.rgba[o + 3] !== plain[o + 3] || sf.rgba[o] !== plain[o]) differs++; }
-    }
-    wipe();
-  }
-  ck(`the web runs over the token's disc and the pin's box when nothing cuts it (${wasInside} px through its life)`, wasInside > 200);
-  ck(`cut by them: no crack pixel inside either through the strike, the hold and the glass falling out (${inside}), ${cutMax} px left out at most`, inside === 0 && cutMax > 10);
-  ck(`... and the web elsewhere is untouched (${differs} px differ of ${drawn})`, differs === 0 && drawn > 1000);
-}
 
 /* ---------------- MARKS: a splash beside a zone badge and a pin ---------------- */
 {
@@ -271,9 +188,9 @@ const alphaAt = (x, y) => sf.rgba[(y * g.w + x) * 4 + 3];
   const shown = (pane) => { const a = puts[pane]?.data; let c = 0; if (a) for (let j = 3; j < a.length; j += 4) if (a[j]) c++; return c; };
 
   /* the panes */
-  api.cracks({ strength: 0.5, seed: "panes" }); api.blood({ strength: 0.5, seed: "panes" });
-  ck("the cracks' pane is put right after the blood's, the blood's and the shade right after #board: all three under the interface, none on the body",
-    made.some(([w, id]) => w === "after board" && id === "ipu-gore") && made.some(([w, id]) => w === "after ipu-gore" && id === "ipu-gore-cracks") && made.some(([w, id]) => w === "after board" && id === "ipu-gore-shade")
+  api.blood({ strength: 0.5, seed: "panes" });
+  ck("the blood's pane and the shade right after #board: both under the interface, none on the body; no cracks' pane any more",
+    made.some(([w, id]) => w === "after board" && id === "ipu-gore") && made.some(([w, id]) => w === "after board" && id === "ipu-gore-shade") && !made.some(([, id]) => id === "ipu-gore-cracks")
     && wraps.every((w) => w.style.zIndex === "0" && w.style.pointerEvents === "none") && M.CRACK_Z === undefined);
   reset();
 
@@ -327,78 +244,39 @@ const alphaAt = (x, y) => sf.rgba[(y * g.w + x) * 4 + 3];
   ck(`a badge comes to lie under a splash on the glass: no blood is drawn over it (${on("ipu-gore", Bm)} px), the splash stays (${shown("ipu-gore")} of ${freeInk} px)`, on("ipu-gore", Bm) === 0 && shown("ipu-gore") > freeInk * 0.5 && api.log()[0].masked > 0);
   zones[0].label = { x: 1000, y: 450, r: 40 };
 
-  /* cracks: the corner this seat shows best */
-  reset();
-  const seed = "corner-live", c0 = P.seedCorner(seed), [kx, ky] = P.CORNERS[c0];
-  let h = api.cracks({ strength: 0.6, seed });
-  let e = api.log().find((q) => q.kind === "cracks");
-  ck("a break on a seat with nothing in its corners: the seed's corner (every such seat the same), the corners scored free", !!h && e.corner === c0 && e.seedCorner === c0 && e.scores.every((v) => v === 0));
-  reset();
-  /* the interface fills the seed's corner (a 420 x 420 px panel there) */
-  ui = [{ x: kx ? 1600 - 420 : 0, y: ky ? 900 - 420 : 0, w: 420, h: 420 }];
-  api.cracks({ strength: 0.6, seed });
-  e = api.log().find((q) => q.kind === "cracks");
-  ck(`the interface fills the seed's corner on this seat: the web breaks the next free one (scores ${e.scores.join(" ")})`, e.corner === (c0 + 1) % 4 && e.scores[c0] === 1 && e.scores[e.corner] === 0);
-  reset();
-  api.debug({ marks: false });
-  ui = [{ x: kx ? 1600 - 420 : 0, y: ky ? 900 - 420 : 0, w: 420, h: 420 }];
-  api.cracks({ strength: 0.6, seed });
-  ck("(the take's switch off: the seed's corner whatever fills it)", api.log().find((q) => q.kind === "cracks").corner === c0);
-  api.debug({ marks: true });
-  reset();
-  ck("a corner given by the caller is kept", api.cracks({ strength: 0.6, seed, corner: 2 }) && api.log().find((q) => q.kind === "cracks").corner === 2);
-  /* a panel as large as the view (a layer, not a control) fills no corner */
-  reset();
-  ui = [];
-  const layer = { id: "layer", tagName: "DIV", getBoundingClientRect: () => rectOf({ x: 0, y: 0, w: 1600, h: 900 }), querySelectorAll: () => [] };
-  body.children.push(layer);
-  api.cracks({ strength: 0.6, seed });
-  ck("a layer as large as the window is not the interface (the corners stay free)", api.log().find((q) => q.kind === "cracks").scores.every((v) => v === 0));
-  body.children.pop();
-  /* a control in the web's corner (every corner of a Foundry seat has some): the web is drawn round it, never through it */
+  /* a control of the interface comes to lie over a standing splash (the interface is partly see-through): no blood under it */
   {
-    const [ux, uy] = P.CORNERS[3], btn = { x: ux ? 1600 - 150 : 30, y: uy ? 900 - 150 : 30, w: 120, h: 120 }, disc = { x: btn.x + 60, y: btn.y + 60, r: 56 };
-    const run = (marks) => { reset(); ui = [btn]; api.debug({ marks }); api.cracks({ strength: 1, seed: "uicut", corner: 3 }); let worst = 0, most = 0; for (let i = 0; i < 80; i++) { advance(100); most = Math.max(most, shown("ipu-gore-cracks")); worst = Math.max(worst, on("ipu-gore-cracks", disc)); } return { worst, most, log: api.log().find((q) => q.kind === "cracks") }; };
-    const off = run(false), onn = run(true);
-    ck(`a control in the web's corner: before ${off.worst} px of crack over it, after none through the web's whole life (${onn.worst}), the web still drawn (${onn.most} px), the log counts the control`, off.worst > 10 && onn.worst === 0 && onn.most > 300 && onn.log.ui === 1 && onn.log.masked > 0);
+    const run = (marks, btn) => {
+      reset(); api.debug({ marks }); ui = btn ? [btn] : [];
+      api.blood({ strength: 1, token: toks[0], seed: "uicut", dir: 0 });
+      advance(900);
+      if (!btn) return { a: Uint8ClampedArray.from(puts["ipu-gore"].data) };
+      /* counted inside the control less one art px (3 CSS px) all round: on() maps art px to CSS px by the grid's width alone */
+      const box = { x0: btn.x + 3, y0: btn.y + 3, x1: btn.x + btn.w - 3, y1: btn.y + btn.h - 3 };
+      let worst = 0, most = 0;
+      for (let i = 0; i < 60; i++) { advance(100); most = Math.max(most, shown("ipu-gore")); worst = Math.max(worst, on("ipu-gore", box)); }
+      return { worst, most, log: api.log()[0] };
+    };
+    /* the densest spot of the splash as laid out (the layout does not ask the interface: a control only cuts the glass; no badge near
+       it, so the layout is the same with the take's switch off) */
+    zones[0].label = { x: 3000, y: 3000, r: 40 }; later();
+    const { a } = run(true, null);
+    let bx = 0, by = 0, best = 0;
+    for (let y = 6; y < g.h - 6; y += 2) for (let x = 6; x < g.w - 6; x += 2) { let c = 0; for (let v = -4; v <= 4; v++) for (let u = -4; u <= 4; u++) if (a[((y + v) * g.w + x + u) * 4 + 3]) c++; if (c > best) { best = c; bx = x; by = y; } }
+    const btn = { x: bx / k - 14, y: by / k - 14, w: 28, h: 28 };
+    const off = run(false, btn), onn = run(true, btn);
+    ck(`a control over a splash: before ${off.worst} px of blood under it, after none through six seconds (${onn.worst}), the splash still drawn (${onn.most} px), the log counts the control`, off.worst > 10 && onn.worst === 0 && onn.most > 300 && onn.log.ui >= 1 && onn.log.masked > 0);
+    zones[0].label = { x: 1000, y: 450, r: 40 };
     reset();
   }
   ui = [];
-
-  /* the table's level sizes the web */
-  const reachAt = (lvl) => { reset(); values["invincible-plus-ultra.goreCracks"] = lvl; api.cracks({ strength: 0.6, seed: "lvl" }); return api.log().find((q) => q.kind === "cracks"); };
-  const r1 = reachAt(1), r2 = reachAt(2), r3 = reachAt(3);
-  ck(`the table's crack level reaches the web: ${r1.reach} < ${r2.reach} < ${r3.reach} CSS px on this seat (levels ${r1.level} ${r2.level} ${r3.level}), each at least 1.3 x the one before`, r1.level === 1 && r3.level === 3 && r2.reach >= r1.reach * 1.3 && r3.reach >= r2.reach * 1.3);
-  reset();
-  values["invincible-plus-ultra.goreCracks"] = 3;
-  ck("a raw call (the strength as given) is a level 2 web whatever the table says", api.cracks({ strength: 0.6, seed: "raw", raw: true }) && api.log().find((q) => q.kind === "cracks").level === 2);
-  values["invincible-plus-ultra.goreCracks"] = 2;
-
-  /* the cracks' pane is cut round a token and a marker in the web's corner */
-  reset();
-  const [qx, qy] = P.CORNERS[2];      // bottom right
-  toks.push(mkTok("T9", 1600 - 70, 900 - 150));
-  zones[1].label = { x: 1600 - 180, y: 900 - 40, r: 40 }; later();
-  api.debug({ marks: false });
-  api.cracks({ strength: 1, seed: "cutlive", corner: 2 });
-  advance(1500);
-  const T9 = { x: 1530, y: 750, r: 50 }, Z1 = { x: 1420, y: 860, r: 19 * 1.2 };
-  const wasCr = on("ipu-gore-cracks", T9) + on("ipu-gore-cracks", Z1);
-  api.debug({ marks: true });
-  reset(); zones[1].label = { x: 1600 - 180, y: 900 - 40, r: 40 }; later();
-  api.cracks({ strength: 1, seed: "cutlive", corner: 2 });
-  let crWorst = 0, crMost = 0;
-  for (let i = 0; i < 80; i++) { advance(100); crMost = Math.max(crMost, shown("ipu-gore-cracks")); crWorst = Math.max(crWorst, on("ipu-gore-cracks", T9) + on("ipu-gore-cracks", Z1)); }
-  ck(`cracks in a corner with a token and a zone badge: before ${wasCr} px of crack on them, after none through the web's whole life (${crWorst}), the web still drawn (${crMost} px), the log tells what was left out`, wasCr > 20 && crWorst === 0 && crMost > 300 && api.log().find((q) => q.kind === "cracks").masked > 0);
-  toks.pop();
-  void qx; void qy;
 }
 
 /* ---------------- source pins ---------------- */
 {
   const src = readFileSync(join(root, "gore", "main.mjs"), "utf8");
-  ck("the cracks' pane has no stacking place of its own over the interface (no CRACK_Z, nothing appended to the body)", !/CRACK_Z\s*=/.test(src) && !/document\.body[^\n]*appendChild/.test(src));
-  ck("the glass is drawn again in the camera's own step for cracks too (canvasPan)", /canvasPan[\s\S]{0,400}it\.kind !== "blood"/.test(src));
+  ck("no pane has a stacking place of its own over the interface (no CRACK_Z, nothing appended to the body), no cracks' pane", !/CRACK_Z\s*=/.test(src) && !/document\.body[^\n]*appendChild/.test(src) && !/ipu-gore-cracks/.test(src));
+  ck("the glass is drawn again in the camera's own step while blood shows (canvasPan)", /canvasPan[\s\S]{0,200}if \(!CLEAR \|\| !G\.items\.length\) return;/.test(src));
 }
 
 console.log(`sweep goreui: ${n} checks, ${f} failed`);

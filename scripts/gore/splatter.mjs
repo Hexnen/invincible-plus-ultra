@@ -11,7 +11,7 @@
    Which actors bleed: superhero, npc, minions (people). A VEHICLE leaks OIL (owner decision 2026-12-06): its hull Health is answered
    too, and Splatter paints it in OIL through its own creature-type colour sheet (below). NOT a challenge (its "health" is the challenge
    rating CR counting down, its "resolve" the time limit TL: a fire or a collapsing bridge does not bleed). Resolve (stress) never
-   bleeds: it is the mind's track (our own gore cracks the glass for it).
+   bleeds: it is the mind's track (Moinen's Screen Effects darkens the screen for it).
 
    OIL: Splatter colours a token by (1) the token's flag splatter.bloodColor, else (2) its "Blood sheet" (world setting BloodSheetData,
    creature type -> colour, used while its "useBloodsheet" is on, the default), else (3) its blood colour. With no RSA type mapping the
@@ -23,7 +23,8 @@
    wins; this only answers when neither exists. The reads are wrapped on RSA's public API object (game.modules.get(RSA).API.health),
    so every module asking RSA for an Invincible actor's health gets the same answer; the writes (damage / heal / set) are left alone.
 
-   splatterActive(): while Splatter is on in the world it owns blood; our screen blood (gore/main.mjs) then stays off. */
+   splatterActive(): whether Splatter is on in the world (the oil row of its Blood sheet is added only then). Our screen blood
+   (gore/main.mjs) is NOT switched off by it (owner's correction, 2026-12-06: Splatter draws on the map, that blood on the screen). */
 import { atPhase } from "../sync-local.mjs";
 import { MOD } from "../util.mjs";
 
@@ -37,10 +38,12 @@ export const OIL_TYPES = Object.freeze(["vehicle"]);
 /** Splatter colour string (#rrggbbaa): near-black motor oil with a faint cold blue-violet sheen. */
 export const OIL = "#1c1b26e6";
 
-/** Is theripper93's Splatter on in this world? (then it owns the blood) */
-export function splatterActive() {
-  try { return !!globalThis.game?.modules?.get(SPLATTER_ID)?.active; } catch { return false; }
+/** Is a module (by id) on in this world? Never throws (no game: false) */
+export function moduleOn(id) {
+  try { return !!globalThis.game?.modules?.get(id)?.active; } catch { return false; }
 }
+/** Is theripper93's Splatter on in this world? (then it owns the blood) */
+export const splatterActive = () => moduleOn(SPLATTER_ID);
 
 function track(actor) {
   const h = actor?.system?.derived?.health, max = Number(h?.max), value = Number(h?.value);

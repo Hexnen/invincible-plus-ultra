@@ -75,7 +75,9 @@ ok(/function ledgerHealth\(entry\)/.test(md) && /entry: ledgerHealth\(entry\)/.t
 const de = rd("diceeffects/main.mjs");
 ok(/tagOf\(mesh\)\?\.pushed \?\? armedPushed/.test(de) && /d\.options\.ipuArm = e\.tag/.test(de), "dice marks read each mesh's own roll (a merged DSN throw)");
 const go = rd("gore/main.mjs");
-ok(/Hooks\.on\("deleteChatMessage", onDeleteMessage\)/.test(go) && /c\.stat === "resolve" && !c\.tac\) c\.push = true/.test(go), "gore: a push / accepted stress marks the waiting Resolve change (no cracks)");
+/* the push marking kept a chosen stress from cracking the glass; the cracks went (owner decision 1, 2026-12-06), so gore no longer
+   watches Resolve or the chat cards at all */
+ok(!/onDeleteMessage|markPush|lastPush|ChatMessage"/.test(go) && !/resolve\?\.value/.test(go) && /if \(!d \|\| !\("health" in d\)\) return;/.test(go), "gore: watches Health only (no Resolve, no push marking: the cracks are gone)");
 const ch = rd("chargen/apply.mjs");
 // IPU-5 (2026-12-02): the lock is the moinen-sync S7 lease (server epoch time, D51) instead of {runId, userId, at} aged by world uptime
 ok(!/Date\.now\(\) - \(cur\.at/.test(ch) && /lease\(\{ read: \(\) => actor\._source/.test(ch) && /ttl: LOCK_TTL/.test(ch) && /const age = clock\(\)/.test(ch), "chargen lock is the S7 lease; undo age uses the server clock");

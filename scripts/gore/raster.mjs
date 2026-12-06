@@ -4,15 +4,14 @@
 
    Two passes:
      1. shapes into fields: blood thickness T (0..1) + its dryness S (0 wet .. 1 dried, continuous; the youngest wins) + its alpha
-        factor N + glint G;
-        cracks into a class map C (1 line, 2 lit edge, 3 crushed glass, 4 chip, 5 running glint)
+        factor N + glint G
      2. colour: thickness bands (dark / mid / bright, a 2x2 dither on the band edges), a dark outline where blood meets glass, a lit
-        inner rim toward the top left, glints while wet; the crack classes under it; the middle of the view see-through (CENTRE).
+        inner rim toward the top left, glints while wet; the middle of the view see-through (CENTRE).
         GORE3 (the owner: «Krew stopniowo przygasa a powinna płynnie»): the palette and the alpha follow the splash's AGE as continuous
         numbers (bloodAge), so the blood darkens, loses its gloss, flattens into crust and dims a little every tick, never in steps;
         within one drawing every splash is still a handful of flat colours (pixel art: no spatial gradient, no anti-aliasing).
    Cost: proportional to the drawn area (bounding boxes), not to the screen; a full 1080p glass is 640 x 360 art px. */
-import { TICK_MS, CENTRE, FLAKE_MS, FALL, FALL_MS, EDGE, rng, dripAt, crackReach, breakAt } from "./plan.mjs";
+import { TICK_MS, CENTRE, FLAKE_MS, EDGE, dripAt } from "./plan.mjs";
 
 export const THR = 0.06;
 /* palettes: [r, g, b] per role; alpha per stage */
@@ -63,27 +62,9 @@ function ramp(pal) {
   }
   return out;
 }
-/* GORE2 («dużo subtelniejsze»): hairlines, see-through; 8 = a falling shard's lit glass.
-   GORE4 (GORE3's own weak point: so faint they were hard to notice; the dark hairline vanished on the dark map and on the interface's
-   dark bars, only the short lit stretch by the corner showed): still hairlines in a corner, but every crack now reads on a dark AND on a
-   light ground: the dark line a little denser (1), its lit edge (2) stronger and running most of a main crack's length, soft (9) on
-   its far part and bare at the tip; branches get the soft edge; the facets (6 lit, 7 shaded) tint the glass
-   enough to read as one broken pane. The web is no bigger and covers no more of the view than before. */
-export const CRACK = { 1: [14, 20, 28, 204], 2: [226, 240, 252, 186], 3: [228, 240, 252, 190], 4: [208, 230, 250, 204], 5: [255, 255, 255, 236], 6: [230, 244, 255, 26], 7: [8, 14, 24, 34], 8: [226, 242, 255, 72], 9: [226, 240, 252, 116] };
-/* GORE4: while the cracks hold, a glint runs out along them again every SWEEP ms (from SWEEP_AT; it takes GLINT_MS like the first one):
-   glass catching the light, the quiet way a still corner gets noticed. Not on a reduced-motion or a photosensitive seat. */
-export const SWEEP_AT = 2600, SWEEP = 2400, GLINT_AT = 120, GLINT_MS = 440;
-/** how far along the cracks (0..1 of their reach) the glint is at ms after the strike, or -1 when none runs */
-export function glintAt(p, ms) {
-  if (p.still) return -1;
-  if (ms >= GLINT_AT && ms <= GLINT_AT + GLINT_MS) return (ms - GLINT_AT) / GLINT_MS;
-  if (p.safe || ms < SWEEP_AT || ms > breakAt(p) - GLINT_MS) return -1;
-  const ph = (ms - SWEEP_AT) % SWEEP;
-  return ph <= GLINT_MS ? ph / GLINT_MS : -1;
-}
 
 export function surface(w, h) {
-  return { w, h, T: new Float32Array(w * h), L: new Float32Array(w * h), S: new Float32Array(w * h).fill(9), W: new Float32Array(w * h), G: new Uint8Array(w * h), C: new Uint8Array(w * h), A: new Uint8Array(w * h).fill(1), N: new Float32Array(w * h),
+  return { w, h, T: new Float32Array(w * h), L: new Float32Array(w * h), S: new Float32Array(w * h).fill(9), W: new Float32Array(w * h), G: new Uint8Array(w * h), A: new Uint8Array(w * h).fill(1), N: new Float32Array(w * h),
     rgba: new Uint8ClampedArray(w * h * 4), box: null, prev: null,
     lo: new Int32Array(h).fill(w), hi: new Int32Array(h).fill(-1) };      // GORE3 cost: each row's drawn span (clear and colour walk only these)
 }
@@ -91,7 +72,7 @@ export function surface(w, h) {
 /** draw the live items ({ plan, t0, cutAt? }) at `now` (ms, the same clock as t0). -> { box (dirty: this frame's and the last one's
     drawn area) | null, live: how many still draw, moving: whether the next tick can differ } */
 export function render(sf, items, now, mask = null) {
-  const { w, h, T, S, G, C } = sf;
+  const { w, h } = sf;
   const prev = sf.box;
   if (prev) { clearBox(sf, prev); }
   const box = { x0: w, y0: h, x1: -1, y1: -1, lo: sf.lo, hi: sf.hi };
@@ -101,26 +82,20 @@ export function render(sf, items, now, mask = null) {
     const ms = Math.floor((now - it.t0) / TICK_MS) * TICK_MS;
     if (ms < 0) { moving = true; continue; }
     const p = it.plan;
-    if (p.kind === "cracks") {
-      if (ms > p.life.gone) continue;
-      live++; if (ms < 1700 || ms > breakAt(p) - 50 || !(p.still || p.safe)) moving = true;      // GORE4: the glint comes back while they hold
-      drawCracks(ctx, p, ms);
-    } else {
-      const parts = [[p, ms]];
-      if (p.second) parts.push([p.second.plan, ms - p.second.delay]);
-      for (const [q, m] of parts) {
-        if (m < 0) { moving = true; continue; }
-        const gone = Math.min(q.life.gone, Number.isFinite(it.cutAt) ? Math.max(0, it.cutAt - it.t0) : Infinity);
-        if (m > gone + q.life.dissolve) continue;
-        live++;
-        moving = true;      // GORE3: a living splash changes every tick (it dims smoothly over its whole life)
-        drawBlood(ctx, q, m, gone);
-      }
+    const parts = [[p, ms]];
+    if (p.second) parts.push([p.second.plan, ms - p.second.delay]);
+    for (const [q, m] of parts) {
+      if (m < 0) { moving = true; continue; }
+      const gone = Math.min(q.life.gone, Number.isFinite(it.cutAt) ? Math.max(0, it.cutAt - it.t0) : Infinity);
+      if (m > gone + q.life.dissolve) continue;
+      live++;
+      moving = true;      // GORE3: a living splash changes every tick (it dims smoothly over its whole life)
+      drawBlood(ctx, q, m, gone);
     }
   }
   /* GORECLEAR: the tokens under the glass now (discs, art px): no blood is drawn there. Cut out of the coverage BEFORE the colours, so the
      blood ends at a token's rim with its own dark outline, as at any other edge of it (never a raw cut through its shading) */
-  /* GOREUI: the same list also holds the map's markers this seat draws (zone badges, note pins), and a pane of cracks is cut by it too */
+  /* GOREUI: the same list also holds the map's markers this seat draws (zone badges, note pins) and the interface's boxes */
   sf.cut = mask?.length && box.x1 >= 0 ? cutOut(sf, box, mask) : 0;
   colour(sf, box, items.some((it) => it.plan.safe) ? RAMP_SAFE : RAMP);
   sf.box = box.x1 >= 0 ? box : null;
@@ -128,14 +103,14 @@ export function render(sf, items, now, mask = null) {
   return { box: dirty, live, moving };
 }
 function cutOut(sf, b, shapes) {
-  const { w, T, G, C } = sf;      // GOREUI: the cracks' pane is cut the same way (its class map C): no crack over a token or a map marker
+  const { w, T, G } = sf;
   let n = 0;
   for (const d of shapes) {
     if (d.r === undefined) {      // a box (a token whose art fills its square)
       for (let y = Math.max(b.y0, Math.ceil(d.y0 - 0.5)); y <= Math.min(b.y1, Math.floor(d.y1 - 0.5)); y++) {
         if (sf.hi[y] < 0) continue;
         const x0 = Math.max(sf.lo[y], Math.ceil(d.x0 - 0.5)), x1 = Math.min(sf.hi[y], Math.floor(d.x1 - 0.5));
-        for (let x = x0, i = y * w + x0; x <= x1; x++, i++) if (T[i] > 0 || C[i]) { T[i] = 0; G[i] = 0; C[i] = 0; n++; }
+        for (let x = x0, i = y * w + x0; x <= x1; x++, i++) if (T[i] > 0) { T[i] = 0; G[i] = 0; n++; }
       }
       continue;
     }
@@ -145,7 +120,7 @@ function cutOut(sf, b, shapes) {
       const dy = y + 0.5 - d.y, half = d.r * d.r - dy * dy;
       if (half <= 0) continue;
       const hw = Math.sqrt(half), x0 = Math.max(sf.lo[y], Math.ceil(d.x - hw - 0.5)), x1 = Math.min(sf.hi[y], Math.floor(d.x + hw - 0.5));
-      for (let x = x0, i = y * w + x0; x <= x1; x++, i++) if (T[i] > 0 || C[i]) { T[i] = 0; G[i] = 0; C[i] = 0; n++; }
+      for (let x = x0, i = y * w + x0; x <= x1; x++, i++) if (T[i] > 0) { T[i] = 0; G[i] = 0; n++; }
     }
   }
   return n;
@@ -174,11 +149,11 @@ function union(a, b) {
   return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
 }
 function clearBox(sf, b) {
-  const { w, T, L, S, G, C, A, N, rgba, lo, hi } = sf;
+  const { w, T, L, S, G, A, N, rgba, lo, hi } = sf;
   for (let y = b.y0; y <= b.y1; y++) {
     if (hi[y] < 0) continue;
     const o = y * w, x0 = o + lo[y], x1 = o + hi[y] + 1;
-    T.fill(0, x0, x1); L.fill(0, x0, x1); S.fill(9, x0, x1); sf.W.fill(0, x0, x1); G.fill(0, x0, x1); C.fill(0, x0, x1); A.fill(1, x0, x1); N.fill(0, x0, x1);
+    T.fill(0, x0, x1); L.fill(0, x0, x1); S.fill(9, x0, x1); sf.W.fill(0, x0, x1); G.fill(0, x0, x1); A.fill(1, x0, x1); N.fill(0, x0, x1);
     rgba.fill(0, x0 * 4, x1 * 4);
     lo[y] = w; hi[y] = -1;
   }
@@ -326,7 +301,6 @@ function tickPixels(p, k, still) {
 }
 /** record a splash's drawings ahead (main.mjs calls it while the contact is still to come): its first ticks then cost a replay only */
 export function warm(p, from = 0, upTo = SETTLED) {
-  if (p.kind !== "blood") { if (upTo >= SETTLED) shardsOf(p, p.g.w, p.g.h); return; }
   for (const q of p.second ? [p, p.second.plan] : [p]) {
     for (let k = from; k <= upTo; k++) tickPixels(q, k, q.still);
     if (upTo >= SETTLED) depthOf(q, q.g.w);      // GORE2: the crumble's depth map, long before it is needed
@@ -498,194 +472,6 @@ function taper(put, x, y, dx, dy, len, w, h) {
   for (let i = 0; i <= n; i++) { const u = i / n; disc(put, x + dx * len * u, y + dy * len * u, Math.max(0.5, (w / 2) * (1 - u)), h * (1 - 0.5 * u)); }
 }
 
-/* ---------------- cracks ---------------- */
-function drawCracks(ctx, p, ms) {
-  if (ms >= breakAt(p)) { drawShards(ctx, p, ms); drawChips(ctx, p, ms); return; }
-  crackPicture(ctx, p, ms, false);
-  drawChips(ctx, p, ms);
-}
-/* the standing crack picture at ms (build: the full picture without its glint, to cut into shards) */
-function crackPicture(ctx, p, ms, build) {
-  const { sf, w, h, box } = ctx;
-  const set = (x, y, c, force = false) => {
-    x |= 0; y |= 0;
-    if (x < 0 || y < 0 || x >= w || y >= h) return;
-    const i = y * w + x;
-    const cur = sf.C[i], soft = cur === 6 || cur === 7;
-    if (!force && cur && cur !== 2 && !soft) return;
-    if ((c === 2 || c >= 6) && cur && !soft) return;
-    if (c >= 6 && c !== 9 && cur) return;
-    sf.C[i] = c;
-    if (x < box.x0) box.x0 = x; if (x > box.x1) box.x1 = x; if (y < box.y0) box.y0 = y; if (y > box.y1) box.y1 = y; if (box.lo) { if (x < box.lo[y]) box.lo[y] = x; if (x > box.hi[y]) box.hi[y] = x; }
-  };
-  for (const f of p.facets ?? []) {
-    if (!build && ms < f.at && !p.still) continue;
-    f._px ??= facetPixels(f, w, h);
-    for (const i of f._px) set(i % w, (i / w) | 0, f.light ? 6 : 7);
-  }
-  const gu = build ? -1 : glintAt(p, ms);
-  const glintD = gu >= 0 ? gu * p.maxD : -99;
-  for (const [li, ln] of p.lines.entries()) {
-    const lim = build ? Infinity : crackReach(ln, ms, p.still);
-    if (!(lim > ln.pts[0][2])) continue;
-    const side = li & 1 ? 1 : -1;
-    const d0 = ln.pts[0][2], dL = Math.max(1e-6, ln.pts[ln.pts.length - 1][2] - d0);
-    for (let i = 1; i < ln.pts.length; i++) {
-      const a = ln.pts[i - 1], b = ln.pts[i];
-      if (a[2] >= lim) break;
-      const u = b[2] <= lim ? 1 : (lim - a[2]) / Math.max(1e-6, b[2] - a[2]);
-      const bx = a[0] + (b[0] - a[0]) * u, by = a[1] + (b[1] - a[1]) * u;
-      const nx = -(by - a[1]), ny = bx - a[0], nl = Math.hypot(nx, ny) || 1;
-      const ox = Math.round((nx / nl) * side), oy = Math.round((ny / nl) * side);
-      line(a[0], a[1], bx, by, (x, y, f) => {
-        const d = a[2] + (b[2] - a[2]) * u * f;
-        const gl = Math.abs(d - glintD) < 2.5;
-        set(x, y, gl ? 5 : 1, true);
-        /* a hairline with a lit edge on one side: bright along a main crack's first stretch (the crack is open there), then soft, the
-           tip bare; a branch's edge is soft and ends half way; a ring has none */
-        if (ox || oy) {
-          const fl = (d - d0) / dL;
-          if (ln.lvl === 0) { if (fl < 0.45) set(x + ox, y + oy, 2); else if (fl < 0.8) set(x + ox, y + oy, 9); }
-          else if (ln.lvl === 1 && fl < 0.5) set(x + ox, y + oy, 9);
-        }
-      });
-    }
-  }
-  for (const c of p.craters) {
-    if ((!build && ms < c.at)) continue;
-    const r = c.r;
-    for (let y = Math.floor(c.y - r - 1); y <= Math.ceil(c.y + r + 1); y++) for (let x = Math.floor(c.x - r - 1); x <= Math.ceil(c.x + r + 1); x++) {
-      const d = Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y);
-      const jag = r * (0.75 + 0.35 * (((x * 73856093) ^ (y * 19349663) ^ (c.seed | 0)) >>> 0) % 100 / 100);
-      if (d > jag) continue;
-      const hsh = (((x * 2654435761) ^ (y * 40503)) >>> 0) % 7;
-      /* GORE4: the crushed corner flashes on the strike's first two ticks (the instant the glass gives; a few pixels) */
-      const cls = d < 1 ? 1 : d > jag - 1.1 ? 1 : hsh === 0 ? 1 : 3;
-      set(x, y, cls === 3 && !build && !p.still && ms - c.at < 2 * TICK_MS ? 5 : cls, true);
-    }
-  }
-}
-function drawChips(ctx, p, ms) {
-  if (p.still) return;
-  const { sf, w, h, box } = ctx;
-  for (const ch of p.chips) {
-    const t = (ms - ch.at) / 1000;
-    if (t < 0 || t > 0.9) continue;      // GORE2: a crumb drops a short way and is gone (it may not cross the view)
-    const x = ch.x + ch.vx * t, y = ch.y + ch.vy * t + 0.5 * 260 * t * t;
-    if (y > h + 2) continue;
-    const tick = Math.floor(ms / TICK_MS / 2) + ch.spin;      // tumbling: the chip turns every other tick
-    const shape = ch.big ? [[[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]]][((tick % 3) + 3) % 3] : [[[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0]]][((tick % 3) + 3) % 3];
-    for (const [ox, oy] of shape) {
-      const X = Math.round(x + ox), Y = Math.round(y + oy);
-      if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
-      sf.C[Y * w + X] = 4;
-      if (X < box.x0) box.x0 = X; if (X > box.x1) box.x1 = X; if (Y < box.y0) box.y0 = Y; if (Y > box.y1) box.y1 = Y; if (box.lo) { if (X < box.lo[Y]) box.lo[Y] = X; if (X > box.hi[Y]) box.hi[Y] = X; }
-    }
-  }
-}
-/* GORE2, clearing: the cracked glass FALLS OUT. The full picture is cut once into shards (a cell between two radials and two rings of
-   one strike, its lines with it; the crushed crater is band 0); from breakAt the shards drop one after another, the crater first, then
-   ring by ring outward: each falls (gravity, a little sideways away from the crater) for FALL_MS, lit as it turns, and crumbles to
-   nothing in its last third. A reduced-motion seat: each shard just goes, in the same order. */
-export const FALL_G = 560;
-export function shardsOf(p, w, h) {
-  if (p._shards) return p._shards;
-  const C = new Uint8Array(w * h), box = { x0: w, y0: h, x1: -1, y1: -1 };
-  crackPicture({ sf: { C }, box, w, h }, p, 0, true);
-  const by = new Map();
-  for (let y = Math.max(0, box.y0); y <= box.y1; y++) for (let x = Math.max(0, box.x0); x <= box.x1; x++) {
-    const i = y * w + x;
-    if (!C[i]) continue;
-    let sj = 0, best = Infinity;
-    for (const [j, st] of p.strikes.entries()) { const d = Math.hypot(x + 0.5 - st.x, y + 0.5 - st.y); if (d < best) { best = d; sj = j; } }
-    const st = p.strikes[sj];
-    const band = best < st.rc * 1.4 ? 0 : 1 + st.rhos.filter((r) => r < best).length;
-    const a = Math.atan2(y + 0.5 - st.y, x + 0.5 - st.x);
-    let sec = st.angs.filter((v) => v < a).length;
-    if (sec === st.angs.length) sec = 0;
-    const key = sj * 1000 + band * 50 + (band ? sec : 0);
-    let s = by.get(key);
-    if (!s) by.set(key, (s = { key, sj, band, px: [], cls: [], sx: 0, sy: 0 }));
-    s.px.push(i); s.cls.push(C[i]); s.sx += x; s.sy += y;
-  }
-  const r = rng(`shards|${p.seed}`);
-  const list = [...by.values()].map((s) => ({ ...s, o: s.band + r() * 0.9 }));
-  list.sort((a, b) => a.sj - b.sj || a.o - b.o);
-  const t0 = breakAt(p), n = list.length;
-  for (const [k, s] of list.entries()) {
-    const st = p.strikes[s.sj];
-    const cx = s.sx / s.px.length, cy = s.sy / s.px.length;
-    const ax = cx - st.x, ay = cy - st.y, al = Math.hypot(ax, ay) || 1;
-    Object.assign(s, { at: t0 + (n > 1 ? (k / (n - 1)) * (FALL - FALL_MS - 2 * TICK_MS) : 0), vx: (ax / al) * 22 + (r() - 0.5) * 16, vy: Math.max(0, (ay / al) * 14) + lerp(0, 12, r()),
-      px: Int32Array.from(s.px), cls: Uint8Array.from(s.cls) });
-  }
-  return (p._shards = list);
-}
-const lerp = (a, b, u) => a + (b - a) * u;
-function drawShards(ctx, p, ms) {
-  const { sf, w, h, box } = ctx;
-  const shards = shardsOf(p, w, h);
-  const tick = Math.floor(ms / TICK_MS) * TICK_MS;
-  const put = (x, y, c) => {
-    if (x < 0 || y < 0 || x >= w || y >= h) return;
-    const i = y * w + x, cur = sf.C[i];
-    if (cur && !(cur === 6 || cur === 7 || cur === 8) && c >= 6) return;
-    sf.C[i] = c;
-    if (x < box.x0) box.x0 = x; if (x > box.x1) box.x1 = x; if (y < box.y0) box.y0 = y; if (y > box.y1) box.y1 = y; if (box.lo) { if (x < box.lo[y]) box.lo[y] = x; if (x > box.hi[y]) box.hi[y] = x; }
-  };
-  /* the ones still in place first, the falling ones over them */
-  for (const s of shards) {
-    if (tick >= s.at) continue;
-    for (let j = 0; j < s.px.length; j++) put(s.px[j] % w, (s.px[j] / w) | 0, s.cls[j]);
-  }
-  if (p.still) return;
-  for (const s of shards) {
-    const age = tick - s.at;
-    if (age < 0 || age >= FALL_MS) continue;
-    const a = age / 1000, dx = Math.round(s.vx * a), dy = Math.round(s.vy * a + 0.5 * FALL_G * a * a);
-    const crumble = Math.max(0, (age - FALL_MS * 0.62) / (FALL_MS * 0.38));
-    /* the loose piece catches the light: clear glass with diagonal sheen streaks that slide across it as it falls, its edges bright on
-       the first tick */
-    const sheen = Math.floor(age / TICK_MS);
-    for (let j = 0; j < s.px.length; j++) {
-      const x0 = s.px[j] % w, y0 = (s.px[j] / w) | 0, x = x0 + dx, y = y0 + dy;
-      if (crumble > 0 && ((Math.imul(x0, 73856093) ^ Math.imul(y0, 19349663)) >>> 0) % 1000 / 1000 < crumble) continue;
-      const c = s.cls[j];
-      if (c === 6 || c === 7) { if ((x0 + y0 + sheen) % 9 === 0) put(x, y, 8); continue; }
-      put(x, y, age < TICK_MS && c === 1 ? 2 : c);
-    }
-  }
-}
-/* a facet's pixels (a cell of a ring band between two radials), once */
-function facetPixels(f, w, h) {
-  const out = [];
-  let a1 = f.a1; while (a1 < f.a0) a1 += Math.PI * 2;
-  if (a1 - f.a0 > Math.PI) return out;
-  const r0 = f.r0 ?? 0;
-  for (let y = Math.max(0, Math.floor(f.y - f.r)); y <= Math.min(h - 1, Math.ceil(f.y + f.r)); y++) for (let x = Math.max(0, Math.floor(f.x - f.r)); x <= Math.min(w - 1, Math.ceil(f.x + f.r)); x++) {
-    const vx = x + 0.5 - f.x, vy = y + 0.5 - f.y, d = Math.hypot(vx, vy);
-    if (d > f.r || d < r0) continue;
-    let a = Math.atan2(vy, vx); while (a < f.a0) a += Math.PI * 2;
-    if (a <= a1) out.push(y * w + x);
-  }
-  return out;
-}
-/* integer line (Bresenham), f = 0..1 along it */
-function line(x0, y0, x1, y1, plot) {
-  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
-  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-  const n = Math.max(dx, -dy) || 1;
-  let err = dx + dy, i = 0;
-  for (;;) {
-    plot(x0, y0, i / n);
-    if (x0 === x1 && y0 === y1) break;
-    const e2 = 2 * err;
-    if (e2 >= dy) { err += dy; x0 += sx; }
-    if (e2 <= dx) { err += dx; y0 += sy; }
-    i++;
-  }
-}
-
 /* ---------------- colour ---------------- */
 const RAMP = ramp(PAL), RAMP_SAFE = ramp(PAL_SAFE), FLAT_Q = 64;
 const mixInto = (c, d, u) => (u <= 0 ? c : u >= 1 ? d : mixC(c, d, u));
@@ -703,7 +489,7 @@ export const glintC = (c, wet, gloss) => {
 export const frontC = (c, crust, crumb, u) => mixInto(mixInto(c, crust, u * 2), crumb, u);
 function colour(sf, b, ramp) {
   if (b.x1 < 0) return;
-  const { w, h, T, S, G, C, rgba } = sf, Asee = sf.A, Lf = sf.L, Kf = sf.N;
+  const { w, h, T, S, G, rgba } = sf, Asee = sf.A, Lf = sf.L, Kf = sf.N;
   const Wf = sf.W;
   /* T at (x, y) with the view's border as empty; hot loop, so plain index arithmetic, no closures (GORE3 cost) */
   const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : T[y * w + x]);
@@ -744,9 +530,6 @@ function colour(sf, b, ramp) {
       }
       if (gi === 2) c = frontC(c, ramp[Q].b, P.crumb, Wf[i]);      // the crumbling front, as dry (ochre) as it is near
       rgba[o] = c[0]; rgba[o + 1] = c[1]; rgba[o + 2] = c[2]; rgba[o + 3] = Math.round(P.a * (Asee[i] ? CENTRE.alpha : 1) * Kf[i]);
-    } else if (C[i]) {
-      const c = CRACK[C[i]], o = i * 4;
-      rgba[o] = c[0]; rgba[o + 1] = c[1]; rgba[o + 2] = c[2]; rgba[o + 3] = c[3];
     }
     }
   }
