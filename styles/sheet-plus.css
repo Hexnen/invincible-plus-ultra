@@ -678,6 +678,11 @@
   overflow: hidden;
   pointer-events: none;
   z-index: 30;
+  /* the script's cut-out (decision 8, «Na kartę»: stains reach onto the card, never over text, fields or buttons): no blood where its
+     alpha is 0 */
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: 0 0; mask-position: 0 0;
+  mask-mode: alpha;
 }
 .invincible.sheet.actor.minimized > .isp-splats { display: none; }
 /* a stain: the <i> places it (size, quarter turn, mirror, the landing pop) and outlines it like inked art (a pale rim then a dark one, so
@@ -685,7 +690,10 @@
 .invincible.sheet.actor > .isp-splats > .isp-splat {
   position: absolute;
   opacity: var(--isp-blood-a, .85);
-  filter: drop-shadow(0 0 .8px rgba(255, 250, 235, .95)) drop-shadow(1px 1px 0 rgba(20, 0, 0, .55));
+  /* a solid pale keyline (four 1 px offsets, then a soft one) and a dark one: the edge reads on the blue comic frame (decision 8) */
+  filter: drop-shadow(1px 0 0 var(--isp-key)) drop-shadow(-1px 0 0 var(--isp-key)) drop-shadow(0 1px 0 var(--isp-key))
+          drop-shadow(0 -1px 0 var(--isp-key)) drop-shadow(0 0 1px var(--isp-key)) drop-shadow(1px 1.5px 0 rgba(20, 0, 0, .7));
+  --isp-key: rgba(255, 250, 235, .95);
   transition: opacity .7s ease, width .5s ease, height .5s ease, left .5s ease, top .5s ease;
 }
 .invincible.sheet.actor > .isp-splats > .isp-splat > b {

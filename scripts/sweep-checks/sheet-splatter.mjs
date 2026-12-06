@@ -63,10 +63,11 @@ ok(p1.spots.length > 10 && p1.spots.every((s) => s.x >= 0 && s.x <= 1 && s.y >= 
   const placed = S.placeAll(grid, plans, masks);
   ok(grid.cells.every((c, k) => c === S.inkGrid(W, H, rects).cells[k]), "placing leaves the ink grid as it was");
   ok(placed.some(Boolean), "stains find the free parts of a busy window");
-  const pts = placed.flatMap((p, i) => (p ? S.stainPoints(masks[i], p.x, p.y, p.cap, plans[i].turn, plans[i].flip) : []));
-  ok(pts.length && pts.every(([x, y]) => !rects.some((r) => x >= r.x - 4 && x <= r.x + r.w + 4 && y >= r.y - 4 && y <= r.y + r.h + 4)), "no drop of any stain lands on ink (with its margin)");
-  ok(placed.every((p, i) => !p || S.fits(grid, masks[i], p.x, p.y, p.cap, plans[i].turn, plans[i].flip) >= S.INSIDE), "every stain keeps most of its drops inside the window (fits() agrees with the placement)");
-  ok(S.fits(S.inkGrid(W, H, []), masks[0], -500, -500, 100, 0, false) === 0 && S.fits(S.inkGrid(W, H, []), masks[0], 400, 350, 100, 0, false) === 1, "a stain off the window shows nothing, one in the middle of a free window all of it");
+  ok(placed.every((p, i) => !p || S.holds(S.fits(grid, masks[i], p.x, p.y, p.cap, plans[i].turn, plans[i].flip))), "every stain shows most of its drops and its core (fits() agrees with the placement)");
+  const off = S.fits(S.inkGrid(W, H, []), masks[0], -500, -500, 100, 0, false), mid = S.fits(S.inkGrid(W, H, []), masks[0], 400, 350, 100, 0, false);
+  ok(off.share === 0 && off.core === 0 && mid.share === 1 && mid.core === 1 && !S.holds(off) && S.holds(mid), "a stain off the window shows nothing, one in the middle of a free window all of it");
+  const onInk = S.fits(grid, masks[0], 380, 350, 100, 0, false);
+  ok(onInk.share === 0 && !S.holds(onInk), "a stain in the middle of the text shows nothing (the cut-out hides it) and is not placed there");
   ok(placed.every((p) => !p || p.cap >= S.SIZE.floor), "a stain is never smaller than the floor");
   const again = S.placeAll(S.inkGrid(W, H, rects), plans, masks);
   ok(JSON.stringify(again) === JSON.stringify(placed), "the same window places the same stains (they stay put over re-renders)");
@@ -95,15 +96,18 @@ ok(!existsSync(here("assets/bloodsplats")) && !readdirSync(here("assets")).some(
 /* «Mocniejsza»: more and bigger stains, on the frame and in the corners, never on text */
 ok(S.SLOTS >= 12 && S.SIZE.max >= 340 && S.SIZE.min >= 120 && S.SIZE.floor >= 56, "stronger: at least 12 stains (was 8), sides 120-340 px (was 90-260)");
 {
-  let corner = 0, edge = 0, all = 0;
+  /* decision 8 («Na kartę»): spots on the frame and its corners AND across the card */
+  let corner = 0, edge = 0, card = 0, all = 0;
   for (let k = 0; k < 40; k++) for (const sp of S.slotPlan(`Actor.c${k}`, k % S.SLOTS).spots) {
     all++;
     const ex = Math.min(sp.x, 1 - sp.x) <= 0.13, ey = Math.min(sp.y, 1 - sp.y) <= 0.13;
     if (ex && ey) corner++;
     if (ex || ey) edge++;
+    if (Math.min(sp.x, 1 - sp.x) >= 0.15 && Math.min(sp.y, 1 - sp.y) >= 0.15) card++;
   }
-  ok(corner / all >= 0.3 && edge / all >= 0.85, `spots on the frame (${(edge / all).toFixed(2)}) and in its corners (${(corner / all).toFixed(2)})`);
-  /* a sheet whose page fills the window but for a comic frame: the stains find the frame and its corners, bigger than before, none on ink */
+  ok(corner / all >= 0.15 && edge / all >= 0.3, `spots on the frame (${(edge / all).toFixed(2)}) and in its corners (${(corner / all).toFixed(2)})`);
+  ok(card / all >= 0.35, `spots across the card, well inside the frame (${(card / all).toFixed(2)})`);
+  /* a sheet whose page fills the window but for a comic frame: the stains find the frame and its corners, bigger than before */
   const W = 820, H = 720, rects = [{ x: 46, y: 52, w: 728, h: 622 }];
   const plans = Array.from({ length: S.SLOTS }, (_, i) => S.slotPlan(`Actor.frame${i}`, i));
   const masks = plans.map(() => S.discMask(24, 0.3));
@@ -112,9 +116,67 @@ ok(S.SLOTS >= 12 && S.SIZE.max >= 340 && S.SIZE.min >= 120 && S.SIZE.floor >= 56
   const got = placed.filter(Boolean);
   ok(got.length >= S.SLOTS * 0.6, `most stains fit on the frame (${got.length} of ${S.SLOTS})`);
   ok(got.some((p) => Math.min(p.x, W - p.x) < 120 && Math.min(p.y, H - p.y) < 120), "at least one stain sits in a corner");
-  const pts = placed.flatMap((p, i) => (p ? S.stainPoints(masks[i], p.x, p.y, p.cap, plans[i].turn, plans[i].flip) : []));
-  ok(pts.every(([x, y]) => !rects.some((r) => x >= r.x - 4 && x <= r.x + r.w + 4 && y >= r.y - 4 && y <= r.y + r.h + 4)), "bigger stains still never land on ink");
+  ok(got.every((p, i) => S.holds(S.fits(grid, masks[i], p.x, p.y, p.cap, plans[i].turn, plans[i].flip))), "each shows most of its blood (the cut-out hides the rest)");
 }
+
+/* ---- decision 8 (the owner, 2026-12-06, «Na kartę»): onto the card, never over ink, growing with the wound ---- */
+{
+  /* the cut-out: no blood over any ink box or its margin, full blood away from ink, a soft edge between */
+  const W = 300, H = 200, rects = [{ x: 40.5, y: 30.2, w: 61, h: 17 }, { x: 180, y: 120, w: 90, h: 40 }];
+  const cut = S.cutMask(W, H, rects);
+  ok(cut.cell === S.CUT.cell && cut.cols === Math.ceil(W / cut.cell) && cut.rows === Math.ceil(H / cut.cell) && cut.alpha.length === cut.cols * cut.rows, "the cut-out covers the window, one value per cell");
+  let under = true, far = true, soft = false;
+  for (let r = 0; r < cut.rows; r++) for (let c = 0; c < cut.cols; c++) {
+    const x0 = c * cut.cell, y0 = r * cut.cell, x1 = x0 + cut.cell, y1 = y0 + cut.cell, a = cut.alpha[r * cut.cols + c];
+    /* the cell's distance to the nearest ink box */
+    const dist = Math.min(...rects.map((b) => Math.hypot(Math.max(0, b.x - x1, x0 - (b.x + b.w)), Math.max(0, b.y - y1, y0 - (b.y + b.h)))));
+    if (dist < S.CUT.pad && a !== 0) under = false;      // (a cell that only touches the margin's edge is outside it)
+    if (dist >= S.CUT.pad + S.CUT.rough + S.CUT.feather + 2 * cut.cell && a !== 255) far = false;
+    if (a > 0 && a < 255) soft = true;
+  }
+  ok(under, "no blood over ink: the cut-out is 0 over every ink box and its margin");
+  ok(far && soft, "full blood away from ink, a soft edge between");
+  /* one more cell of the raster's bilinear scaling still stays outside the ink box itself */
+  ok(S.CUT.pad >= cut.cell && S.CUT.pad >= 4, "the margin is wider than the raster's cell (scaling never bleeds blood onto ink)");
+  const none = S.cutMask(50, 40, []);
+  ok(none.alpha.every((a) => a === 255), "a window without ink keeps all its blood");
+  const all = S.cutMask(50, 40, [{ x: -10, y: -10, w: 80, h: 70 }]);
+  ok(all.alpha.every((a) => a === 0), "a window that is all ink shows no blood at all");
+
+  /* the person sheet (live, 2026-12-06: its frame is narrow, every stain hit 60-117 px at the first wound and never grew): a narrow frame,
+     a dense left column of fields with gaps and padding, and the right column one scrolling box (ink as a whole) */
+  const PW = 920, PH = 680, ink = [{ x: 0, y: 0, w: PW, h: 36 }, { x: 446, y: 160, w: 390, h: 470 }, { x: 460, y: 95, w: 400, h: 50 }];
+  for (let y = 100; y < 640; y += 62) for (const [x, w] of [[64, 150], [250, 160]]) ink.push({ x, y, w, h: 22 });
+  for (let y = 380; y < 600; y += 140) for (let x = 50; x < 400; x += 128) ink.push({ x: x + 10, y: y + 8, w: 90, h: 56 });
+  const plans = Array.from({ length: S.SLOTS }, (_, i) => S.slotPlan(`Actor.person${i}`, i));
+  const masks = plans.map((_, i) => { const n = 32, a = new Uint8Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x - 15.5, y - 15.5); a[y * n + x] = d < 6 || (d < 15 && (x * 13 + y * 7 + i) % 9 === 0) ? 255 : 0; }
+    return S.maskFromAlpha(a, n); });
+  const grid = S.inkGrid(PW, PH, ink);
+  const placed = S.placeAll(grid, plans, masks);
+  const got = placed.filter(Boolean), caps = got.map((p) => p.cap).sort((a, b) => a - b);
+  ok(got.length >= S.SLOTS * 0.75, `the person sheet places most stains (${got.length} of ${S.SLOTS})`);
+  ok(caps[Math.floor(caps.length / 2)] >= 220, `... and they grow big when broken (median side ${caps[Math.floor(caps.length / 2)]} px; was 60-117 px on the frame alone)`);
+  ok(got.filter((p) => p.x > 60 && p.x < PW - 60 && p.y > 60 && p.y < PH - 60).length >= 3, "... several of them on the card itself, not only on the frame");
+  ok(placed.every((p, i) => !p || S.holds(S.fits(grid, masks[i], p.x, p.y, p.cap, plans[i].turn, plans[i].flip))), "... each shows most of its blood and its core");
+  /* they grow with the wound: the side shown at a share is the art's side then (the layout caps it at the placed one) */
+  const sideOf = (h) => got.reduce((a, p, k) => a + Math.min(p.cap, S.sideAt(h, plans[placed.indexOf(p)].f)), 0) / got.length;
+  ok(sideOf(0.9) < sideOf(0.5) && sideOf(0.5) < sideOf(0), `... and grow with the wound (mean side ${Math.round(sideOf(0.9))} -> ${Math.round(sideOf(0.5))} -> ${Math.round(sideOf(0))} px)`);
+  /* the hard rule against the shown picture: a drop that lands on ink is under the cut-out */
+  const pcut = S.cutMask(PW, PH, ink);
+  const shown = placed.flatMap((p, i) => (p ? S.stainPoints(masks[i], p.x, p.y, p.cap, plans[i].turn, plans[i].flip) : []))
+    .filter(([x, y]) => x >= 0 && y >= 0 && x < PW && y < PH && pcut.alpha[Math.floor(y / pcut.cell) * pcut.cols + Math.floor(x / pcut.cell)] > 0);
+  ok(shown.length > 0 && shown.every(([x, y]) => !ink.some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)), "no shown drop of any stain lands on ink");
+  /* a vehicle sheet (room to spare): not worse, its stains still reach their full size */
+  const vink = [{ x: 0, y: 0, w: PW, h: 36 }, { x: 60, y: 100, w: 340, h: 240 }, { x: 460, y: 150, w: 370, h: 85 }];
+  const vplans = Array.from({ length: S.SLOTS }, (_, i) => S.slotPlan(`Actor.vehicle${i}`, i));
+  const vplaced = S.placeAll(S.inkGrid(PW, PH, vink), vplans, masks).filter(Boolean);
+  ok(vplaced.length >= S.SLOTS * 0.75 && vplaced.filter((p, k) => p.cap >= 0.85 * S.sideAt(0, vplans[k]?.f ?? 1)).length >= vplaced.length / 2, `a roomy vehicle sheet still places big stains (${vplaced.length}, caps ${vplaced.map((p) => p.cap).join(" ")})`);
+}
+const src8 = rd("sheet-splatter.mjs");
+ok(/cutLayer\(layer, cutMask\(w, h, rects\)\)/.test(src8) && /const grid = inkGrid\(w, h, rects\)/.test(src8), "the layout cuts the layer out round the same ink boxes it places by");
+ok(/mask-repeat: no-repeat/.test(css) && /mask-position: 0 0/.test(css), "sheet-plus.css: the cut-out is drawn once, from the window's corner");
+ok(/drop-shadow\(1px 0 0 var\(--isp-key\)\)[^;]*drop-shadow\(-1px 0 0 var\(--isp-key\)\)[^;]*drop-shadow\(0 1px 0 var\(--isp-key\)\)[^;]*drop-shadow\(0 -1px 0 var\(--isp-key\)\)/s.test(css), "sheet-plus.css: a solid pale keyline round each stain (contrast on the blue frame)");
 /* «Tak, też znika»: Splatter's client options */
 ok(JSON.stringify(S.CLIENT_OPTS) === JSON.stringify(["enableBloodsplatter", "enableTokenBlood"]), "the client options are Splatter's enableBloodsplatter and enableTokenBlood");
 const opts = (o) => (k) => o[k];
