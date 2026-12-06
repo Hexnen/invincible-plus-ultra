@@ -50,7 +50,7 @@ export const AREAS = Object.freeze([
      module (blood on the ground and on the token) fires for this system; does nothing without that module. */
   { path: "./gore/splatter.mjs", phases: true, warn: "Splatter health not loaded (everything else is unaffected)" },
   /* SHEET BLOOD (scripts/sheet-splatter.mjs, styles/sheet-plus.css; the owner, 2026-12-06): with the Splatter module active, a character
-     sheet bleeds as its Health drops, in Splatter's own splat art and blood colour, never over text (world option "sheetSplatter"). */
+     sheet bleeds as its Health drops, in Splatter's own splat art and blood colour, under the text (world option "sheetSplatter"). */
   { path: "./sheet-splatter.mjs", phases: true, warn: "sheet blood not loaded (everything else is unaffected)" },
   /* TABLE SETTINGS (scripts/table/, GMALL): the owner, 2026-11-15, «wszystko mg wybiera dla stołu»: one window for every option of the
      lettering, the roll splash, the token reactions and their animations, chosen by the GM for the table (players read-only), and the

@@ -670,22 +670,20 @@
 
 /* =====================================================================
    Sheet blood with Splatter (scripts/sheet-splatter.mjs; the owner, 2026-12-06): Splatter's own splat art (masks loaded from its
-   folder) in its blood colour for the actor, with a light halftone like the comic's own shading. The
-   script places a stain only where nothing is read; the layer never takes a click and sits under the drop zone.
+   folder) in its blood colour for the actor, with a light halftone like the comic's own shading. Under the text (decision 10, «Zezwól
+   na wchodzenie krwi pod tekst»): the layer is multiplied onto the sheet, so it stains the paper, the panels and the frame's art while
+   every dark letter, line and field stays as dark as it was, on top of it (the script caps the blood's strength so black text still
+   reads on it). It never takes a click and sits under the drop zone.
    ===================================================================== */
 .invincible.sheet.actor > .isp-splats {
   position: absolute; inset: 0;
   overflow: hidden;
   pointer-events: none;
   z-index: 30;
-  /* the script's cut-out (decision 8, «Na kartę»: stains reach onto the card, never over text, fields or buttons): no blood where its
-     alpha is 0 */
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  -webkit-mask-position: 0 0; mask-position: 0 0;
-  mask-mode: alpha;
+  mix-blend-mode: multiply;
 }
 .invincible.sheet.actor.minimized > .isp-splats { display: none; }
-/* a stain: the <i> places it (size, quarter turn, mirror, the landing pop); its <b> is the blood itself (Splatter's splat as a mask). No
+/* a stain: the <i> places it (spot, size, quarter turn, mirror, the landing pop); its <b> is the blood itself (Splatter's splat as a mask). No
    outline at all, pale or dark (the owner, 2026-12-06: «Pozbądź się obrysy jasnego z krwi»): plain blood, as Splatter paints it */
 .invincible.sheet.actor > .isp-splats > .isp-splat {
   position: absolute;
@@ -704,8 +702,8 @@
 }
 .invincible.sheet.actor > .isp-splats > .isp-splat.isp-flip { transform: scaleX(-1); }
 .invincible.sheet.actor > .isp-splats > .isp-splat.isp-gone { opacity: 0; transition-duration: 1.4s; }
-/* broken (Health 0): the blood darkens */
-.invincible.sheet.actor > .isp-splats.isp-broken > .isp-splat > b { --isp-dry: brightness(.78) saturate(1.15); }
+/* broken (Health 0): the blood darkens (the script darkens its colour, within the readable cap) and grows richer */
+.invincible.sheet.actor > .isp-splats.isp-broken > .isp-splat > b { --isp-dry: saturate(1.15); }
 /* a vehicle leaks oil (the script sets .isp-oil; colour: Splatter's Blood sheet row for vehicles, else the bridge's OIL): near-black, with
    a cold blue-violet sheen instead of the blood's dark halftone, so it reads as oil, not as old blood */
 .invincible.sheet.actor > .isp-splats.isp-oil > .isp-splat > b {
@@ -713,7 +711,7 @@
                     radial-gradient(rgba(170, 160, 230, .16) 28%, transparent 31%);
   background-size: 100% 100%, 5px 5px;
 }
-.invincible.sheet.actor > .isp-splats.isp-oil.isp-broken > .isp-splat > b { --isp-dry: brightness(.9) saturate(1.1); }
+.invincible.sheet.actor > .isp-splats.isp-oil.isp-broken > .isp-splat > b { --isp-dry: saturate(1.1); }
 
 /* a fresh stain lands: thrown at the page (a quick pop), wet and bright for a moment, then it dries */
 @keyframes isp-splat-land {
