@@ -63,6 +63,9 @@ export function splatHealth(actor) {
   return actor && OIL_TYPES.includes(actor.type) ? track(actor) : bodyHealth(actor);
 }
 
+/** splatHealth as a share of its maximum, 0..1, or null: what Splatter bleeds by (a body's blood or a vehicle's oil; the sheet's stains). */
+export function splatShare(actor) { return share(splatHealth(actor)); }
+
 /** Splatter's Blood sheet with the oil rows it lacks, or null when nothing is missing (pure: node checks). */
 export function withOil(sheet) {
   const s = sheet && typeof sheet === "object" ? sheet : {};
@@ -83,7 +86,7 @@ export function install(api, systemId = globalThis.game?.system?.id) {
   const H = api?.health;
   if (systemId !== "invincible" || !H || H[WRAPPED]) return false;
   const answers = {
-    getPercent: (a) => share(splatHealth(a)),
+    getPercent: (a) => splatShare(a),
     getCurrent: (a) => splatHealth(a)?.current ?? null,
     getTotal: (a) => splatHealth(a)?.current ?? null,
     getMaximum: (a) => splatHealth(a)?.maximum ?? null

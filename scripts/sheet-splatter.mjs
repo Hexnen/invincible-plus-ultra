@@ -5,16 +5,19 @@
    own splat art (modules/splatter/bloodsplats/blood0..25.svg, used from Splatter's folder at run time as CSS masks: nothing of it is
    copied into this module) in Splatter's blood colour for that actor (pickColour: Splatter's own order, read from its settings and from
    theripper93's System Abstraction's public API; nothing of either module is changed). Without Splatter active, or with the table's
-   option off (GM, world: "sheetSplatter"), nothing at all.
+   option off (GM, world: "sheetSplatter"), nothing at all; and nothing on the screen of a player who turned off one of Splatter's own
+   client options, its blood splatter or its token blood (decision 7: «Tak, też znika»; live, as the option changes).
 
-   - Who bleeds: the bodies Splatter bleeds on the map (scripts/gore/splatter.mjs healthShare: not a challenge, not a vehicle); Health is
-     the system's derived.health, 0 = broken.
-   - State: SLOTS stains per sheet; at a Health share h the first shownSlots(h) show (the first one at the first wound, all of them when
-     broken) and each grows with the wound (sideAt), largest when broken.
+   - Who bleeds: what Splatter bleeds on the map (scripts/gore/splatter.mjs splatShare): the bodies by their Health, and a VEHICLE
+     leaks OIL by its hull Health (decisions 6 and 7: «Olej»), in the oil colour of Splatter's Blood sheet row for vehicles (the bridge's
+     OIL when that row or the sheet is off); not a challenge. Health is the system's derived.health, 0 = broken.
+   - State (decision 7, «Mocniejsza»: bigger and more stains on the frame and corners): SLOTS stains per sheet; at a Health share h
+     the first shownSlots(h) show (the first one at the first wound, all of them when broken) and each grows with the wound (sideAt),
+     largest when broken.
    - Where: never over anything the player reads. Each layout measures the sheet: every text, field, button, icon, picture, bar and every
      scrolling box (its content moves under a fixed stain), and the title bar, is INK; a stain goes only where none of its art's drops
-     (the art's alpha, read once per splat) lands on ink, at least INSIDE of them inside the window (the rest runs off its edge), at one of its seeded spots (four in five on the
-     window's comic frame round the page and the page's empty border), so a sheet keeps its stains over re-renders and the spot does not
+     (the art's alpha, read once per splat) lands on ink, at least INSIDE of them inside the window (the rest runs off its edge), at one of its seeded spots (nearly nine in ten on the
+     window's comic frame round the page and the page's empty border, a third of them in its corners), so a sheet keeps its stains over re-renders and the spot does not
      depend on the Health. A spot that does not fit is skipped: a busy tab shows fewer or smaller stains, never a stain over text.
      Quarter turns and mirrors only (the tested shape is the shown one).
    - A drop of Health: the stains that appear land (a quick pop, wet and bright for a moment, then dry); when none appears, the newest one
@@ -23,22 +26,22 @@
 import { atPhase, setting } from "./sync-local.mjs";
 import { MOD } from "./util.mjs";
 import { reduced } from "./card-common.mjs";
-import { healthShare, RSA_ID } from "./gore/splatter.mjs";
+import { splatShare, RSA_ID, OIL, OIL_TYPES } from "./gore/splatter.mjs";
 import { rng } from "./gore/plan.mjs";
 
 export const KEY = "sheetSplatter";
 export const SPLATTER = "splatter";
 export const ART_COUNT = 26;                                     // splatter 7.1.2: bloodsplats/blood0.svg .. blood25.svg
-export const SLOTS = 8;
-export const SIZE = Object.freeze({ min: 90, max: 260, floor: 48 });   // px, the side of a stain's square (its art fills about a third)
+export const SLOTS = 12;
+export const SIZE = Object.freeze({ min: 130, max: 360, floor: 60 });   // px, the side of a stain's square (its art fills about a third)
 export const DEFAULT_COLOUR = Object.freeze({ rgb: "#a51414", a: 0.85 });   // Splatter's own default ("#a51414d8")
 const CELL = 6;            // px of the ink grid
 const SPOTS = 36;          // seeded spots tried per stain
 const artPath = (i) => `modules/${SPLATTER}/bloodsplats/blood${i}.svg`;
 
 const STR = {
-  en: { name: "Blood on sheets (Splatter)", hint: "With the Splatter module active, character sheets bleed as Health drops, in Splatter's blood colour. Never over text. Nothing without Splatter." },
-  pl: { name: "Krew na kartach (Splatter)", hint: "Gdy moduł Splatter jest aktywny, karty postaci krwawią, gdy spada Zdrowie, w kolorze krwi ze Splattera. Nigdy na tekście. Bez Splattera nic." }
+  en: { name: "Blood on sheets (Splatter)", hint: "With the Splatter module active, character sheets bleed as Health drops, in Splatter's blood colour; vehicle sheets leak oil. Never over text. Nothing without Splatter, or for a player who turned off Splatter's blood splatter or token blood." },
+  pl: { name: "Krew na kartach (Splatter)", hint: "Gdy moduł Splatter jest aktywny, karty postaci krwawią, gdy spada Zdrowie, w kolorze krwi ze Splattera; na kartach pojazdów zostają plamy oleju. Nigdy na tekście. Bez Splattera nic, także u gracza, który wyłączył w Splatterze rozbryzgi krwi lub krew na żetonie." }
 };
 const tr = (k) => STR[globalThis.game?.i18n?.lang === "pl" ? "pl" : "en"][k];
 
@@ -91,13 +94,17 @@ export function discMask(n = 24, r = 0.48) {
 }
 
 /** stain i of a sheet (seed = the actor's uuid): which art, its quarter turn and mirror, its size factor and its spots (fractions of the
-    window; four in five on its edges: the comic frame round the page and the page's empty border, where blood lands without covering
-    anything) */
+    window; nearly nine in ten on its edges, the comic frame round the page and the page's empty border, where blood lands without
+    covering anything, and a third of all in its corners) */
 export function slotPlan(seed, i) {
   const r = rng(`${MOD}.sheetSplatter:${seed}:${i}`);
   const plan = { art: Math.floor(r() * ART_COUNT) % ART_COUNT, turn: Math.floor(r() * 4) * 90, flip: r() < 0.5, f: 0.72 + r() * 0.28, spots: [] };
   for (let k = 0; k < SPOTS; k++) {
-    if (r() < 0.8) {
+    const t = r();
+    if (t < 0.32) {      // a corner: near both of its edges
+      const right = r() < 0.5, bottom = r() < 0.5, dx = 0.015 + r() * 0.11, dy = 0.015 + r() * 0.11;
+      plan.spots.push({ x: right ? 1 - dx : dx, y: bottom ? 1 - dy : dy });
+    } else if (t < 0.88) {
       const side = Math.floor(r() * 4) % 4, along = 0.04 + r() * 0.92, depth = r() * r() * 0.12;
       plan.spots.push(side === 0 ? { x: depth, y: along } : side === 1 ? { x: 1 - depth, y: along } : side === 2 ? { x: along, y: depth } : { x: along, y: 1 - depth });
     } else plan.spots.push({ x: 0.08 + r() * 0.84, y: 0.08 + r() * 0.84 });
@@ -159,13 +166,13 @@ export function placeAll(base, plans, masks) {
     const want = sideAt(0, plan.f), mask = masks[i] ?? discMask();
     let best = null;
     for (const spot of plan.spots) {
-      const x = spot.x * grid.w, y = spot.y * grid.h;
+      const x = Math.round(spot.x * grid.w), y = Math.round(spot.y * grid.h);      // whole px: the tested spot is the placed one
       for (let s = want; s >= SIZE.floor; s = Math.floor(s * 0.88)) {
         if (best && s <= best.score) break;
         const f = fits(grid, mask, x, y, s, plan.turn, plan.flip);
         /* a stain shows smaller while the wound is light, and its drops then sit elsewhere: it must fit at its smallest and middle size too */
         const small = Math.min(s, sideAt(1 - 1 / SLOTS, plan.f)), mid = Math.round((s + small) / 2);
-        if (holds(f) && holds(fits(grid, mask, x, y, small, plan.turn, plan.flip)) && holds(fits(grid, mask, x, y, mid, plan.turn, plan.flip))) { if (!best || s * f > best.score) best = { x: Math.round(x), y: Math.round(y), cap: s, score: s * f }; break; }
+        if (holds(f) && holds(fits(grid, mask, x, y, small, plan.turn, plan.flip)) && holds(fits(grid, mask, x, y, mid, plan.turn, plan.flip))) { if (!best || s * f > best.score) best = { x, y, cap: s, score: s * f }; break; }
       }
       if (best && best.score >= want * 0.9) break;
     }
@@ -178,8 +185,12 @@ export function placeAll(base, plans, masks) {
 
 const isSheet = (el) => !!el?.classList?.contains("invincible") && el.classList.contains("actor");
 const splatterOn = () => { try { return !!game.modules.get(SPLATTER)?.active; } catch { return false; } };
-export const enabled = () => splatterOn() && setting(KEY, true) !== false;
 const sGet = (k) => { try { return game.settings.get(SPLATTER, k); } catch { return undefined; } };
+/** Splatter's own client options (splatter 7.1.2 main.js, scope "client"): a player who turned off its blood splatter or its token
+    blood sees no sheet blood either (decision 7). `get(key)` reads one of Splatter's settings; unknown (undefined) counts as on. */
+export const CLIENT_OPTS = Object.freeze(["enableBloodsplatter", "enableTokenBlood"]);
+export const clientWants = (get) => CLIENT_OPTS.every((k) => get(k) !== false);
+export const enabled = () => splatterOn() && setting(KEY, true) !== false && clientWants(sGet);
 const photosensitive = () => { try { return game.settings.settings.has("core.photosensitiveMode") && !!game.settings.get("core", "photosensitiveMode"); } catch { return false; } };
 const route = (p) => { try { return foundry.utils.getRoute(p); } catch { return `/${p}`; } };
 
@@ -190,10 +201,14 @@ function creatureTypes(actor) {
   types = (Array.isArray(types) ? types : []).filter((t) => typeof t === "string" && t);
   return types.length ? types : [actor.type].filter(Boolean);
 }
+/** an actor that leaks oil (the bridge's OIL_TYPES: a vehicle) */
+export const leaksOil = (actor) => !!actor && OIL_TYPES.includes(actor.type);
+/** Splatter's colour for the actor; oil falls back to the bridge's OIL, not to Splatter's blood colour (its Blood sheet row, seeded with
+    OIL by the bridge, or the token's own colour still win: what the GM set there is what the map shows) */
 function colourOf(actor) {
   const tok = actor.token ?? actor.getActiveTokens?.(false, true)?.[0] ?? actor.prototypeToken;
   return pickColour({ flag: tok?.flags?.splatter?.bloodColor, useSheet: sGet("useBloodsheet") === true, sheet: sGet("BloodSheetData"),
-    types: creatureTypes(actor), base: sGet("bloodColor") });
+    types: creatureTypes(actor), base: leaksOil(actor) ? OIL : sGet("bloodColor") });
 }
 
 const MASK_N = 64;
@@ -271,7 +286,7 @@ function schedule(element, st, { drop = false, wait = 60 } = {}) {
 async function layout(element, st) {
   const gen = ++st.gen;
   const actor = st.app?.document;
-  const share = actor ? healthShare(actor) : null;
+  const share = actor ? splatShare(actor) : null;
   const n = enabled() && !element.classList.contains("minimized") ? shownSlots(share) : 0;
   const fresh = st.fresh;
   st.fresh = false;
@@ -303,6 +318,7 @@ async function layout(element, st) {
   layer.style.setProperty("--isp-blood-a", String(Math.max(0.35, Math.min(1, c.a))));
   layer.classList.toggle("isp-calm", reduced(element) || photosensitive());
   layer.classList.toggle("isp-broken", share === 0);
+  layer.classList.toggle("isp-oil", leaksOil(actor));
 
   const before = st.n;
   let landed = false;
@@ -381,7 +397,7 @@ function onRender(app, element) {
   try {
     if (!isSheet(element)) return;
     const st = stateOf(app, element);
-    const share = app.document ? healthShare(app.document) : null;
+    const share = app.document ? splatShare(app.document) : null;
     const drop = typeof st.share === "number" && typeof share === "number" && share < st.share;
     st.share = share;
     if (!enabled() && !st.els.length) return;
@@ -392,7 +408,7 @@ function onRender(app, element) {
   } catch (err) { console.warn(`${MOD} | sheet blood`, err); }
 }
 
-/** every open actor sheet again (the table's option or one of Splatter's colours changed) */
+/** every open actor sheet again (the table's option, one of Splatter's colours or one of its client options changed) */
 function refreshAll() {
   try {
     for (const app of foundry.applications.instances.values()) {
@@ -429,4 +445,6 @@ export function start(phases = {}) {
   const onSetting = (s) => { if (String(s?.key ?? "").startsWith(`${SPLATTER}.`)) refreshAll(); };
   Hooks.on("updateSetting", onSetting);
   Hooks.on("createSetting", onSetting);
+  /* Splatter's client options are not Setting documents: Foundry calls clientSettingChanged (key, value) for them */
+  Hooks.on("clientSettingChanged", (key) => { if (String(key ?? "").startsWith(`${SPLATTER}.`)) refreshAll(); });
 }

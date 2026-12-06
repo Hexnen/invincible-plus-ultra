@@ -91,5 +91,56 @@ ok(!/bloodsplats\/blood\d/.test(src) || /modules\/\$\{SPLATTER\}\/bloodsplats/.t
 ok(/scope: "world"/.test(src) && /default: true/.test(src), "a world option, on by default");
 ok(!existsSync(here("assets/bloodsplats")) && !readdirSync(here("assets")).some((f) => /bloodsplat|^blood\d+\.svg$/.test(f)), "no Splatter art copied into this module");
 
+/* ---- decision 7 (the owner, 2026-12-06): stronger, Splatter's client opt-outs, oil on vehicles ---- */
+/* «Mocniejsza»: more and bigger stains, on the frame and in the corners, never on text */
+ok(S.SLOTS >= 12 && S.SIZE.max >= 340 && S.SIZE.min >= 120 && S.SIZE.floor >= 56, "stronger: at least 12 stains (was 8), sides 120-340 px (was 90-260)");
+{
+  let corner = 0, edge = 0, all = 0;
+  for (let k = 0; k < 40; k++) for (const sp of S.slotPlan(`Actor.c${k}`, k % S.SLOTS).spots) {
+    all++;
+    const ex = Math.min(sp.x, 1 - sp.x) <= 0.13, ey = Math.min(sp.y, 1 - sp.y) <= 0.13;
+    if (ex && ey) corner++;
+    if (ex || ey) edge++;
+  }
+  ok(corner / all >= 0.3 && edge / all >= 0.85, `spots on the frame (${(edge / all).toFixed(2)}) and in its corners (${(corner / all).toFixed(2)})`);
+  /* a sheet whose page fills the window but for a comic frame: the stains find the frame and its corners, bigger than before, none on ink */
+  const W = 820, H = 720, rects = [{ x: 46, y: 52, w: 728, h: 622 }];
+  const plans = Array.from({ length: S.SLOTS }, (_, i) => S.slotPlan(`Actor.frame${i}`, i));
+  const masks = plans.map(() => S.discMask(24, 0.3));
+  const grid = S.inkGrid(W, H, rects);
+  const placed = S.placeAll(grid, plans, masks);
+  const got = placed.filter(Boolean);
+  ok(got.length >= S.SLOTS * 0.6, `most stains fit on the frame (${got.length} of ${S.SLOTS})`);
+  ok(got.some((p) => Math.min(p.x, W - p.x) < 120 && Math.min(p.y, H - p.y) < 120), "at least one stain sits in a corner");
+  const pts = placed.flatMap((p, i) => (p ? S.stainPoints(masks[i], p.x, p.y, p.cap, plans[i].turn, plans[i].flip) : []));
+  ok(pts.every(([x, y]) => !rects.some((r) => x >= r.x - 4 && x <= r.x + r.w + 4 && y >= r.y - 4 && y <= r.y + r.h + 4)), "bigger stains still never land on ink");
+}
+/* «Tak, też znika»: Splatter's client options */
+ok(JSON.stringify(S.CLIENT_OPTS) === JSON.stringify(["enableBloodsplatter", "enableTokenBlood"]), "the client options are Splatter's enableBloodsplatter and enableTokenBlood");
+const opts = (o) => (k) => o[k];
+ok(S.clientWants(opts({ enableBloodsplatter: true, enableTokenBlood: true })) && S.clientWants(opts({})), "both on (or unknown): sheet blood");
+ok(!S.clientWants(opts({ enableBloodsplatter: false, enableTokenBlood: true })) && !S.clientWants(opts({ enableBloodsplatter: true, enableTokenBlood: false })), "either one off: no sheet blood on that screen");
+const splatterMain = here("../splatter/scripts/main.js");
+if (existsSync(splatterMain)) {
+  const sm = readFileSync(splatterMain, "utf8");
+  ok(S.CLIENT_OPTS.every((k) => new RegExp(`register\\("splatter", "${k}", \\{[^}]*scope: "client"`, "s").test(sm)), "Splatter registers both as client settings");
+}
+const src7 = rd("sheet-splatter.mjs");
+ok(/export const enabled = \(\) => [^\n]*clientWants\(sGet\)/.test(src7), "enabled() asks Splatter's client options");
+ok(/Hooks\.on\("clientSettingChanged", \(key\) => \{ if \(String\(key \?\? ""\)\.startsWith\(`\$\{SPLATTER\}\.`\)\) refreshAll\(\); \}\)/.test(src7), "a change of a Splatter client option re-lays every open sheet at once (clientSettingChanged)");
+/* «Olej»: vehicles leak oil by their hull Health, with the bridge's own exports */
+const G = await import("../gore/splatter.mjs");
+const act = (type, value, max) => ({ type, system: { derived: { health: { value, max } } } });
+ok(S.leaksOil(act("vehicle", 1, 2)) && !S.leaksOil(act("superhero", 1, 2)) && !S.leaksOil(act("challenge", 1, 2)) && !S.leaksOil(null), "a vehicle leaks oil (the bridge's OIL_TYPES), nothing else does");
+ok(G.splatShare(act("vehicle", 3, 6)) === 0.5 && G.healthShare(act("vehicle", 3, 6)) === null, "the sheet follows the hull (splatShare); healthShare stays people-only");
+ok(G.splatShare(act("superhero", 1, 4)) === 0.25 && G.splatShare(act("challenge", 1, 4)) === null, "a body by its Health, a challenge never");
+ok(S.pickColour({ useSheet: true, sheet: { humanoid: "#a51414d8" }, types: ["vehicle"], base: G.OIL }).rgb === G.OIL.slice(0, 7), "no vehicle row in the Blood sheet: the bridge's OIL");
+ok(S.pickColour({ useSheet: true, sheet: G.withOil({}), types: ["vehicle"], base: G.OIL }).rgb === G.OIL.slice(0, 7), "the seeded vehicle row: OIL");
+ok(/import \{[^}]*\bsplatShare\b[^}]*\bOIL\b[^}]*\bOIL_TYPES\b[^}]*\} from "\.\/gore\/splatter\.mjs"/.test(src7) && !/#1c1b26/i.test(src7), "oil colour, types and share come from the bridge (no copy)");
+ok(/base: leaksOil\(actor\) \? OIL : sGet\("bloodColor"\)/.test(src7) && /toggle\("isp-oil", leaksOil\(actor\)\)/.test(src7), "an oil sheet falls back to OIL and is marked .isp-oil");
+ok(!/healthShare/.test(src7), "the sheet no longer uses the people-only healthShare");
+ok(/\.isp-splats\.isp-oil > \.isp-splat > b/.test(css), "sheet-plus.css: the oil look");
+ok(/getPercent: \(a\) => splatShare\(a\)/.test(rd("gore/splatter.mjs")), "the bridge's RSA percent and the sheet share one splatShare");
+
 console.log(`sweep sheet-splatter: ${n} checks, ${bad} failed`);
 process.exit(bad ? 1 : 0);

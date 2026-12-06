@@ -702,6 +702,14 @@
 .invincible.sheet.actor > .isp-splats > .isp-splat.isp-gone { opacity: 0; transition-duration: 1.4s; }
 /* broken (Health 0): the blood darkens */
 .invincible.sheet.actor > .isp-splats.isp-broken > .isp-splat > b { --isp-dry: brightness(.78) saturate(1.15); }
+/* a vehicle leaks oil (the script sets .isp-oil; colour: Splatter's Blood sheet row for vehicles, else the bridge's OIL): near-black, with
+   a cold blue-violet sheen instead of the blood's dark halftone, so it reads as oil, not as old blood */
+.invincible.sheet.actor > .isp-splats.isp-oil > .isp-splat > b {
+  background-image: radial-gradient(circle at 32% 28%, rgba(150, 140, 210, .38), transparent 38%),
+                    radial-gradient(rgba(170, 160, 230, .16) 28%, transparent 31%);
+  background-size: 100% 100%, 5px 5px;
+}
+.invincible.sheet.actor > .isp-splats.isp-oil.isp-broken > .isp-splat > b { --isp-dry: brightness(.9) saturate(1.1); }
 
 /* a fresh stain lands: thrown at the page (a quick pop), wet and bright for a moment, then it dries */
 @keyframes isp-splat-land {
