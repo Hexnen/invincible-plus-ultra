@@ -685,15 +685,11 @@
   mask-mode: alpha;
 }
 .invincible.sheet.actor.minimized > .isp-splats { display: none; }
-/* a stain: the <i> places it (size, quarter turn, mirror, the landing pop) and outlines it like inked art (a pale rim then a dark one, so
-   it reads on the white page and on the dark comic frame alike); its <b> is the blood itself (Splatter's splat as a mask) */
+/* a stain: the <i> places it (size, quarter turn, mirror, the landing pop); its <b> is the blood itself (Splatter's splat as a mask). No
+   outline at all, pale or dark (the owner, 2026-12-06: «Pozbądź się obrysy jasnego z krwi»): plain blood, as Splatter paints it */
 .invincible.sheet.actor > .isp-splats > .isp-splat {
   position: absolute;
   opacity: var(--isp-blood-a, .85);
-  /* a solid pale keyline (four 1 px offsets, then a soft one) and a dark one: the edge reads on the blue comic frame (decision 8) */
-  filter: drop-shadow(1px 0 0 var(--isp-key)) drop-shadow(-1px 0 0 var(--isp-key)) drop-shadow(0 1px 0 var(--isp-key))
-          drop-shadow(0 -1px 0 var(--isp-key)) drop-shadow(0 0 1px var(--isp-key)) drop-shadow(1px 1.5px 0 rgba(20, 0, 0, .7));
-  --isp-key: rgba(255, 250, 235, .95);
   transition: opacity .7s ease, width .5s ease, height .5s ease, left .5s ease, top .5s ease;
 }
 .invincible.sheet.actor > .isp-splats > .isp-splat > b {

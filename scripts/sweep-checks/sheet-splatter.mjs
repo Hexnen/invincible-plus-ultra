@@ -176,7 +176,14 @@ ok(S.SLOTS >= 12 && S.SIZE.max >= 340 && S.SIZE.min >= 120 && S.SIZE.floor >= 56
 const src8 = rd("sheet-splatter.mjs");
 ok(/cutLayer\(layer, cutMask\(w, h, rects\)\)/.test(src8) && /const grid = inkGrid\(w, h, rects\)/.test(src8), "the layout cuts the layer out round the same ink boxes it places by");
 ok(/mask-repeat: no-repeat/.test(css) && /mask-position: 0 0/.test(css), "sheet-plus.css: the cut-out is drawn once, from the window's corner");
-ok(/drop-shadow\(1px 0 0 var\(--isp-key\)\)[^;]*drop-shadow\(-1px 0 0 var\(--isp-key\)\)[^;]*drop-shadow\(0 1px 0 var\(--isp-key\)\)[^;]*drop-shadow\(0 -1px 0 var\(--isp-key\)\)/s.test(css), "sheet-plus.css: a solid pale keyline round each stain (contrast on the blue frame)");
+/* «Pozbądź się obrysy jasnego z krwi» (the owner, 2026-12-06): no pale keyline round a stain, for blood or oil (no outline at all) */
+{
+  const splatRules = [...css.matchAll(/([^{}]*\.isp-splats?[^{}]*)\{([^{}]*)\}/g)].filter(([, sel]) => !/@keyframes/.test(sel));
+  ok(splatRules.length >= 4, `sheet-plus.css: the stain rules are found (${splatRules.length})`);
+  ok(!/--isp-key/.test(css), "sheet-plus.css: the pale keyline colour (--isp-key) is gone");
+  ok(splatRules.every(([, , body]) => !/drop-shadow|outline|-webkit-text-stroke/.test(body)), "sheet-plus.css: no stain, blood or oil, has a drop-shadow or outline (no pale rim, no outline at all)");
+  ok(!/rgba?\(\s*2[4-5]\d\s*,\s*2[3-5]\d\s*,\s*2[0-5]\d/.test(splatRules.map(([, , b]) => b).join("\n")), "sheet-plus.css: no near-white colour in any stain rule");
+}
 /* «Tak, też znika»: Splatter's client options */
 ok(JSON.stringify(S.CLIENT_OPTS) === JSON.stringify(["enableBloodsplatter", "enableTokenBlood"]), "the client options are Splatter's enableBloodsplatter and enableTokenBlood");
 const opts = (o) => (k) => o[k];
