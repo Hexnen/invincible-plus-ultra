@@ -253,6 +253,25 @@ function inkRects(win) {
   for (let n = walker.nextNode(); n; n = walker.nextNode()) { range.selectNodeContents(n); add(range.getBoundingClientRect()); }
   for (const el of win.querySelectorAll(CONTROLS)) if (!el.closest(FREE)) add(el.getBoundingClientRect());
   const view = doc.defaultView;
+  /* text drawn by CSS (::before / ::after content: the vehicle sheet's empty weapons tab says "No weapons mounted..." that way): no text
+     node to walk, so its box is estimated: a static block sits at the start (before) / after the last child (after) of its element's
+     content box; any other kind counts the whole element */
+  const px = (v) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0);
+  for (const el of win.querySelectorAll("*")) {
+    if (el.closest(FREE)) continue;
+    for (const which of ["::before", "::after"]) {
+      const cs = view.getComputedStyle(el, which);
+      const text = /"([^"]*)"/.exec(cs.content)?.[1] ?? "";      // a quoted string ("none" / "normal": no pseudo; icon glyphs: no letters)
+      if (!/[\p{L}\p{N}]/u.test(text) || cs.display === "none") continue;
+      const r = el.getBoundingClientRect(), es = view.getComputedStyle(el);
+      const w = px(cs.width), h = px(cs.height);
+      if (cs.position !== "static" || !/^(block|flex|grid|flow-root|list-item|table)$/.test(cs.display) || !w || !h) { add(r); continue; }
+      const left = r.left + el.clientLeft + px(es.paddingLeft) + px(cs.marginLeft);
+      const last = which === "::after" ? el.lastElementChild : null;
+      const top = (last ? last.getBoundingClientRect().bottom : r.top + el.clientTop + px(es.paddingTop)) + px(cs.marginTop);
+      add({ left, top, width: w, height: h });
+    }
+  }
   for (const el of win.querySelectorAll(SCROLLERS)) {
     if (el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1) continue;
     if (el.closest(FREE)) continue;
