@@ -17,6 +17,9 @@
    - Where (decision 8, «Na kartę», and decision 10, «Zezwól na wchodzenie krwi pod tekst»): anywhere on the window, the comic frame and the
      card alike, UNDER the text: the whole layer is blended onto the sheet with multiply (mix-blend-mode), so it tints the paper, the panels
      and the frame's art, and every dark letter, line and field stays as dark as it was, drawn on top of the blood; it never takes a click.
+     On the blue comic frame (the window's own background) multiplied blood would read as a dark stain, so a twin of every stain lies
+     UNDER everything in the window (the paper, the panels, the text) in underColour, which the multiply above turns back into the
+     blood's own colour: red on the frame, the paper as before.
      One stain per cell of a GRID.cols x GRID.rows grid over the window (so the twelve spread over it, corners and frame included), in a
      seeded order and at a seeded place in its cell (fractions of the window: they follow a resized window by CSS alone, and stay put over
      re-renders and while they grow). Quarter turns and mirrors only.
@@ -130,6 +133,24 @@ export function inkSafeAlpha(rgb, a) {
   return lo;
 }
 
+/** how strongly a stain is laid on the comic frame (the window's own background art, where no paper lies): its under-copy's opacity */
+export const FRAME_ALPHA = 0.9;
+/** the colour of a stain's under-copy, laid on the frame UNDER everything (the paper, the panels, the text): the multiplied layer above
+    still multiplies the frame by m = 1 - t * (1 - c) per channel (c the blood's colour, t its strength), so the under-copy is drawn as
+    c / m: blood on the blue frame then comes out as the blood's own colour (red), not as the multiplied dark stain */
+export function underColour(rgb, t) {
+  const c = channels(rgb);
+  if (!c) return rgb;
+  const k = Math.max(0, Math.min(1, Number(t) || 0));
+  return `#${c.map((v) => { const m = 1 - k * (1 - v / 255); return Math.round(m > 0 ? Math.min(255, v / m) : 0).toString(16).padStart(2, "0"); }).join("")}`;
+}
+/** the frame under a stain (rgb 0..255): the under-copy (colour underColour(rgb, t), opacity u) over the frame, then multiplied by the layer */
+export function overFrame(frame, rgb, t, u = FRAME_ALPHA) {
+  const c = channels(rgb), uc = channels(underColour(rgb, t));
+  if (!c || !uc) return frame;
+  return frame.map((f, i) => (f * (1 - u) + uc[i] * u) * (1 - t * (1 - c[i] / 255)));
+}
+
 /* ---------------------------------------------------------------- Foundry */
 
 const isSheet = (el) => !!el?.classList?.contains("invincible") && el.classList.contains("actor");
@@ -167,7 +188,7 @@ function stateOf(app, element) {
   SHEET_OF.set(app, element);
   let st = STATE.get(element);
   if (!st) {
-    st = { share: null, n: 0, seed: null, plans: null, layer: null, els: [], fresh: false, timer: 0, app };
+    st = { share: null, n: 0, seed: null, plans: null, layers: null, els: [], fresh: false, timer: 0, app };
     STATE.set(element, st);
   }
   st.app = app;
@@ -194,65 +215,85 @@ function layout(element, st) {
     st.plans = sheetPlans(st.seed);
   }
 
-  /* the layer covers the whole window, blended onto it (multiply: under every dark letter), under nothing a player clicks
-     (pointer-events: none); hidden while the window is minimized (CSS) */
-  if (!st.layer?.isConnected) {
-    st.layer = element.ownerDocument.createElement("div");
-    st.layer.className = "isp-splats";
-    st.layer.setAttribute("aria-hidden", "true");
+  /* two layers over the whole window, the same stains in both, never taking a click (pointer-events: none), hidden while the window is
+     minimized (CSS): the TOP one is blended onto the window (multiply: under every dark letter; it stains the paper, the panels and the
+     frame's art); the UNDER one (.isp-under) lies under everything in the window, the paper and the panels included, on the comic frame
+     only (the window's own background), in the colour that the multiply above turns back into the blood's own: so blood on the blue
+     frame reads as blood (red), not as a dark stain, and the paper is exactly as before (its readable cap) */
+  if (!st.layers?.every((l) => l.isConnected)) {
+    for (const l of st.layers ?? []) l.remove();
+    st.layers = ["isp-splats", "isp-splats isp-under"].map((cls) => {
+      const l = element.ownerDocument.createElement("div");
+      l.className = cls;
+      l.setAttribute("aria-hidden", "true");
+      return l;
+    });
     st.els = [];
-    element.append(st.layer);
+    element.append(...st.layers);
   }
-  const layer = st.layer, oil = leaksOil(actor), broken = share === 0;
+  const [layer, under] = st.layers, oil = leaksOil(actor), broken = share === 0;
   const c = colourOf(actor), rgb = broken ? darken(c.rgb, oil ? BROKEN_DARK.oil : BROKEN_DARK.blood) : c.rgb;
+  const t = inkSafeAlpha(rgb, Math.max(0.35, Math.min(1, c.a)));
   layer.style.setProperty("--isp-blood", rgb);
-  layer.style.setProperty("--isp-blood-a", inkSafeAlpha(rgb, Math.max(0.35, Math.min(1, c.a))).toFixed(3));
-  layer.classList.toggle("isp-calm", reduced(element) || photosensitive());
-  layer.classList.toggle("isp-broken", broken);
-  layer.classList.toggle("isp-oil", oil);
+  layer.style.setProperty("--isp-blood-a", t.toFixed(3));
+  under.style.setProperty("--isp-blood", underColour(rgb, t));
+  under.style.setProperty("--isp-blood-a", String(FRAME_ALPHA));
+  for (const l of st.layers) {
+    l.classList.toggle("isp-calm", reduced(element) || photosensitive());
+    l.classList.toggle("isp-broken", broken);
+    l.classList.toggle("isp-oil", oil);
+  }
 
   const before = st.n;
   let landed = false;
   for (let i = 0; i < SLOTS; i++) {
     const plan = st.plans[i];
-    let el = st.els[i];
+    let pair = st.els[i];      // [its <i> in the top layer, its twin in the under layer]
     const show = i < n;
-    if (!el) {
+    if (!pair) {
       if (!show) continue;
-      el = st.els[i] = element.ownerDocument.createElement("i");
-      el.className = "isp-splat isp-gone";
-      el.style.setProperty("--isp-art", `url("${route(artPath(plan.art))}")`);
-      el.append(element.ownerDocument.createElement("b"));      // the blood itself (the <i> places it)
-      if (plan.flip) el.classList.add("isp-flip");
-      el.style.rotate = `${plan.turn}deg`;
-      layer.append(el);
+      pair = st.els[i] = st.layers.map((l) => {
+        const el = element.ownerDocument.createElement("i");
+        el.className = "isp-splat isp-gone";
+        el.style.setProperty("--isp-art", `url("${route(artPath(plan.art))}")`);
+        el.append(element.ownerDocument.createElement("b"));      // the blood itself (the <i> places it)
+        if (plan.flip) el.classList.add("isp-flip");
+        el.style.rotate = `${plan.turn}deg`;
+        l.append(el);
+        return el;
+      });
     }
-    if (show) {
-      const box = stainBox(plan, share);
-      el.style.left = box.left;
-      el.style.top = box.top;
-      el.style.width = el.style.height = `${box.side}px`;
-      if (fresh && i >= before) { land(el); landed = true; }
+    for (const el of pair) {
+      if (show) {
+        const box = stainBox(plan, share);
+        el.style.left = box.left;
+        el.style.top = box.top;
+        el.style.width = el.style.height = `${box.side}px`;
+      }
+      el.classList.toggle("isp-gone", !show);
     }
-    el.classList.toggle("isp-gone", !show);
+    if (show && fresh && i >= before) { land(pair); landed = true; }
   }
   if (fresh && !landed) {
-    const last = st.els.slice(0, n).reverse().find((el) => el && !el.classList.contains("isp-gone"));
+    const last = st.els.slice(0, n).reverse().find((p) => p && !p[0].classList.contains("isp-gone"));
     if (last) land(last);
   }
   st.n = n;
 }
 
-function land(el) {
-  el.classList.remove("isp-fresh");
-  void el.offsetWidth;      // restart the landing
-  el.classList.add("isp-fresh");
-  clearTimeout(el._ispFresh);
-  el._ispFresh = setTimeout(() => el.classList.remove("isp-fresh"), 1600);
+/** a stain lands (both its copies, together) */
+function land(pair) {
+  for (const el of pair) el.classList.remove("isp-fresh");
+  void pair[0].offsetWidth;      // restart the landing
+  for (const el of pair) {
+    el.classList.add("isp-fresh");
+    clearTimeout(el._ispFresh);
+    el._ispFresh = setTimeout(() => el.classList.remove("isp-fresh"), 1600);
+  }
 }
 
 function clear(st) {
-  for (const el of st.els) el?.classList.add("isp-gone");
+  for (const pair of st.els) for (const el of pair ?? []) el.classList.add("isp-gone");
 }
 
 function onRender(app, element) {

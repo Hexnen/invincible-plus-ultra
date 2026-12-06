@@ -144,5 +144,25 @@ ok(!/healthShare/.test(src7), "the sheet no longer uses the people-only healthSh
 ok(/\.isp-splats\.isp-oil > \.isp-splat > b/.test(css), "sheet-plus.css: the oil look");
 ok(/getPercent: \(a\) => splatShare\(a\)/.test(rd("gore/splatter.mjs")), "the bridge's RSA percent and the sheet share one splatShare");
 
+/* ---- blood reads RED on the blue comic frame (2026-12-06): a twin of every stain lies under everything, over the window's background ---- */
+{
+  const BLUE = [52, 101, 163], CYAN = [0, 150, 203];     // the frame's blues (--isp-blue, --isp-cyan)
+  const redness = ([r, g, b]) => r - Math.max(g, b);
+  for (const rgb of ["#a51414", S.darken("#a51414", S.BROKEN_DARK.blood)]) {
+    const t = S.inkSafeAlpha(rgb, 0.85), c = [1, 3, 5].map((k) => parseInt(rgb.slice(k, k + 2), 16));
+    for (const fr of [BLUE, CYAN]) {
+      const before = S.overFrame(fr, rgb, t, 0), after = S.overFrame(fr, rgb, t);
+      ok(redness(before) < 20 && redness(after) > 0.6 * redness(c), `${rgb} on the frame ${fr}: was ${before.map(Math.round)} (dark), now ${after.map(Math.round)} (red)`);
+    }
+    ok(S.overFrame(BLUE, rgb, t, 1).every((v, i) => Math.abs(v - c[i]) <= 1.5), `${rgb}: a fully laid under-copy comes out as the blood's own colour`);
+  }
+  const oil = G.OIL.slice(0, 7), to = S.inkSafeAlpha(oil, 0.85);
+  ok(Math.max(...S.overFrame(BLUE, oil, to)) < 60, `oil stays dark oil on the frame (${S.overFrame(BLUE, oil, to).map(Math.round)})`);
+  ok(S.underColour("#000000", 1) === "#000000" && S.underColour("nonsense", 0.5) === "nonsense" && S.underColour("#a51414", 0) === "#a51414", "underColour: black, unreadable and strength 0 are safe");
+  const underRule = /\.invincible\.sheet\.actor > \.isp-splats\.isp-under \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  ok(/z-index: -2/.test(underRule) && /mix-blend-mode: normal/.test(underRule), "sheet-plus.css: the twin layer lies under the paper (bg-white is -1) and is not multiplied");
+  ok(/"isp-splats isp-under"/.test(src7) && /underColour\(rgb, t\)/.test(src7) && /FRAME_ALPHA/.test(src7), "the layout builds the twin layer in underColour");
+}
+
 console.log(`sweep sheet-splatter: ${n} checks, ${bad} failed`);
 process.exit(bad ? 1 : 0);

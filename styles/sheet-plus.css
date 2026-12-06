@@ -682,6 +682,13 @@
   z-index: 30;
   mix-blend-mode: multiply;
 }
+/* its twin under everything (the script's .isp-under: the same stains, in a colour the multiply above turns back into the blood's own):
+   behind the paper (the system's div.bg-white sits at z-index -1), the panels and every letter, over the window's own background, so on
+   the blue comic frame the blood reads red instead of as a dark multiplied stain; the paper hides it, so the paper is as before */
+.invincible.sheet.actor > .isp-splats.isp-under {
+  z-index: -2;
+  mix-blend-mode: normal;
+}
 .invincible.sheet.actor.minimized > .isp-splats { display: none; }
 /* a stain: the <i> places it (spot, size, quarter turn, mirror, the landing pop); its <b> is the blood itself (Splatter's splat as a mask). No
    outline at all, pale or dark (the owner, 2026-12-06: «Pozbądź się obrysy jasnego z krwi»): plain blood, as Splatter paints it */
