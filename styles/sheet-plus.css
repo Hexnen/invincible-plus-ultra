@@ -468,6 +468,9 @@
   & [data-effect-type="temporary"] + ol.effect-list:not(:has(> li))::after { content: "No timed effects. New Effect adds one that lasts 1 round."; }
   & [data-effect-type="passive"] + ol.effect-list:not(:has(> li))::after { content: "No passive effects. These are always on."; }
   & [data-effect-type="inactive"] + ol.effect-list:not(:has(> li))::after { content: "Nothing switched off."; }
+  /* drag an effect between groups (scripts/effects-tab.mjs): the group under the pointer */
+  & .effects-list > .effects-header.isp-fx-target { background: var(--isp-yellow); color: var(--isp-ink); }
+  & .effects-header.isp-fx-target + ol.effect-list { outline: 3px dashed var(--isp-blue); outline-offset: 2px; }
 }
 
 /* ---------- portrait: it is click-to-edit ---------- */

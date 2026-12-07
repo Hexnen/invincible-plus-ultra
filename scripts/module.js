@@ -12,6 +12,7 @@ import { loadAreas } from "./loader.mjs";      // cleanup C6 (IPU-18): the areas
 import { reduced, stuntEsc, stuntTip, openablePortrait } from "./card-common.mjs";      // cleanup C7 (IPU-25): the helpers the chat-card parts share
 import { installDamageCard, installDamageUndo } from "./damage-undo.mjs";      // cleanup C7 (IPU-25): the "Damage taken" card and the undo ledger
 import { installInlineStunts } from "./stunts-inline.mjs";      // cleanup C7 (IPU-25): the stunt picker on the card
+import { installEffectsTab } from "./effects-tab.mjs";      // the Effects tab: "New Effect" in Temporary makes a timed effect, drag between groups
 
 const T0 = performance.now(); // shared clock: looping animations keep their phase when the system re-renders the whole sheet
 const LAST = new Map();       // `${uuid}:${kind}` -> last fill (0-100), so bars animate between values
@@ -556,6 +557,10 @@ installDamageUndo();
 
 /* ---------- STUNTS ON THE CARD and the DOUBLE badge: scripts/stunts-inline.mjs (cleanup C7, IPU-25); registered here, in their old order ---------- */
 installInlineStunts();
+
+
+/* ---------- THE EFFECTS TAB: scripts/effects-tab.mjs (the owner, 2026-12-07): the v14 duration of "New Effect", drag an effect between groups ---------- */
+installEffectsTab();
 
 
 /* =====================================================================================================================
