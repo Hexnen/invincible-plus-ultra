@@ -152,28 +152,36 @@
    ===================================================================== */
 .invincible.sheet.item.application nav {
   display: flex;
-  flex-wrap: wrap;          /* the longer Polish labels (a power's five tabs) take a second row instead of a scrollbar */
+  flex-wrap: nowrap;        /* one row: chips hug their words, and a row too long for the window scrolls sideways instead of wrapping */
   align-items: flex-end;
   justify-content: flex-start;
   gap: 8px 6px;
   flex: 0 0 auto;
-  margin: 14px 2px 0;
-  padding: 0;
+  /* the strip is a scroll box only for real overflow (an embedded power's five Polish tabs in a narrow window). Another module's global
+     rule (LockView: `.sheet-tabs { overflow-x: auto; min-height: 36px; padding: 0 1rem }`) made it one before, and the skewed chips,
+     their hard shadows, the hover lift and the 5 px focus ring poked past its edges, so scrollbars showed although every tab fitted.
+     6 px of padding holds all of that inside the box; the negative margins give the space back, so the chips sit where they always did
+     (14 px below the header, 2 px in from the sides). */
+  margin: 8px -4px -6px;
+  padding: 6px;
+  min-height: 0;
   border: 0;
-  /* another module's global rule (LockView: `.sheet-tabs { overflow-x: auto }`) made this strip a scroll box: the skewed chips poke
-     2-3 px past its edges, so both scrollbars showed even when every tab fitted */
-  overflow: visible;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--isp-blue) transparent;
 }
 .invincible.sheet.item.application nav a {
-  flex: 1 1 auto;
+  flex: 0 0 auto;           /* a chip is as wide as its word (it used to stretch: "Opis" sat in a 103 px chip) */
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
+  min-height: 28px;
   margin: 0;
-  padding: 0 8px;
+  padding: 1px 5px 0;
   font: 400 14px/1 Titles, Comic, sans-serif;   /* a tab is a label: Titles caps, like the dock's and the windows' (styles/kit.css) */
-  letter-spacing: .05em;
+  letter-spacing: .02em;
   text-transform: uppercase;
   white-space: nowrap;
   text-decoration: none;
