@@ -132,7 +132,8 @@ ok(/uiAbout: "[^"]+"/.test(srcAll) && (srcAll.match(/uiCue: "[^"]+"/g) ?? []).le
 
 /* ---- soft integration, the table's option ---- */
 const src = rd("sheet-sounds.mjs");
-ok(!/^\s*import[^;]*tabletop-audio-soundpads/m.test(src), "no static import of SoundPads");
+ok(!/^\s*import[^;]*(tabletop-audio-soundpads|moinens-soundpad)/m.test(src), "no static import of SoundPad (either id)");
+ok(/const TAS = "moinens-soundpad", TAS_OLD = "tabletop-audio-soundpads"/.test(src) && /cur\?\.active && !old\?\.active \? cur : old/.test(src), "SoundPad found by its new id first, the old id as fallback (both active: the old one, the new one is passive)");
 ok(/scope: "world", config: false, type: Boolean, default: true/.test(src), "the option is the table's (world, in the table window), on by default");
 const D = await import("../table/defs.mjs");
 ok(D.ROWS.some((r) => r.key === S.KEY && r.own), "the table window has its row");

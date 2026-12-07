@@ -1,7 +1,7 @@
 /* SHEET SOUNDS, part of Invincible - Plus Ultra (the owner, 2026-12-07): short interface sounds on EVERY sheet of the Invincible system
    (the actor sheets: superhero, npc, minions, challenge, vehicle; the item sheet of every item type), heard ONLY by the user who acted. Started from scripts/module.js by the loader (scripts/loader.mjs), like every area.
 
-   This is the INVINCIBLE INTEGRATION of SoundPads' interface-sound API (tabletop-audio-soundpads, api.ui v2: system-agnostic cues + play +
+   This is the INVINCIBLE INTEGRATION of SoundPads' interface-sound API (moinens-soundpad, before 1.0.0 tabletop-audio-soundpads; api.ui v2: system-agnostic cues + play +
    AREAS; another system's module brings its own cue set the same way). This file owns only the Invincible preset (which file for which
    action) and what a press on a sheet means; loading, measuring the leading silence, gain, the Interface channel, the rate limit AND the
    listening are SoundPads': its ONE click dispatcher (ui-press.mjs: one capture listener for the whole document, for every module) asks
@@ -46,7 +46,9 @@ import { settings, atPhase } from "./sync-local.mjs";
 import { MOD } from "./util.mjs";
 
 export const KEY = "sheetSounds";
-const TAS = "tabletop-audio-soundpads";
+/* SoundPad's id since its 1.0.0 rename, and the old id (used while only the old module is active; with both active the new one stays
+   passive). The hook tabletopAudioUiReady has the same name under both. */
+const TAS = "moinens-soundpad", TAS_OLD = "tabletop-audio-soundpads";
 const DROP_MS = 4000;
 const DELETE_MS = 15000;
 
@@ -139,7 +141,8 @@ const keyOf = (sheet) => { try { return ownerKey(foundry.applications.instances.
 
 /** SoundPads' api.ui with areas, or null (not installed / not active / an older SoundPads: api.ui v < 2). */
 function uiApi() {
-  const mod = game.modules.get(TAS);
+  const cur = game.modules.get(TAS), old = game.modules.get(TAS_OLD);
+  const mod = cur?.active && !old?.active ? cur : old;
   return mod?.active && mod.api?.ui?.v >= 2 ? mod.api.ui : null;
 }
 /** The sheets' area: what a press means is classify's; any press (the right button too: the context menu's Delete) marks the sheet's
