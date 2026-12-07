@@ -44,17 +44,28 @@ ok(groupAt(ctl) === "inactive" && groupAt(list) === "inactive", "row / empty lis
 ok(groupAt(el("other")) === null && groupAt(null) === null, "elsewhere: null");
 ok(groupAt(el("effects-header", { effectType: "weird" })) === null, "unknown type: null");
 
-// 4. the system template still has the legacy attribute (when this flips, the fix is a no-op and may be removed)
-const tpl = new URL("../../../../systems/invincible/templates/actor/effects.hbs", import.meta.url);
-if (existsSync(tpl)) {
+// 4. the system templates (character AND item sheet) still have the structure groupAt reads and the attribute the fix rewrites
+//    (when the attribute goes, fix 1 is a no-op and may be removed)
+for (const kind of ["actor", "item"]) {
+  const tpl = new URL(`../../../../systems/invincible/templates/${kind}/effects.hbs`, import.meta.url);
+  if (!existsSync(tpl)) continue;
   const s = readFileSync(tpl, "utf8");
-  ok(/data-effect-type='\{\{section\.type\}\}'/.test(s), "system template: headers carry data-effect-type");
-  ok(/ol class='effect-list'/.test(s), "system template: the group's list is ol.effect-list");
-  if (!/data-duration\.rounds/.test(s)) console.log("note: the system template no longer has data-duration.rounds (fix 1 is idle)");
+  ok(/<section[^>]*class='tab effects/.test(s), `system ${kind} template: section.tab.effects`);
+  ok(/data-effect-type='\{\{section\.type\}\}'/.test(s), `system ${kind} template: headers carry data-effect-type`);
+  ok(/ol class='effect-list'/.test(s), `system ${kind} template: the group's list is ol.effect-list`);
+  ok(/data-effect-id='\{\{effect\.id\}\}'/.test(s), `system ${kind} template: rows carry data-effect-id`);
+  if (!/data-duration\.rounds/.test(s)) console.log(`note: the system ${kind} template no longer has data-duration.rounds (fix 1 is idle there)`);
 }
-// 5. wiring
+// 5. wiring: installed once, and the drag between groups is not limited to actor sheets (every sheet with an Effects tab)
 const mod = readFileSync(new URL("../module.js", import.meta.url), "utf8");
 ok(/import \{ installEffectsTab \} from "\.\/effects-tab\.mjs"/.test(mod) && /\ninstallEffectsTab\(\);/.test(mod), "module.js installs the effects tab");
+const src = readFileSync(new URL("../effects-tab.mjs", import.meta.url), "utf8");
+const install = src.slice(src.indexOf("export function installEffectsTab"));
+ok(/patchDrop\(app\);/.test(install) && /bindHighlight\(element, app\);/.test(install) && !/classList\.contains\("actor"\)/.test(install), "drag between groups on every Invincible sheet with an Effects tab, not only actors");
+ok(/const fromHere = FROM_HERE\.has\(event\)/.test(src) && /if \(dragFrom === element\) FROM_HERE\.add\(ev\)/.test(src), "only an effect dragged from this same sheet changes group (marked at the drop, read after the system's await)");
+ok(/lendItemId\(row, app\?\.document\)/.test(src) && /row\.dataset\.itemId = parentId/.test(src) && /delete row\.dataset\.itemId/.test(src), "an item's effect on the character sheet gets data-item-id for its dragstart only");
+const actorTpl = new URL("../../../../systems/invincible/templates/actor/effects.hbs", import.meta.url);
+if (existsSync(actorTpl) && /data-item-id/.test(readFileSync(actorTpl, "utf8"))) console.log("note: the system actor effects template now has data-item-id (lendItemId is idle)");
 
 console.log(`sweep effects-tab: ${n} checks, ${bad} failed`);
 process.exit(bad ? 1 : 0);

@@ -10,15 +10,22 @@
       sheet (actor and item: both templates carry the same button), only while the button still has the legacy attribute and no
       data-duration.value, and only when the core schema has duration.value / units: the day the system fixes its template, nothing happens.
 
-   2. Drag an effect between the groups of an actor sheet (Temporary / Passive / Inactive). The system already re-sorts an effect dropped
-      on a row of its own actor (its _onSortActiveEffect); the group stayed the same. Now the drop lands the effect in the group it was
-      dropped on (a row, the empty-group box or the group's header):
+   2. Drag an effect between the groups (Temporary / Passive / Inactive) of the Effects tab, on EVERY Invincible sheet that has one: the
+      character sheet (superhero / npc / minions; its tab lists the actor's own effects and those of its items) and the item sheet (every
+      item type). The challenge and vehicle sheets have no Effects tab (system 2.1.8); the day one gets one, it is covered the same way. The
+      system already re-sorts an effect dropped on a row of its own document (actor _onSortActiveEffect, item _onEffectSort); the group
+      stayed the same. Now the drop lands the effect in the group it was dropped on (a row, the empty-group box or the group's header):
         -> Inactive   disabled = true (as the row's toggle)
         -> Passive    disabled = false; a duration is cleared (the effect lasts until removed)
-        -> Temporary  disabled = false; an effect without a duration gets the one "New Effect" gives (1 round), started now
-      Only for an effect of this actor (its own or one on its items, as the tab lists them), by a user who may update it (Foundry checks
-      the update itself as well); a drop from elsewhere keeps the system's behaviour (a copy). The click toggle is untouched.
-      The patch is per sheet instance (an own _onDropActiveEffect that calls the system's one first, for the sort). */
+        -> Temporary  disabled = false; an effect without a duration gets the one "New Effect" gives (1 round), started now when the
+                      effect is the actor's own (as Foundry starts a new one; an item's effect gets no start, as when it is created)
+      Only for an effect dragged from this same sheet's Effects tab and listed there (the sheet's document's own, or, on an actor, one of
+      its items'), by a user who may update it (Foundry checks the update itself as well). A drop from elsewhere (another sheet, the
+      sidebar) keeps the system's behaviour (a sort or a copy) and changes no group. The click toggle is untouched.
+      The patch is per sheet instance (an own _onDropActiveEffect that calls the system's one first, for the sort).
+
+   3. An item's effect could not be dragged on the character sheet at all (see lendItemId below); now it sorts and changes group as the
+      actor's own effects do. */
 import { MOD } from "./util.mjs";
 
 export const GROUPS = Object.freeze(["temporary", "passive", "inactive"]);
@@ -71,7 +78,9 @@ export function groupAt(el) {
 /* ---------------------------------------------------------------- Foundry */
 
 const PATCHED = Symbol(`${MOD}.effectsTabDrop`);
-let dragFrom = null;      // the sheet element an effect row of which is being dragged (for the drop highlight only)
+let dragFrom = null;      // the sheet element an effect row of which is being dragged (the drop highlight, and which drop may move a group)
+const FROM_HERE = new WeakSet();      // drop events of an effect row dropped on its own sheet: marked when the drop happens, because the
+                                      // system's _onDrop awaits fromDropData before _onDropActiveEffect runs and the drag has ended by then
 
 function schemaHasValue() {
   try { const s = CONFIG.ActiveEffect.documentClass.schema; return !!(s.getField("duration.value") && s.getField("duration.units")); } catch { return false; }
@@ -96,20 +105,25 @@ function defaultExpiry() {
   } catch { return null; }
 }
 
+/** the effects the Effects tab of `doc`'s sheet lists: its own, and on an actor those of its items */
+function listedOn(fx, doc) {
+  return fx.parent === doc || (doc instanceof Actor && fx.parent?.parent === doc);
+}
+
 function patchDrop(app) {
   if (app[PATCHED] || typeof app._onDropActiveEffect !== "function") return;
   const original = app._onDropActiveEffect;
   app[PATCHED] = true;
   app._onDropActiveEffect = async function (event, dropped) {
-    const result = await original.call(this, event, dropped);      // the system's own: sort on this actor, or a copy from elsewhere
+    const fromHere = FROM_HERE.has(event);
+    const result = await original.call(this, event, dropped);      // the system's own: sort on this document, or a copy from elsewhere
     try {
-      const group = groupAt(event?.target);
-      const actor = this.actor ?? this.document;
-      if (!group || !actor) return result;
+      const group = fromHere ? groupAt(event?.target) : null;
+      const doc = this.document;
+      if (!group || !doc) return result;
       const Doc = CONFIG.ActiveEffect.documentClass;
       const fx = dropped instanceof Doc ? dropped : dropped?.uuid ? await foundry.utils.fromUuid(dropped.uuid) : null;
-      if (!(fx instanceof Doc) || !fx.id) return result;
-      if (fx.parent !== actor && fx.parent?.parent !== actor) return result;      // only this actor's own effects change group
+      if (!(fx instanceof Doc) || !fx.id || !listedOn(fx, doc)) return result;      // only effects this tab lists change group
       if (!this.isEditable || !fx.isOwner) return result;
       const start = fx.parent instanceof Actor && typeof Doc.getEffectStart === "function" ? Doc.getEffectStart() : null;
       const up = groupUpdate({ disabled: fx.disabled, temporary: fx.isTemporary }, group, { expiry: defaultExpiry(), start });
@@ -119,13 +133,30 @@ function patchDrop(app) {
   };
 }
 
-/* the drop highlight: the group under the pointer while an effect row of the same sheet is dragged */
-function bindHighlight(element) {
+/* 3. An item's effect on the character sheet could not be dragged at all (system 2.1.8): its row names the item as data-parent-id, while
+      Foundry's ActorSheetV2#_onDragStart looks the effect up through data-item-id, finds nothing, and the system's fallback then sends the
+      row's attributes, which no drop understands (no sort, no group). For the one dragstart the row gets data-item-id = its parent item
+      (only an item of this actor, only when the row has none), taken away again once the drag data is set: nothing else ever sees it. */
+function lendItemId(row, actor) {
+  const { parentId, itemId } = row.dataset;
+  if (itemId || !parentId || !(actor instanceof Actor) || parentId === actor.id || !actor.items?.has(parentId)) return;
+  row.dataset.itemId = parentId;      // read by the row's own dragstart handler, which runs after this capture listener
+  setTimeout(() => { if (row.dataset.itemId === parentId) delete row.dataset.itemId; }, 0);
+}
+
+/* the drop highlight (the group under the pointer while an effect row of the same sheet is dragged) and the mark of a drop that came from
+   this same sheet (FROM_HERE: only such a drop moves an effect to another group) */
+function bindHighlight(element, app) {
   if (element.dataset.ispFxDnd) return;
   element.dataset.ispFxDnd = "1";
   const clear = () => element.querySelectorAll(".isp-fx-target").forEach((el) => el.classList.remove("isp-fx-target"));
   // capture phase: Foundry's DragDrop stops the dragstart (and may stop the others) at the row
-  element.addEventListener("dragstart", (ev) => { if (ev.target?.closest?.("section.tab.effects [data-effect-id]")) dragFrom = element; }, true);
+  element.addEventListener("dragstart", (ev) => {
+    const row = ev.target?.closest?.("section.tab.effects [data-effect-id]");
+    if (!row) return;
+    dragFrom = element;
+    lendItemId(row, app?.document);
+  }, true);
   element.addEventListener("dragover", (ev) => {
     if (dragFrom !== element) return;
     const group = groupAt(ev.target);
@@ -135,16 +166,19 @@ function bindHighlight(element) {
     header?.classList.add("isp-fx-target");
   }, true);
   element.addEventListener("dragleave", (ev) => { if (!element.contains(ev.relatedTarget)) clear(); }, true);
-  element.addEventListener("drop", clear, true);
+  element.addEventListener("drop", (ev) => { if (dragFrom === element) FROM_HERE.add(ev); dragFrom = null; clear(); }, true);
   element.addEventListener("dragend", () => { clear(); dragFrom = null; }, true);
 }
 
 export function installEffectsTab() {
+  // any drag that starts elsewhere (sidebar, another window) is not "from this sheet"; a sheet's own capture listener runs after this one
+  document.addEventListener("dragstart", () => { dragFrom = null; }, true);
   Hooks.on("renderApplicationV2", (app, element) => {
     try {
-      if (!element?.classList?.contains("invincible") || !element.querySelector?.("section.tab.effects")) return;
+      if (!element?.classList?.contains("invincible") || !app?.document || !element.querySelector?.("section.tab.effects")) return;
       if (schemaHasValue()) fixCreateButtons(element);
-      if (element.classList.contains("actor")) { patchDrop(app); bindHighlight(element); }
+      patchDrop(app);
+      bindHighlight(element, app);
     } catch (err) { console.warn(`${MOD} | effects tab`, err); }
   });
 }
