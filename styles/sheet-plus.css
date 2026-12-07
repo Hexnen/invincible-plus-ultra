@@ -749,3 +749,37 @@
   .invincible.sheet.actor > .isp-splats > .isp-splat.isp-fresh { animation: isp-splat-fade .35s ease-out both; }
   .invincible.sheet.actor > .isp-splats > .isp-splat.isp-fresh > b { animation: none; }
 }
+
+/* ---------- the right-click menu on cards and titles (owner's bug reports, 2026-12-07) ----------
+   The system opens a non-fixed ContextMenu: Foundry injects the menu INSIDE the right-clicked element (it gets .context). Our cards lift
+   with a transform on hover and the power-source title is skewed, and a transform makes that element a stacking context: every later
+   card (position: relative) then painted over the menu, and the menu itself took the title's skew and its bold uppercase Comic type.
+   So the element that holds the open menu is lifted above its siblings, the title's skew is undone on the menu, and the menu gets
+   Foundry's normal menu type back. A fixed (popover) menu lives in the top layer and needs none of this. */
+.invincible.sheet.actor .context:has(> #context-menu:not([popover])) { z-index: 60; }
+.invincible.sheet.actor div.powers-info > label.rollable > #context-menu:not([popover]) { transform: skew(8deg); }   /* the inverse of the title's skew(-8deg) */
+.invincible.sheet.actor #context-menu:not([popover]) {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-style: normal;
+  line-height: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  text-shadow: none;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
+/* ---------- side tabs: no scroll box ----------
+   Another module's global rule (LockView: `.sheet-tabs { overflow-x: auto }`) made the side-tab column a scroll box; the open tab's
+   scale and the hover nudge poke past its edges, so a scrollbar showed although every tab fits. */
+.invincible.sheet.actor nav.sheet-tabs { overflow: visible; }
+
+/* ---------- landing animations: no passing scrollbar ----------
+   The tab and the system's effects/items lists are scroll boxes (overflow-y: auto makes overflow-x auto too), and a transform counts as
+   overflow: a new effect row slides in from 36 px to the right (isp-slide) and its ring is scaled to 1.07 (isp-ring, held by `both` until
+   the class goes), a landing card scales and rings past its edges (isp-land), so the effects list showed a horizontal scrollbar for the
+   1.6 s a landing lives. These boxes clip sideways only while a landing plays; real overflow scrolls as before the rest of the time. */
+.invincible.sheet.actor section.tab :is(ol.effects-list, ol.items-list):has(.isp-landed),
+.invincible.sheet.actor section.tab:has(.isp-landed) { overflow-x: hidden; }

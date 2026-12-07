@@ -152,13 +152,17 @@
    ===================================================================== */
 .invincible.sheet.item.application nav {
   display: flex;
+  flex-wrap: wrap;          /* the longer Polish labels (a power's five tabs) take a second row instead of a scrollbar */
   align-items: flex-end;
   justify-content: flex-start;
-  gap: 6px;
+  gap: 8px 6px;
   flex: 0 0 auto;
   margin: 14px 2px 0;
   padding: 0;
   border: 0;
+  /* another module's global rule (LockView: `.sheet-tabs { overflow-x: auto }`) made this strip a scroll box: the skewed chips poke
+     2-3 px past its edges, so both scrollbars showed even when every tab fitted */
+  overflow: visible;
 }
 .invincible.sheet.item.application nav a {
   flex: 1 1 auto;
