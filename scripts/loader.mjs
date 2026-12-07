@@ -52,6 +52,10 @@ export const AREAS = Object.freeze([
   /* SHEET BLOOD (scripts/sheet-splatter.mjs, styles/sheet-plus.css; the owner, 2026-12-06): with the Splatter module active, a character
      sheet bleeds as its Health drops, in Splatter's own splat art and blood colour, under the text (world option "sheetSplatter"). */
   { path: "./sheet-splatter.mjs", phases: true, warn: "sheet blood not loaded (everything else is unaffected)" },
+  /* SHEET SOUNDS (scripts/sheet-sounds.mjs; the owner, 2026-12-07): the Invincible integration of SoundPads' interface sounds (api.ui): tabs,
+     items dropped, items and effects deleted, buttons, on every sheet of the system (actors and items), for the user who acts only (world
+     option "sheetSounds"); silent without SoundPads. */
+  { path: "./sheet-sounds.mjs", phases: true, warn: "sheet sounds not loaded (everything else is unaffected)" },
   /* TABLE SETTINGS (scripts/table/, GMALL): the owner, 2026-11-15, «wszystko mg wybiera dla stołu»: one window for every option of the
      lettering, the roll splash, the token reactions and their animations, chosen by the GM for the table (players read-only), and the
      mirror of the table's lettering preferences into each seat's engine. */

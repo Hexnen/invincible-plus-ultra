@@ -101,7 +101,7 @@ worldStore.set(`${MOD}.combatBannerSize`, "large");      // a value the world al
 
 /* ---------------- start every area that registers a setting (init) ---------------- */
 const AREAS = ["splash/main.mjs", "tokenreact/main.mjs", "tokenanim/main.mjs", "gore/main.mjs", "diceeffects/main.mjs", "tokenhalo/main.mjs", "combat/main.mjs", "turn/main.mjs",
-  "tactics/main.mjs", "challenges/main.mjs", "party/main.mjs", "slash/main.mjs", "fontoption.mjs", "hotpan-quiet.mjs", "sheet-splatter.mjs", "base/main.mjs", "chargen/main.mjs", "log/main.mjs", "session/main.mjs", "table/main.mjs"];
+  "tactics/main.mjs", "challenges/main.mjs", "party/main.mjs", "slash/main.mjs", "fontoption.mjs", "hotpan-quiet.mjs", "sheet-splatter.mjs", "sheet-sounds.mjs", "base/main.mjs", "chargen/main.mjs", "log/main.mjs", "session/main.mjs", "table/main.mjs"];
 const started = {}, mods = {};
 for (const a of AREAS) {
   try { const m = await import(`../${a}`); mods[a] = m; m.start({ init: true }); started[a] = true; } catch (e) { started[a] = String(e?.message ?? e); }

@@ -196,7 +196,7 @@ export const TABS = [
   /* GMGOVERN: typefaces, sheets, chat and the rest (scripts/fontoption.mjs, base/, chargen/, module.js, slash/, session/, hotpan-quiet.mjs, log/) */
   { id: "interface", icon: "fa-solid fa-font", sections: [
     { id: "fonts", rows: [O("interface.comicFont", "comicFont"), O("interface.captionFont", "captionFont")] },
-    { id: "sheets", rows: [O("interface.headerButton", "baseHeaderButton"), O("interface.chargenButton", "chargenButton"), M("interface.inlineStunts", "inlineStunts"), M("interface.sheetBlood", "sheetSplatter")] },
+    { id: "sheets", rows: [O("interface.headerButton", "baseHeaderButton"), O("interface.chargenButton", "chargenButton"), M("interface.inlineStunts", "inlineStunts"), M("interface.sheetBlood", "sheetSplatter"), O("interface.sheetSounds", "sheetSounds")] },
     { id: "scene", rows: [O("interface.slashCalm", "slashCalm"), O("interface.hotpanQuiet", "hotpanQuiet")] },
     { id: "session", rows: [O("interface.sessionAutoOpen", "sessionAutoOpen"), O("interface.logRevealJournals", "logRevealJournals")] }
   ] },
