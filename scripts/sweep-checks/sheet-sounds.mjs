@@ -1,7 +1,8 @@
 // node scripts/sweep-checks/sheet-sounds.mjs -- the sheet sounds (scripts/sheet-sounds.mjs; the owner, 2026-12-07): the Invincible preset for
-// SoundPads' interface sounds (api.ui). Checks the pure press classifier (tab / delete / button / nothing, one sound per press), the preset's
-// files exist in the installed packs when they are installed, and the soft integration (no static import of SoundPads, the option is the
-// table's).
+// SoundPads' interface sounds (api.ui v2). Checks the pure press classifier (tab / delete / button / nothing, one sound per press; what is a
+// control at all is SoundPads' dispatcher's, ui-press.mjs, tested there), the module's own UI area (the plain click), the preset's files
+// exist in the installed packs when they are installed, no listener of its own (SoundPads' one dispatcher listens), and the soft
+// integration (no static import of SoundPads, the option is the table's).
 import { readFileSync, existsSync } from "node:fs";
 import process from "node:process";
 let n = 0, bad = 0;
@@ -64,16 +65,18 @@ const check = node("input", { attrs: { type: "checkbox" }, parent: root });
 const sel = node("select", { parent: root });
 const plain = node("div", { parent: root });
 const outside = node("button", {});
+/* the control SoundPads' dispatcher hands over (its controlOf: text fields, disabled controls and close buttons are null there) */
+const ctl = (el) => (el.closest('button, [data-action], a[href], input[type="checkbox"]'));
+const C = (el, r = root) => S.classify(el, ctl(el), r);
 
-ok(S.classify(tabOff, root) === "tab" && S.classify(tabIcon, root) === "tab", "a tab (or its icon) is a page flip");
-ok(S.classify(tabOn, root) === null, "the tab already open: nothing");
-ok(S.classify(del, root) === "delete" && S.classify(delIcon, root) === "delete", "deleting an Item: silent at the press (the deletion sounds)");
-ok(S.classify(delFx, root) === "delete", "deleting an effect: silent at the press too (the effect's deletion sounds, the owner 2026-12-07)");
-ok(S.classify(roll, root) === "button" && S.classify(btn, root) === "button" && S.classify(check, root) === "button", "a roll link, a button, a checkbox: the button sound");
-ok(S.classify(btnOff, root) === null, "a disabled button: nothing");
-ok(S.classify(close, root) === null, "the window's close button: nothing");
-ok([text, num, sel, plain].every((e) => S.classify(e, root) === null), "text and number fields, selects and plain areas: nothing");
-ok(S.classify(outside, root) === null, "a control outside the sheet: nothing");
+ok(C(tabOff) === "tab" && C(tabIcon) === "tab", "a tab (or its icon) is a page flip");
+ok(C(tabOn) === null, "the tab already open: nothing");
+ok(C(del) === "delete" && C(delIcon) === "delete", "deleting an Item: silent at the press (the deletion sounds)");
+ok(C(delFx) === "delete", "deleting an effect: silent at the press too (the effect's deletion sounds, the owner 2026-12-07)");
+ok(C(roll) === "button" && C(btn) === "button" && C(check) === "button", "a roll link, a button, a checkbox: the button sound");
+ok([btnOff, close, text, num, sel].every((e) => S.classify(e, null, root) === null), "no control from the dispatcher (disabled, close, text, number, select): nothing");
+ok(C(plain) === null, "a plain area: nothing");
+ok(C(outside) === null, "a control outside the sheet: nothing");
 
 /* ---- an item sheet (every sheet of the system sounds): a boost of a power is an Item, its delete waits for the deletion ---- */
 const iroot = node("div", { cls: ["application", "invincible", "item"] });
@@ -81,9 +84,9 @@ const boostRow = node("li", { attrs: { "data-uuid": "Actor.a.Item.b" }, parent: 
 const delBoost = node("a", { attrs: { "data-action": "deleteBoost", "data-uuid": "Actor.a.Item.b" }, parent: boostRow });
 const delAuto = node("a", { attrs: { "data-action": "deleteAutomation" }, parent: iroot });
 const itab = node("a", { attrs: { "data-action": "tab", "data-tab": "effects" }, parent: node("nav", { cls: ["sheet-tabs", "tabs"], parent: iroot }) });
-ok(S.classify(delBoost, iroot) === "delete", "deleting a boost on a power's sheet: silent at the press (the Item's deletion sounds)");
-ok(S.classify(node("a", { attrs: { "data-action": "deleteEffect" }, parent: iroot }), iroot) === "delete", "deleting an effect on an item sheet: silent at the press");
-ok(S.classify(delAuto, iroot) === "button" && S.classify(itab, iroot) === "tab", "an item sheet's other buttons and its tabs sound like the actor sheet's");
+ok(C(delBoost, iroot) === "delete", "deleting a boost on a power's sheet: silent at the press (the Item's deletion sounds)");
+ok(C(node("a", { attrs: { "data-action": "deleteEffect" }, parent: iroot }), iroot) === "delete", "deleting an effect on an item sheet: silent at the press");
+ok(C(delAuto, iroot) === "button" && C(itab, iroot) === "tab", "an item sheet's other buttons and its tabs sound like the actor sheet's");
 ok(/\.application\.invincible\.actor/.test(S.SHEET_SEL) && /\.application\.invincible\.item/.test(S.SHEET_SEL), "the sheets: every actor sheet and the item sheet of the system");
 
 ok(S.ownerKey({ documentName: "Actor", uuid: "Actor.a" }) === "Actor.a" && S.ownerKey({ documentName: "Item", uuid: "Actor.a.Item.b", actor: { uuid: "Actor.a" } }) === "Actor.a"
@@ -105,6 +108,27 @@ for (const [k, c] of Object.entries(S.CUES)) {
 }
 
 ok(/label: tr\("cue"\)\[k\]/.test(rd("sheet-sounds.mjs")) && ["tab", "equip", "unequip", "button"].every((k) => new RegExp(`${k}: "[^"]+", `).test(rd("sheet-sounds.mjs")) || new RegExp(`${k}: "[^"]+" }`).test(rd("sheet-sounds.mjs"))), "every cue gets a name in both languages (SoundPads' per-cue volume sliders)");
+
+/* ---- the module's own interface: the plain click (owner invincible-plus-ultra-ui, its own SoundPads switch and slider) ---- */
+ok(S.UI_OWNER === "invincible-plus-ultra-ui", "the plain click is its own SoundPads owner (own switch + volume slider in the gear)");
+ok(S.UI_CUES.click.module === "gAudioBundle-1" && /Button_On_Off_064\.ogg$/.test(S.UI_CUES.click.files[0]) && S.UI_CUES.click.gain > 0 && S.UI_CUES.click.gain <= 0.3, "plain click: one quiet push-button click");
+{
+  const uiRoots = [["div", { cls: ["application", "invincible-plus-ultra", "ipc-app"] }], ["dialog", { cls: ["application", "dialog", "ipb-dialog"] }], ["div", { cls: ["ipt-app"] }],
+    ...["invincible-challenges", "invincible-combat-bar", "invincible-party", "invincible-tactics-dock", "invincible-turn-tray"].map((id) => ["div", { attrs: { id } }]),
+    ["li", { cls: ["chat-message"] }]];
+  const idOk = (el, sel) => sel.split(",").map((x) => x.trim()).some((x) => (x.startsWith("#") ? el.attrs.id === x.slice(1) : simple(el, x)));
+  ok(uiRoots.every(([t, o]) => idOk(node(t, o), S.UI_SEL)), "the plain click's area covers its windows, dialogs, table settings, HUDs and chat cards");
+  ok(!idOk(root, S.UI_SEL) && !idOk(iroot, S.UI_SEL), "the system's sheets are not in the plain click's area (the sheets' own area answers there)");
+}
+for (const c of [S.UI_CUES.click]) {
+  const dir = new URL(`../../../${c.module}/`, import.meta.url);
+  if (existsSync(dir)) ok(c.files.every((f) => existsSync(new URL(f, dir))), "plain click: its file exists in the installed pack");
+}
+const srcAll = rd("sheet-sounds.mjs");
+ok(!/document\.addEventListener/.test(srcAll), "no document listener of its own: SoundPads' one dispatcher listens for every module (no duplicated listening code)");
+ok(/cues\.area\(SHEET_AREA\)/.test(srcAll) && /priority: 10/.test(srcAll) && /plain\.area\(\{ id: "ui", selector: UI_SEL, cue: "click" \}\)/.test(srcAll), "two areas: the sheets (priority 10) and the module's own interface");
+ok(/api\?\.ui\?\.v >= 2/.test(srcAll), "needs api.ui v2 (areas); an older SoundPads: silent");
+ok(/uiAbout: "[^"]+"/.test(srcAll) && (srcAll.match(/uiCue: "[^"]+"/g) ?? []).length === 2, "the plain click's row and slider are named in both languages");
 
 /* ---- soft integration, the table's option ---- */
 const src = rd("sheet-sounds.mjs");
