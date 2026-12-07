@@ -65,7 +65,15 @@ function updateBars(app, element) {
 const PX_MAX = 14;        // px, must stay below the scale margin in the CSS
 const PX_LAG = 0.5;       // how much of the window's movement the picture "resists"
 const PX_DECAY = 7;       // return-to-centre speed (1/s)
-const PX = new WeakMap(); // sheet element -> { x, y, last, raf, t }
+const PX = new WeakMap(); // sheet element -> { x, y, last, raf, t, frame }
+
+/* The offset goes on the portrait frame, NOT on the sheet: a custom property set on the sheet's root is inherited by its whole subtree, so
+   every animation frame of a window drag re-computed the style of all ~430 elements of the sheet (2-3 ms a frame, measured 2026-12-07)
+   instead of the one picture (0.05 ms), and each write also woke the position observer below. A re-render replaces the frame: look it up again. */
+function pxFrame(el, state) {
+  if (!state.frame?.isConnected || !el.contains(state.frame)) state.frame = el.querySelector(".isp-px-frame");
+  return state.frame;
+}
 
 function pxStep(el, state, now) {
   const dt = Math.min(0.05, (now - state.t) / 1000);
@@ -79,14 +87,16 @@ function pxStep(el, state, now) {
   } else {
     state.raf = el.ownerDocument.defaultView.requestAnimationFrame((t) => pxStep(el, state, t));
   }
-  el.style.setProperty("--isp-px-x", `${state.x.toFixed(2)}px`);
-  el.style.setProperty("--isp-px-y", `${state.y.toFixed(2)}px`);
+  const frame = pxFrame(el, state);
+  if (!frame) return;
+  frame.style.setProperty("--isp-px-x", `${state.x.toFixed(2)}px`);
+  frame.style.setProperty("--isp-px-y", `${state.y.toFixed(2)}px`);
 }
 
 function pxWatch(app, el) {
   if (PX.has(el)) return;
   const here = () => ({ left: Number(app.position?.left), top: Number(app.position?.top) });
-  const state = { x: 0, y: 0, last: here(), raf: 0, t: performance.now() };
+  const state = { x: 0, y: 0, last: here(), raf: 0, t: performance.now(), frame: null };
   PX.set(el, state);
   new MutationObserver(() => {
     const now = here();
@@ -183,7 +193,6 @@ Hooks.on("renderApplicationV2", (app, element) => {
   if (!isSheet(element)) return;
   const first = !SEEN.has(element);
   SEEN.add(element);
-  element.style.setProperty("--isp-t", ((performance.now() - T0) / 1000).toFixed(2));
 
   // logo: wrap once per render (the header part is replaced by the system) so the shine can be masked to the letters
   const logo = element.querySelector("header.sheet-header > img.sheet-logo");
@@ -197,6 +206,12 @@ Hooks.on("renderApplicationV2", (app, element) => {
     logo.replaceWith(wrap);
     wrap.append(logo, shine);
   }
+
+  /* The shared clock goes on the few elements whose looping animations read it (the bars and the logo's shine), NOT on the sheet: a custom
+     property set on the sheet's root is inherited by its whole subtree, so it made the browser compute the style of the entire, just laid
+     out sheet a second time after every render (measured 2026-12-07: about 2-3 ms of the 4 ms of style and layout that followed a render). */
+  const clock = ((performance.now() - T0) / 1000).toFixed(2);
+  for (const el of element.querySelectorAll(".bar .inner-bar, .isp-logo > .isp-shine > i")) el.style.setProperty("--isp-t", clock);
 
   updateBars(app, element);
 
