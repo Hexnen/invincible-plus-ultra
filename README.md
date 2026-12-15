@@ -8,7 +8,7 @@ with splash words, and adds the tools a table needs around them: a tactical figh
 generator, a team and base card, an activity log, statistics and an end-of-session review.
 
 ![A tactical fight: initiative cards at the top, the Challenges HUD and the GM desk on the right, party cards and the action bar at the bottom](docs/images/tactical-combat.webp)
-<sub>A tactical fight in progress. Everything on screen except the scene itself comes from this module.</sub>
+<sub>A tactical fight in progress on a mech hangar map. Everything on screen except the map comes from this module.</sub>
 
 ## Contents
 
