@@ -29,6 +29,12 @@ export const openFor = (combat) => {
   const here = globalThis.canvas?.scene?.id ?? null, of = combat?.scene?.id ?? [...(combat?.combatants ?? [])].find((c) => c.sceneId)?.sceneId ?? null;
   return !here || !of || here === of;
 };
+/** BH7-3: openFor, but true when the fight's scene no longer exists (nothing to switch to: an undo must not stay blocked). */
+export const fightMapOpen = (combat) => {
+  if (openFor(combat)) return true;
+  const of = combat?.scene?.id ?? [...(combat?.combatants ?? [])].find((c) => c.sceneId)?.sceneId ?? null;
+  return !!globalThis.game?.scenes && !game.scenes.get(of);
+};
 /** D39 (spec 7.3): is there a map to ask on this client's scene? No zones drawn, or the fight's scene is not the one open here: nothing
     positional is asked of the map and the steps fall back to the GM, exactly as without the map module. */
 export const usable = (combat = null) => { if (!available() || !openFor(combat)) return false; const k = call("keys"); return !Array.isArray(k) || k.length > 0; };

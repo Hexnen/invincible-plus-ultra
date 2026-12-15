@@ -378,6 +378,9 @@ export async function opUndo(X, a) {
   if (X.state.stack.length) return bad("busy");                                             // undo re-opens nothing and never runs under a live action
   const list = a.force === true ? [a.tx] : order;                                           // spec 15: LIFO by default; a forced single undo behind a drift check
   const mode = ["restore", "difference", "leave"].includes(a.drift) ? a.drift : null;
+  /* BH7-3: a map write cannot be taken back while the GM has another scene open, and an entry marked undone is never offered
+     again: refuse before anything is touched */
+  if (X.host.mapOpen?.() === false && list.some((id) => X.log.list.find((t) => t.id === id)?.ops.some((op) => op.t === "zones"))) return bad("illegal", { reason: "otherScene" });
   if (a.force === true) {
     const tx = X.log.list.find((t) => t.id === a.tx), drifts = [];
     for (const op0 of tx.ops) {

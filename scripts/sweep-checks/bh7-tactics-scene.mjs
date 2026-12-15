@@ -34,6 +34,19 @@ ck("the executor names the fight to the map (facts and writes)", /Zones\.usable\
 const lang = readFileSync(join(dir, "../tactics/lang.mjs"), "utf8");
 ck("the refusal is worded in both languages", (lang.match(/"ITAC\.reason\.otherScene":/g) ?? []).length === 2);
 
+/* BH7-3 (live 2026-12-15): an undo with another scene open marked the map write "undone" although the map refused it, so it could
+   never be taken back again. It is refused whole instead. */
+const { opUndo } = await import("../tactics/engine-gm-pure.mjs");
+const log = { list: [{ id: "x1", state: "closed", round: 1, ops: [{ t: "zones", op: { op: "zone", zone: "z1", patch: {} }, inverse: { op: "zone", zone: "z1", patch: {} } }] }, { id: "x2", state: "closed", round: 1, ops: [] }] };
+const X = { log, state: { stack: [] }, host: { mapOpen: () => Zones.fightMapOpen(fight) }, failed: [] };
+globalThis.game.scenes = new Map([["A", {}], ["B", {}]]);
+const u = await opUndo(X, { tx: "x1" });
+ck("another scene open: an undo that reaches a map write is refused", u.ok === false && u.error?.code === "illegal" && u.error.params.reason === "otherScene");
+ck("and nothing is marked undone", X.log.list.every((x) => x.state === "closed"));
+globalThis.game.scenes = new Map([["B", {}]]);
+ck("the fight's scene deleted: the undo is not blocked for ever", Zones.fightMapOpen(fight) === true);
+ck("the executor tells the engine whether the map is open", /mapOpen: \(\) => Zones\.fightMapOpen\(combat\)/.test(engine));
+
 /* BH7-2 */
 canvas.scene = { id: "B" };
 const made = [];
