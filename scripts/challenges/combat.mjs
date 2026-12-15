@@ -1,7 +1,7 @@
 /* Challenges: time passes on the challenge's own initiative. A challenge token that is a combatant in a started combat loses 1 point of Time Limit
    (TL, system.derived.resolve.value) each time the combat's active turn arrives on it (nextTurn / nextRound landing on it, or startCombat landing on it:
-   its first turn in round 1 counts). Stepping back past a turn that was counted refunds the point. Everything runs on ONE client, the active GM
-   (game.user.isActiveGM = game.users.activeGM: highest role, then lowest id), through plain actor updates, so the HUD, the time bar and the Time-up
+   its first turn in round 1 counts). Stepping back past a turn that was counted refunds the point. Everything runs on ONE page, the active GM's acting page
+   (game.users.activeGM: highest role, then lowest id; of its pages the acting one, sync-local role.isWriter, BH6-1), through plain actor updates, so the HUD, the time bar and the Time-up
    shake / camera react through their existing updateActor hooks.
    Position: Combat#_onUpdate (core combat.mjs 634-648) records combat.previous = the state BEFORE the update, and Document then fires updateCombat, so inside
    the hook combat.previous.{round,turn} is the old position and combat.round / combat.turn the new one (turn is an index into combat.turns, or null).
@@ -20,7 +20,7 @@
    Combat. In a combat that carries the module's own state a challenge has no card and no turn [R22] [I12]; its time limit counted in rounds
    runs down by one at the END of every round. The tactics engine does that itself (scripts/tactics/engine-pure.mjs challengeClock): the tick
    is an entry of its journal the GM can undo, and at 0 the engine raises the "time is up" card. Nothing here touches such a combat. */
-import { setting } from "../sync-local.mjs";
+import { setting, role } from "../sync-local.mjs";
 import * as Camera from "./camera.mjs";
 import { t, unitOf, DEFAULT_UNIT } from "./lang.mjs";
 import { yzeWaiting } from "../yze.mjs";
@@ -41,6 +41,10 @@ const flagJson = (combat) => { let v = null; try { v = combat.getFlag?.(MOD, KEY
 let started = false, chain = Promise.resolve();
 
 const enabled = () => setting(COMBAT_KEY, true) !== false;      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
+/* BH6-1 (bughunt 6): the clock runs on the active GM's ACTING page only (sync-local role.isWriter), not on every page of that GM. With two pages
+   (PC + tablet) both got updateCombat and both charged; the second page's queued tick, running after the first page's update had landed there,
+   took a second point for the same turn. A sibling page that becomes the writer refills its Map from the combat flag (hydrate). */
+const isWriter = () => role.isWriter();
 
 export function registerCombatSettings() {
   if (game.settings.settings.has(`${MOD}.${COMBAT_KEY}`)) return;
@@ -60,7 +64,7 @@ function chargeable(c) {
 function tick(actor, delta, rec) {
   chain = chain.then(async () => {
     try {
-      if (!enabled() || !game.user.isActiveGM || unitOf(actor) !== DEFAULT_UNIT) { if (rec && delta < 0) rec.applied = false; return; }   // the unit may have changed while queued
+      if (!enabled() || !isWriter() || unitOf(actor) !== DEFAULT_UNIT) { if (rec && delta < 0) rec.applied = false; return; }   // the unit may have changed while queued
       const d = actor.system?.derived?.resolve;
       const max = Number(d?.max), cur = Number(d?.value);
       if (!(max > 0) || !Number.isFinite(cur)) { if (rec && delta < 0) rec.applied = false; return; }
@@ -101,7 +105,7 @@ function persist(combat) {
   persisting.set(combat.id, (persisting.get(combat.id) ?? 0) + 1);
   chain = chain.then(async () => {
     try {
-      if (!game.user.isActiveGM) return;
+      if (!isWriter()) return;
       const now = [...counted.values()].filter((r) => r.combatId === combat.id && r.applied === true).map((r) => ({ round: r.round, tid: r.tid }));
       let old = null;
       try { old = combat.getFlag?.(MOD, KEYS_FLAG); } catch { /* none */ }
@@ -114,7 +118,7 @@ function persist(combat) {
 }
 
 function onUpdateCombat(combat, changes, options) {
-  if (!combat || !game.user.isActiveGM || !enabled()) return;
+  if (!combat || !isWriter() || !enabled()) return;
   if (tacticsState(combat)) return;                                                  // the tactics engine runs the clock itself, journaled (scripts/tactics/engine-pure.mjs challengeClock)
   if (changes?.round === undefined && changes?.turn === undefined) return;
   // Year Zero Engine: Combat redraw of the round (update({turn: 0}, {diff: false}) after the initiative reset) is a rebuild of the order, not a move

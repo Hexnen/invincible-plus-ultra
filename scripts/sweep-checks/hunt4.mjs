@@ -69,7 +69,7 @@ ok(/case "postSummary": return meta\.via === "relay" \? await Award\.postSummary
 /* ---- source checks of the Foundry-facing fixes ---- */
 const sp = rd("splash/main.mjs");
 ok(/u\.id === author \? !\(message\.blind && !u\.isGM\) : \(!w\.length \|\| w\.includes\(u\.id\)\)/.test(sp), "splash seatsFor follows isContentVisible (no blind author, no GM outside a whisper)");
-ok(/p2 = plays && !hidden && sameScene\(message\) && phaseTwo\(message\)/.test(sp) && (sp.match(/outTwo\(message\); return dbg/g) ?? []).length === 3, "a seat says p2 only when it will meet; one that bails out says out at the second meeting");
+ok(/p2 = plays && !hidden && sameScene\(message\) && phaseTwo\(message\)/.test(sp) && (sp.match(/outTwo\(message\); return dbg/g) ?? []).length === 4, "a seat says p2 only when it will meet; one that bails out says out at the second meeting");   // 4 since BH6-4 (scene changed during the wait)
 const md = rd("module.js");
 ok(/function ledgerHealth\(entry\)/.test(md) && /entry: ledgerHealth\(entry\)/.test(md) && /const entry = ledgerHealth\(found\);/.test(md), "damage undo takes the Health pair only when the GM's Damage Taken card agrees");
 const de = rd("diceeffects/main.mjs");

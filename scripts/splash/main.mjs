@@ -13,6 +13,7 @@ import * as Share from './seat-share.mjs';   // SPLASHSEAT: what stands on every
 import * as IP from './impact-plan.mjs';
 import { EN, PL } from './lang.mjs';
 import { registerMigrationSettings, migrateSettings } from './migrate.mjs';
+import { stateWriter } from './state-write.mjs';   // BH6-2: the hero state as deltas through a per-actor queue (as the standalone SPL-3)
 import { seesToken } from './seen.mjs';
 import * as Moment from '../moment.mjs';
 import * as Clock from '../shared-clock.mjs';
@@ -34,6 +35,8 @@ const remember = (set, id) => { set.add(id); if (set.size > 500) set.delete(set.
 const WORDS = new Set([...Object.values(ACTIONS).flat(), ...FAIL, ...SOFTFAIL, ...PUSHFAIL, ...PUSHPRE, ...WRECK]);
 const TAGS = new Set(['FIRST SUCCESS!', 'PUSH PAYS OFF!', 'FIRST DOUBLE!', 'NEW PERSONAL BEST!']);
 const NARR = new Set(['k0', 'dry', 'push', 'fail']);
+const authorId = (m) => m?.author?.id ?? m?.user?.id ?? null;   // BH6-3: the roll's author (v14 author; user on old messages)
+const States = stateWriter(FLAG, { warn: (...a) => console.warn(LOG, ...a) });
 
 /* hooki są rejestrowane dopiero w start() (po sprawdzeniu, że samodzielny moduł nie działa) */
 const HOOKS = [];
@@ -250,9 +253,9 @@ hook('preCreateChatMessage', (message) => {
     const rd = readRoll(message);
     if (!rd) return;
     const actor = message.speakerActor ?? null;
-    let st = null;
+    let st = null, base = null;
     const track = cs('state') && actor && !rd.npc && actor.isOwner;      // H3-4: kamienie milowe tylko strony bohaterów
-    if (track) st = sanitizeState(actor.flags?.[FLAG]?.state);
+    if (track) { base = States.current(actor); st = sanitizeState(base); }   // BH6-2: the projection after this page's writes in flight
     const res = publicResolve(message);   // H3-4: Resolve przeciwników (także złoczyńcy z podręcznika) nie trafia do publicznej flagi
     const ev = buildEvent(rd, { rng: Math.random, st, dryN: cs('dry'), k0Offset: cs('k0') });
     ev.rb = res?.value ?? null;           // Resolve w chwili rzutu (do odczytania, czy stres już odjęty)
@@ -261,7 +264,7 @@ hook('preCreateChatMessage', (message) => {
     if (tg.length) ev.tg = tg;
     ev.t0 = Math.round(Clock.serverNow());   // SYNC: the roll's instant on the table's clock (every seat's shared bound starts here)
     message.updateSource({ flags: { [FLAG]: { ev } } });
-    if (track) actor.update({ [`flags.${FLAG}.state`]: st }).catch(e => console.warn(`${LOG} state save failed`, e));
+    if (track) States.queue(actor, base, st);   // BH6-2: only the changed paths, applied to the actor's fresh state when its turn comes
   } catch (e) { console.warn(`${LOG} preCreate failed`, e); }
 });
 
@@ -615,6 +618,7 @@ hook('createChatMessage', async (message, options, userId) => {
     if (!game.messages.has(id)) { outTwo(message); return dbg('skip: wiadomość usunięta w trakcie czekania'); }
     if (!visibleToMe(message)) { outTwo(message); return dbg('skip: wiadomość stała się niewidoczna'); }
     if (document.visibilityState === 'hidden') { outTwo(message); return dbg('skip: karta przeglądarki ukryta'); }
+    if (!sameScene(message)) { outTwo(message); return dbg('skip: scena zmieniona w trakcie czekania'); }   // BH6-4: moved to another scene meanwhile
 
     const ev = eventFor(message, readRoll(message) ?? rd);
     /* SYNC: the moment's instant on the table's clock: the shared start, the stress read's 350 ms (the same rule on every seat) */
@@ -635,7 +639,7 @@ hook('createChatMessage', async (message, options, userId) => {
     if (Stage.lettersOn() && Stage.onMapLayer()) { await Clock.sleepUntil(Math.min(at, beat.base)); Stage.hurryDice(); }
     else if (beat.late) Stage.hurryDice();
     await Clock.sleepUntil(at);
-    if (!game.messages.has(id) || document.visibilityState === 'hidden') return;
+    if (!game.messages.has(id) || document.visibilityState === 'hidden' || !sameScene(message)) return;   // BH6-4: also after the verdict / camera wait
     const resolve = ev.stress ? resolveReader(message, ev) : null;
     const so = stageOpts(message, ev, resolve);
     dbg('odtwarzam:', ev.word, 'P=' + (ev.power ?? 'fail'), 'miejsce:', so.token ? 'token ' + so.token.name : 'ekran');
@@ -657,7 +661,8 @@ hook(Stage.REACT_HOOK, (data) => { try { Stage.onTokenReact(data); } catch (e) {
 hook('updateChatMessage', async (message, changes, options, userId) => {
   try {
     if (game.system.id !== SYSTEM || !cs('enabled') || !changes.rolls) return;
-    if (userId !== game.user.id && !cs('others')) return;
+    /* BH6-3: "others" by the roll's AUTHOR, not by who clicked Accept (userId: the updater; a GM may accept a player's roll), as the standalone fix 7f25348 */
+    if (authorId(message) !== game.user.id && !cs('others')) return;
     /* tylko rzuty, które ten klient widział na żywo (spóźniony gracz nie odtwarza starego stresu przy kolejnym update) */
     if (!visibleToMe(message) || !shown.has(message.id) || stressShown.has(message.id) || document.visibilityState === 'hidden') return;
     const rd = readRoll(message);
@@ -728,6 +733,7 @@ function preview(opts = {}) {
 async function resetState(actor) {
   actor ??= canvas?.tokens?.controlled?.[0]?.actor;
   if (!actor) return ui.notifications.warn('Select a token or pass an actor.');
+  await States.settle(actor);   // BH6-2: a reset after the writes in flight (their projection is gone with it)
   await actor.update(docWrite.del(`flags.${FLAG}`, "state"));   // v14: the legacy "-=key" deletion syntax is deprecated; ForcedDeletion where it exists (cleanup C6, IPU-9: sync-local.mjs)
   ui.notifications.info(`${LOG} state reset for ${actor.name}`);
 }

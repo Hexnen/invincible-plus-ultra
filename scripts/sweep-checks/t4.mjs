@@ -18,7 +18,8 @@ const flags = new Map();
 const fire = [];
 globalThis.Hooks = { on: (n2, fn) => fire.push([n2, fn]) };
 const actor = { type: "challenge", system: { derived: { resolve: { value: 5, max: 5 } } }, flags: { "invincible-plus-ultra": {} }, getFlag: () => "rounds", update: async (u) => { actor.system.derived.resolve.value = u["system.derived.resolve.value"]; } };
-globalThis.game = { user: { isActiveGM: true }, settings: { get: () => true, settings: new Map(), register() {} }, modules: new Map() };
+const gm = { id: "GM1", isGM: true, active: true, isActiveGM: true };      // BH6-1: the clock asks sync-local role.isWriter (the active GM's acting page)
+globalThis.game = { user: gm, users: { activeGM: gm, get: (id) => (id === gm.id ? gm : null), contents: [gm] }, settings: { get: () => true, settings: new Map(), register() {} }, modules: new Map() };
 let mod;
 try { mod = await import("../challenges/combat.mjs"); } catch (e) { console.log("import failed (source-text fallback):", e.message); }
 if (mod) {
