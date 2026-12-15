@@ -75,10 +75,10 @@ function makeFacts(combat) {
     /* the combatant's 3-D zone: its spot string, and the zone's states and emptiness as the map reports them */
     zone: (cid) => { const p = tok(cid) ? Zones.placeOf(tok(cid)) : null; const z = p?.zone ? Zones.zoneOf(p.zone) : null; return p ? { spot: p.spot ?? null, key: p.zone ?? null, level: p.level ?? null, area: p.area ?? null, airborne: p.airborne === true, states: Mv.levelStates(tok(cid), z), empty: z?.empty === true, terrain: typeof z?.terrain === "string" ? z.terrain : "", rooftop: z?.rooftop === true } : null; },   // terrain and rooftop: what wrecking the zone reads [P4]
     inZone: (cid) => (tok(cid) ? Zones.tokensInZone(tok(cid)).map(byToken).filter((x) => x && x !== cid) : []),      // same spot: the book's "same zone"
-    inZoneKey: (where) => Zones.tokensInZone(where).map(byToken).filter(Boolean),                                     // a key: every level; a spot: that level; the ground alone: "z3:ground" (the ground spot is the bare key) [D26]
+    inZoneKey: (where) => (Zones.openFor(combat) ? Zones.tokensInZone(where) : []).map(byToken).filter(Boolean),                                     // a key: every level; a spot: that level; the ground alone: "z3:ground" (the ground spot is the bare key) [D26]
     user: (uid) => { const u = game.users.get(uid); return u ? { id: u.id, staff: Store.isStaff(u), active: u.active === true } : null; },
-    zones: Zones.usable() ? Mv.zoneFacts(tok, byToken) : null,                                                     // P3: the live zone facts of movement-pure.mjs
-    canTalk: (a, b) => (Zones.usable() ? Mv.talk(Mv.zoneFacts(tok, byToken), a, b)?.ok : undefined),              // [Z11]
+    zones: Zones.usable(combat) ? Mv.zoneFacts(tok, byToken) : null,                                                     // P3: the live zone facts of movement-pure.mjs
+    canTalk: (a, b) => (Zones.usable(combat) ? Mv.talk(Mv.zoneFacts(tok, byToken), a, b)?.ok : undefined),              // [Z11]
     actorValue: (uuid, field) => { const a = fromUuidSync(uuid); return a ? Sys.actorValue(a, field) : null; },
   };
 }
@@ -114,7 +114,7 @@ async function perform(combat, e, after = null) {
     case "rollRequest": if (after) after.push(() => sendRoll(combat, e)); else sendRoll(combat, e); return {};      // B2 (stage 3): sent once the state that owes the roll is written (run)
     case "defeated": { const cb = combat.combatants.get(e.combatant); if (!cb) return e.undo ? { ok: false, reason: "gone" } : {}; const from = cb.defeated === true; if (from !== (e.on === true)) await cb.update({ defeated: e.on === true }, { ipuTactics: true }); return e.undo || from === (e.on === true) ? {} : { op: { t: "defeated", combatant: cb.id, from, to: e.on === true } }; }      // FXP (D163)
     case "zones": {                                                                        // one write of the map; the journal keeps the inverse it returned
-      const r = await Zones.perform(e);
+      const r = await Zones.perform(e, combat);
       if (!r.ok) { ui.notifications?.warn(t("ITAC.warn.zones", { reason: t(`ITAC.reason.${r.reason}`, {}, String(r.reason)) })); return { ok: false, reason: r.reason }; }
       return r.op ? { op: r.op, result: r.result } : { result: r.result };
     }

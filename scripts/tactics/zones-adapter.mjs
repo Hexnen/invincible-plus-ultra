@@ -23,9 +23,15 @@ const callAsync = async (name, ...args) => {
   try { return (await a[name](...args)) ?? { ok: false, reason: "error" }; } catch (err) { warn(name, err); return { ok: false, reason: "error" }; }
 };
 export const available = () => typeof api()?.zoneOfToken === "function" && typeof api()?.range === "function";
+/** BH7-1: the map reads and writes only the scene this client has OPEN, and zone keys ("z1") repeat from scene to scene. Is that the
+    scene of `combat` (its own link, else its combatants')? True too when either side names no scene. */
+export const openFor = (combat) => {
+  const here = globalThis.canvas?.scene?.id ?? null, of = combat?.scene?.id ?? [...(combat?.combatants ?? [])].find((c) => c.sceneId)?.sceneId ?? null;
+  return !here || !of || here === of;
+};
 /** D39 (spec 7.3): is there a map to ask on this client's scene? No zones drawn, or the fight's scene is not the one open here: nothing
     positional is asked of the map and the steps fall back to the GM, exactly as without the map module. */
-export const usable = () => { if (!available()) return false; const k = call("keys"); return !Array.isArray(k) || k.length > 0; };
+export const usable = (combat = null) => { if (!available() || !openFor(combat)) return false; const k = call("keys"); return !Array.isArray(k) || k.length > 0; };
 /* a token the map cannot place: of a scene that is not open (null), or standing outside every zone (zone null, no off-map area) */
 const placed = (token) => { const p = call("zoneOfToken", token); return !!p && (p.zone != null || !!p.area); };
 /** May this client write (the active GM)? Without the map's own answer nobody may. */
@@ -63,12 +69,13 @@ export function onEvent(fn) {
 /* ------------------------------------------------------------------ writes (executor only)
    e = { t:"zones", op, isInverse? }   ->   { ok:true, changed, result, op: { t:"zones", op, inverse } | null }  |  { ok:false, reason }
    `op` (the journal op) is null for an inverse: an undo records nothing new. */
-export async function perform(e) {
+export async function perform(e, combat = null) {
   const a = api();
   if (typeof a?.apply !== "function") return { ok: false, reason: "noZonesApi" };
   const op = e?.op;
   if (e?.isInverse ? !op || typeof op !== "object" : !ZP.validOp(op)) return { ok: false, reason: "badOp" };      // an inverse goes back as the map gave it
   if (!canWrite()) return { ok: false, reason: "notActiveGM" };
+  if (!openFor(combat)) return { ok: false, reason: "otherScene" };      // BH7-1: never into the scene the GM happens to look at
   try {
     const painted = !e.isInverse && op.op === "zone" ? ZP.paintedFire(zoneStates(op.zone)) : 0;      // U72: what the fire layer shows before the write
     const r = await a.apply(op);

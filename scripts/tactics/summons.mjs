@@ -46,7 +46,7 @@ export async function perform(combat, e, roster) {
         if (!ot || !scene) { ui.notifications?.warn(t("ITAC.warn.summonNoToken")); return { ok: false, reason: "noToken" }; }
         const name = t("ITAC.kit.summonName", { name: owner.name });
         const { actor, delta } = await Sys.summonGroup({ name, members: e.members, template: t("ITAC.kit.summonActor") }, Sys.actorOf(owner));
-        const data = (await actor.getTokenDocument({ ...beside(scene, ot), elevation: ot.elevation, hidden: ot.hidden, disposition: ot.disposition, actorLink: false, name, delta })).toObject();
+        const data = (await actor.getTokenDocument({ ...beside(scene, ot), elevation: ot.elevation, level: ot.level, hidden: ot.hidden, disposition: ot.disposition, actorLink: false, name, delta }, { parent: scene })).toObject();      // BH7-2: the owner's scene and scene level, not the viewed scene's initial one
         const [tok] = await scene.createEmbeddedDocuments("Token", [data], OPT);
         let cb;
         try {
@@ -104,7 +104,7 @@ export function syncCopies(combat, state) {
           const far = mine.slice(0, n).filter((td) => Math.hypot(td.x - ot.x, td.y - ot.y) > step(scene) * 2.5 * Math.max(1, ot.width ?? 1) || td.elevation !== ot.elevation || otherLevel(td, ot));      // the owner moved on (or changed level): its copies follow
           for (const [i, td] of far.entries()) {
             await td.update({ ...beside(scene, ot, i), elevation: ot.elevation }, { ...OPT, animate: false });
-            if (otherLevel(td, ot)) await Zones.perform({ t: "zones", op: { op: "tokens", rows: [{ id: td.id, ...Zones.levelOf(ot).row }] } });      // the level is the map's to write (zones-api.md section 12)
+            if (otherLevel(td, ot)) await Zones.perform({ t: "zones", op: { op: "tokens", rows: [{ id: td.id, ...Zones.levelOf(ot).row }] } }, combat);      // the level is the map's to write (zones-api.md section 12)
           }
           for (let i = mine.length; i < n; i++) make.push({ ...ot.toObject(), ...beside(scene, ot, i), _id: undefined, actorLink: false, name: t("ITAC.kit.copyName", { name: ot.name }), alpha: 0.7, locked: true,
             bar1: { attribute: null }, bar2: { attribute: null }, displayBars: 0, flags: { ...Zones.levelOf(ot).flags, [MOD]: { tactics: { copyOf: { combat: combat.id, owner } } } } });      // on the owner's level of the map; no other flag of the owner's token is copied
