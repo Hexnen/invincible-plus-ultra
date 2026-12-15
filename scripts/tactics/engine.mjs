@@ -135,8 +135,7 @@ async function perform(combat, e, after = null) {
 }
 /** the host of director-pure.mjs for one combat; `after`: the sends to other clients, held until the state write (run) */
 const hostFor = (combat, after = null) => ({
-  facts: () => makeFacts(combat), perform: (e) => perform(combat, e, after), now: () => Date.now(),
-  mapOpen: () => Zones.fightMapOpen(combat),
+  facts: () => makeFacts(combat), perform: (e) => perform(combat, e, after), now: () => Date.now(), mapOpen: () => Zones.fightMapOpen(combat),
   setting: (key) => settings.get(`${MOD}.${key}`),      // cleanup C6 (IPU-10): the module's one settings read (sync-local.mjs)
   /* `warn` (D90): a failure the engine contained (a step that threw, an inverse the documents refused): the fight goes on, the console keeps the trace */
   parts: () => Sys.participants(combat), rng, sceneFacts: () => Sys.sceneFacts(combat), warn: (what, err, more) => { try { console.warn(`${MOD} | tactics: ${what} failed`, more ?? {}, err); } catch { /* no console */ } },
