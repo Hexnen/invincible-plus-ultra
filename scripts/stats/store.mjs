@@ -55,12 +55,13 @@ export function highWater(t) { if (t > Q.hw) { Q.hw = t; arm(); } }
 /** the facts queued and not saved yet (FXQ2: a fight closed right after its last action reads them too) */
 export const queued = () => [...new Map([...(flying?.puts ?? []), ...Q.put]).values()].filter((x) => !Q.drop.has(x.id));
 /** the fight record as stored or as queued */
-export const fightRec = (key) => Q.dropFights.has(key) ? null : Q.fights.get(key) ?? flying?.fights.get(key) ?? all().fights[key] ?? null;
+export const fightRec = (key) => Q.dropFights.has(key) ? null : Q.fights.get(key) ?? (flying?.dropFights.has(key) ? null : flying?.fights.get(key) ?? all().fights[key] ?? null);
 export const actorRec = (id) => Q.actors.get(id) ?? flying?.actors.get(id) ?? all().actors[id] ?? null;
 /** every fight record, the queued ones included */
 export const fightsAll = () => {
   const o = { ...all().fights };
   for (const [k, r] of flying?.fights ?? []) o[k] = r;
+  for (const k of flying?.dropFights ?? []) delete o[k];
   for (const k of Q.dropFights) delete o[k];
   for (const [k, r] of Q.fights) o[k] = r;
   return o;
@@ -95,7 +96,7 @@ async function flush() {
   if (!Q.put.size && !Q.drop.size && !Q.fights.size && !Q.dropFights.size && !Q.actors.size && !Q.hw) return;
   const puts = [...Q.put.values()], drops = [...Q.drop], fights = [...Q.fights], dropF = [...Q.dropFights], actors = [...Q.actors], hw = Q.hw;
   Q.put.clear(); Q.drop.clear(); Q.fights.clear(); Q.dropFights.clear(); Q.actors.clear(); Q.hw = 0;
-  flying = { puts: new Map(puts.map((x) => [x.id, x])), fights: new Map(fights), actors: new Map(actors) };
+  flying = { puts: new Map(puts.map((x) => [x.id, x])), fights: new Map(fights), dropFights: new Set(dropF), actors: new Map(actors) };
   try { await write({ puts, drops, fights, dropF, actors, hw }); } catch (e) { requeue({ puts, drops, fights, dropF, actors, hw }); throw e; }
   finally { flying = null; }
 }

@@ -54,5 +54,18 @@ ck("a dropped fight is not listed while the old save runs", !S.fightsAll().c2 &&
 await release();
 ck("and not after it", !S.all().fights.c2 && !S.all().facts.some((x) => x.f === "c2"));
 
+// BH8W3: a fight DELETED by the save on its way stays deleted for the writer (the titles writer would otherwise save it again)
+S.fight("c3", { f: "c3", c: "combat", t1: 1 });
+S.put([{ ...fact("r3", "ev3"), f: "c3" }]);
+await S.settle(); S.changed();
+hold();
+S.dropFight("c3");
+S.settle(); await tick();
+ck("the deletion is under way", !!S.all().fights.c3);
+ck("a fight being deleted has no record", !S.fightRec("c3"));
+ck("a fight being deleted is not listed", !S.fightsAll().c3);
+await release();
+ck("and it is gone", !S.all().fights.c3);
+
 console.log(`sweep bh8-stats-inflight: ${n} checks, ${f} failed`);
 process.exit(f ? 1 : 0);
