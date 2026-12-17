@@ -20,6 +20,9 @@ const OPT = () => ({ render: false, ipuStats: true });
 const subs = subscribers("stats subscriber");      // cleanup C6 (IPU-13): util.mjs
 let version = 0, cache = null, timer = 0, chain = Promise.resolve();
 const Q = { put: new Map(), drop: new Set(), fights: new Map(), dropFights: new Set(), actors: new Map(), hw: 0 };
+/* BH8-1: the batch a save is writing right now (saves are one at a time). Every read of the writer below sees it too: it has left the queue
+   and is not in the documents yet, for two server round trips */
+let flying = null;
 
 export const journal = () => { try { return game.journal?.get(JOURNAL_ID) ?? null; } catch { return null; } };
 export const isStats = (doc) => doc?.id === JOURNAL_ID || doc?.parent?.id === JOURNAL_ID;
@@ -37,26 +40,31 @@ export function all() {
   return cache;
 }
 /** the fact ids already stored or waiting (the writer's own view, for de-duplication) */
-export const has = (id) => Q.put.has(id) || all().facts.some((x) => x.id === id);
+export const has = (id) => Q.put.has(id) || !!flying?.puts.has(id) || all().facts.some((x) => x.id === id);
 
 /* ------------------------------------------------------------------ the writer's queue */
 export function put(facts) { for (const x of facts ?? []) if (x?.id) { Q.put.set(x.id, x); Q.drop.delete(x.id); } arm(); }
 export function drop(ids) { for (const id of ids ?? []) { Q.put.delete(id); Q.drop.add(id); } arm(); }
 export function dropWhere(sel) {
-  const pending = [...Q.put.values()];
-  drop(P.idsToDrop([...all().facts, ...pending], sel));
+  drop(P.idsToDrop([...all().facts, ...(flying?.puts.values() ?? []), ...Q.put.values()], sel));
 }
 export function fight(key, rec) { if (key && rec) { Q.fights.set(key, rec); Q.dropFights.delete(key); arm(); } }
 export function dropFight(key) { if (!key) return; Q.fights.delete(key); Q.dropFights.add(key); dropWhere({ f: key }); }
 export function actor(id, rec) { if (id && rec) { Q.actors.set(id, rec); arm(); } }
 export function highWater(t) { if (t > Q.hw) { Q.hw = t; arm(); } }
 /** the facts queued and not saved yet (FXQ2: a fight closed right after its last action reads them too) */
-export const queued = () => [...Q.put.values()].filter((x) => !Q.drop.has(x.id));
+export const queued = () => [...new Map([...(flying?.puts ?? []), ...Q.put]).values()].filter((x) => !Q.drop.has(x.id));
 /** the fight record as stored or as queued */
-export const fightRec = (key) => Q.fights.get(key) ?? all().fights[key] ?? null;
-export const actorRec = (id) => Q.actors.get(id) ?? all().actors[id] ?? null;
+export const fightRec = (key) => Q.dropFights.has(key) ? null : Q.fights.get(key) ?? flying?.fights.get(key) ?? all().fights[key] ?? null;
+export const actorRec = (id) => Q.actors.get(id) ?? flying?.actors.get(id) ?? all().actors[id] ?? null;
 /** every fight record, the queued ones included */
-export const fightsAll = () => { const o = { ...all().fights }; for (const k of Q.dropFights) delete o[k]; for (const [k, r] of Q.fights) o[k] = r; return o; };
+export const fightsAll = () => {
+  const o = { ...all().fights };
+  for (const [k, r] of flying?.fights ?? []) o[k] = r;
+  for (const k of Q.dropFights) delete o[k];
+  for (const [k, r] of Q.fights) o[k] = r;
+  return o;
+};
 
 /* v14 deprecates the legacy "-=key": null deletion syntax (a compatibility warning per use): the ForcedDeletion operator where it exists (14), the legacy key on 13 */
 const del = docWrite.del;      // cleanup C6 (IPU-9): the module's one deletion (sync-local.mjs)
@@ -87,7 +95,9 @@ async function flush() {
   if (!Q.put.size && !Q.drop.size && !Q.fights.size && !Q.dropFights.size && !Q.actors.size && !Q.hw) return;
   const puts = [...Q.put.values()], drops = [...Q.drop], fights = [...Q.fights], dropF = [...Q.dropFights], actors = [...Q.actors], hw = Q.hw;
   Q.put.clear(); Q.drop.clear(); Q.fights.clear(); Q.dropFights.clear(); Q.actors.clear(); Q.hw = 0;
+  flying = { puts: new Map(puts.map((x) => [x.id, x])), fights: new Map(fights), actors: new Map(actors) };
   try { await write({ puts, drops, fights, dropF, actors, hw }); } catch (e) { requeue({ puts, drops, fights, dropF, actors, hw }); throw e; }
+  finally { flying = null; }
 }
 async function write({ puts, drops, fights, dropF, actors, hw }) {
   const j = await ensure();
