@@ -19,6 +19,7 @@ const ICON = "fa-solid fa-clock-rotate-left";
 const TEMPLATE = `modules/${MOD}/templates/log-tab.hbs`;
 export const tab = { mode: "pending", sheetClass: null, installed: false, error: null };
 const VIEWS = new WeakMap();
+const FOCUS = new WeakMap();      // app -> the control of the view that had the focus when a re-render replaced the tab section
 const logApi = () => game.modules.get(MOD)?.api?.log ?? null;
 const warn = (msg, e) => console.warn(`${MOD} | log tab: ${msg}`, e ?? "");
 
@@ -97,6 +98,12 @@ function installParts() {
     if (partId === TAB) { context.tab = context.tabs?.[TAB]; return context; }
     return oPPC.call(this, partId, context, ...rest);
   };
+  // Foundry restores the focus by selector before the view is back in the new section: the focused control (a half-typed annotation) is kept here
+  const oPSPS = P._preSyncPartState;
+  if (typeof oPSPS === "function") P._preSyncPartState = function (partId, newElement, priorElement, state) {
+    oPSPS.call(this, partId, newElement, priorElement, state);
+    if (partId === TAB) { const el = document.activeElement; if (el && priorElement.contains(el)) FOCUS.set(this, el); }
+  };
   C[PATCH] = true;
 }
 
@@ -139,6 +146,8 @@ function ensureMounted(app, element) {
     VIEWS.set(app, view);
   }
   view.attach(section);
+  const held = FOCUS.get(app);
+  if (held) { FOCUS.delete(app); if (view.root.contains(held) && (!document.activeElement || document.activeElement === document.body)) held.focus({ preventScroll: true }); }
   return view;
 }
 function onRender(app, element) {
