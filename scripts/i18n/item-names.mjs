@@ -311,8 +311,9 @@ function chatCard(message, el) {
     n.nodeValue = n.nodeValue.replace(text, (typed ? typed[0] : "") + out.filter((s, i) => i === 0 || s !== out[0]).join(" - "));
   }
   for (const strong of el.querySelectorAll("ul.effects > li strong")) {       // "[Wzmocnienie] Deadly Blast"
-    const m = /^(\[[^\]]+\]\s*)(.+)$/.exec(strong.textContent.trim()), hit = m ? pairs.find((x) => x.p.en === m[2].trim()) : null;
-    if (hit) strong.textContent = `${m[1]}${hit.p.shown}`;
+    const split = strong.querySelector?.(".isp-ename");      // module.js's chat hook ran first: the type and the name are two spans, no brackets
+    const m = split ? [null, "", split.textContent] : /^(\[[^\]]+\]\s*)(.+)$/.exec(strong.textContent.trim()), hit = m ? pairs.find((x) => x.p.en === m[2].trim()) : null;
+    if (hit) (split ?? strong).textContent = `${m[1]}${hit.p.shown}`;
   }
 }
 /* searching a sidebar list by the Polish name: the core matches the stored names, we add the entries whose SHOWN name matches */

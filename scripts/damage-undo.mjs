@@ -235,7 +235,10 @@ function damageCard(message, html) {
     a.dataset.tooltip = item.name;
     const icon = make("i", "fa-solid fa-bandage");
     icon.setAttribute("inert", "");
-    a.append(icon, document.createTextNode(ciName));
+    const text = document.createTextNode(ciName);
+    a.append(icon, text);
+    // the name this client shows (Polish on a Polish one); loaded apart, like the other areas: without it the stored name stands
+    import("./i18n/item-names.mjs").then(({ displayName }) => { text.nodeValue = a.dataset.tooltip = displayName(item); }).catch(() => {});
     const open = (ev) => { ev.preventDefault(); ev.stopPropagation(); item.sheet?.render(true); };
     a.addEventListener("click", open);
     a.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") open(ev); });
