@@ -715,10 +715,13 @@ export function installDamageUndo() {
       const key = "system.derived.health.value";
       const to = dmgNum(changes?.[key] ?? foundry.utils.getProperty(changes ?? {}, key));
       const from = dmgNum(actor?.system?.derived?.health?.value);
-      if (to === null || from === null || to >= from) return;
+      /* bughunt 9: a target already at 0 gets a write 0 -> 0 (the hook fires before the empty diff is dropped), and the system still rolls
+         a critical injury and posts the card: that hit is undone too. Damage got past the armor when it would take 1 Health to 0 */
+      const down = from === 0 && to === 0;
+      if (to === null || from === null || (to >= from && !down)) return;
       const hit = applySlot(actor.uuid, (w, s) => {
         if (s.healthTo !== null) return false;
-        const expected = expectedHealth(w.snap, actor, from);
+        const expected = expectedHealth(w.snap, actor, down ? 1 : from);
         return expected !== null && expected === to;
       });
       if (!hit) return;
