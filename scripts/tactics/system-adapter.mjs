@@ -89,7 +89,7 @@ export async function compat() {
     add("Health / Resolve", Number.isFinite(a.system?.derived?.health?.value) && Number.isFinite(a.system?.derived?.resolve?.value));
     add("slugfest damage", Number.isFinite(a.system?.derived?.slugfest?.damage));
     add("armor", a.system?.bonuses === undefined || typeof a.system.bonuses === "object");
-  } else add("actor data", false, "no superhero or npc actor in the world to look at");
+  } else add("actor data", true, "not checked: no superhero or npc actor in the world to look at");      // nothing to read is no change of the system
   /* U73: a compendium the system's manifest still declares but this server did not open is NOT a changed system: the world runs without
      it (a second Foundry server on the same data folder holds the pack's files, or the pack is damaged). It is named as that (`closed`),
      with its own sentence (main.mjs), so the GM looks at the server and not at the system's version. */
@@ -100,7 +100,7 @@ export async function compat() {
   pack("injuries table", INJURY_TABLE.split(".").slice(1, 3).join("."), table);
   const m = [...(game.messages?.contents ?? [])].reverse().find((x) => x.rolls?.[0]?.options?.game === "inv" || x.rolls?.[0]?.terms?.[0]?.constructor?.TYPE === "base");
   if (m) add("roll result getters", ["successCount", "baneCount", "pushCount"].every((k) => Number.isFinite(m.rolls[0][k])) && typeof m.rolls[0].pushable === "boolean");
-  else add("roll result getters", false, "no system roll in the chat log to look at");
+  else add("roll result getters", true, "not checked: no system roll in the chat log to look at");      // a new world, or a cleared chat log
   return out;
 }
 
