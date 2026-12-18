@@ -383,6 +383,9 @@ export class LogView {
     const ph = this.el.dataset.phase;
     this.#io?.disconnect();
     const keep = opts.keepScroll && this.scroller ? this.scroller.scrollTop : null;
+    // a half-typed GM annotation survives a redraw (every new entry redraws the list): take the open forms out, put them back below
+    const typing = document.activeElement;
+    const drafts = [...this.$body.querySelectorAll(".ipl-annot-form")].map((form) => ({ form, ...form.closest("li.ipl-row").dataset }));
     this.$body.replaceChildren();
     this.cur = null; this.plan = []; this.cursor = 0; this.rowsDone = 0;
     if (ph === "loading") {
@@ -410,8 +413,19 @@ export class LogView {
     this.$sentinel = h("div.ipl-sentinel", { "aria-hidden": "true" });
     this.$body.append(this.$days, this.$more, this.$sentinel);
     this.#renderMore(Math.max(PAGE, this.s.limit || PAGE));
+    for (const d of drafts) this.#restoreAnnot(d, typing);
     if (keep != null && this.scroller) this.scroller.scrollTop = keep;
     this.#observe();
+  }
+  #restoreAnnot({ form, id, aid }, typing) {
+    const li = [...this.$days.querySelectorAll("li.ipl-row")].find((x) => x.dataset.id === id && x.dataset.aid === aid);
+    const e = li && this.#entry(id, li); if (!e) return;
+    const box = li.querySelector(".ipl-detail");
+    if (!box.dataset.filled) this.#fillDetail(li, e);
+    const actions = li.querySelector(".ipl-actions");
+    if (actions) actions.after(form); else box.append(form);
+    li.querySelector('[data-ipl-act="annotate"]')?.setAttribute("aria-expanded", "true");
+    if (form.contains(typing)) typing.focus({ preventScroll: true });
   }
   /** Append the next `rows` rows (plus their day headings and session dividers). */
   #renderMore(rows) {
@@ -604,18 +618,20 @@ export class LogView {
     const ex = li.querySelector(".ipl-annot-form");
     if (ex) { ex.remove(); btn.setAttribute("aria-expanded", "false"); return; }
     const fid = `${this.id}-an-${id}`;
+    const now = () => form.closest("li.ipl-row")?.querySelector('[data-ipl-act="annotate"]') ?? btn;      // the row may have been redrawn since
     const form = h("form.ipl-annot-form", h("label", { for: fid }, t("IPL.UI.Annotate")), h("textarea.ipl-input", { id: fid, rows: "2", maxlength: "1000", placeholder: t("IPL.UI.AnnotatePh") }),
       h("p.ipl-err-t", { role: "alert", hidden: true }),
-      h("div.ipl-note-row", h("button.ipl-btn.ipl-sm.ipl-primary", { type: "submit" }, t("IPL.UI.AnnotateSave")), h("button.ipl-btn.ipl-sm", { type: "button", onclick: () => { form.remove(); btn.setAttribute("aria-expanded", "false"); btn.focus(); } }, t("IPL.UI.NoteCancel"))));
+      h("div.ipl-note-row", h("button.ipl-btn.ipl-sm.ipl-primary", { type: "submit" }, t("IPL.UI.AnnotateSave")), h("button.ipl-btn.ipl-sm", { type: "button", onclick: () => { const b = now(); form.remove(); b.setAttribute("aria-expanded", "false"); b.focus(); } }, t("IPL.UI.NoteCancel"))));
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const ta = form.querySelector("textarea"), err = form.querySelector(".ipl-err-t");
       if (!ta.value.trim()) { err.textContent = t("IPL.UI.NoteEmpty"); err.hidden = false; return; }
       const r = await this.src.annotate(id, ta.value.trim(), li.dataset.aid || undefined).catch(() => null);
       if (!r) { err.textContent = t("IPL.UI.NoteFailed"); err.hidden = false; return; }
-      form.remove(); btn.setAttribute("aria-expanded", "false"); setTimeout(() => this.#sync(), 400);
+      now().setAttribute("aria-expanded", "false"); form.remove(); setTimeout(() => this.#sync(), 400);
     });
-    li.querySelector(".ipl-actions")?.after(form) ?? li.querySelector(".ipl-detail").append(form);
+    const actions = li.querySelector(".ipl-actions");
+    if (actions) actions.after(form); else li.querySelector(".ipl-detail").append(form);
     btn.setAttribute("aria-expanded", "true"); form.querySelector("textarea").focus();
   }
   #redact(btn, id) {
