@@ -73,7 +73,7 @@ function personalitySection(ctx) {
   const d = ctx.data, s = ctx.state, words = s.personality ?? [];
   const list = persList(d, s), hasArch = d.persArch.length > 0;
   const sw = hasArch ? switchSet("pers-src", t("IPC.Persona.Source"), [{ value: "arch", label: t("IPC.Persona.SrcArch", { name: s.archetype ?? "", n: d.persArch.length }) }, { value: "all", label: t("IPC.Persona.SrcAll", { n: d.persAll.length }) }], d.psrc) : "";
-  const dup = words.length === 2 && nm(words[0]) === nm(words[1]);
+  const dup = !!words[0] && nm(words[0]) === nm(words[1]);
   const shown = list === d.persAll ? [...list].sort((x, y) => x.name.localeCompare(y.name)) : list;   // the long union list reads better alphabetically; the archetype's six keep their D6 order
   const chips = shown.map((e) => tog(e.name, words.some((w) => nm(w) === nm(e.name)), `data-act="toggle-word" data-word="${esc(e.name)}" data-fk="word-${esc(nm(e.name).replace(/[^a-z0-9]+/g, "-"))}"`)).join("");
   const input = (i) => `<div class="ipc-ps-word"><label class="ipc-field"><span>${esc(t("IPC.Persona.Pers.Word", { n: i + 1 }))}</span><input type="text" class="ipc-input" name="pw-${i}" data-save="pw" data-fk="pw-${i}" maxlength="30" autocomplete="off" value="${esc(words[i] ?? "")}"${dup ? ' aria-invalid="true"' : ""}></label>
@@ -265,7 +265,7 @@ export default {
         if (key === "pw") {
           const words = [val("pw-0"), val("pw-1")].map(clean);
           ctx.update((st) => ({ ...st, personality: trimWords(words) }), { coalesce: "pw" });
-          const dup = words.length === 2 && nm(words[0]) === nm(words[1]);
+          const dup = !!words[0] && nm(words[0]) === nm(words[1]);
           const note = root.querySelector("[data-dup]"); if (note) note.hidden = !dup;
           root.querySelectorAll('[data-save="pw"]').forEach((el) => (dup ? el.setAttribute("aria-invalid", "true") : el.removeAttribute("aria-invalid")));
         } else if (key === "drive" || key === "flaw") {
