@@ -6,6 +6,7 @@
 import { MOD } from "./util.mjs";
 import { t, errText } from "./tactics/lang.mjs";
 import { marks } from "./tactics/ui/model-pure.mjs";
+import { P1_PROMPTS } from "./tactics/ops-pure.mjs";
 
 export const WAIT = 7000;
 const say = (pl, en) => (String(game.i18n?.lang ?? "").startsWith("pl") ? pl : en);
@@ -38,7 +39,16 @@ function who(F, ref) {
     `No single combatant "${cut(key, 60)}". Combatants: ${all.map((c) => `${c.name} [${c.id}]`).join("; ")}`);
 }
 const factsOf = (F, c) => { try { return F.T.adapter.actorFacts(c.token?.actor ?? c.actor) ?? null; } catch { return null; } };
-const weaponsOf = (F, c) => { try { return (F.T.adapter.kitOf(c.token?.actor ?? c.actor)?.weapons ?? []).map((w) => clean({ id: w.id, name: w.name, variant: w.tag ?? w.opt, damage: w.damage, range: w.range?.join?.("-"), stress: w.stress || undefined })); } catch { return []; } };
+const actorOf = (c) => c?.token?.actor ?? c?.actor;
+/** what the dock offers: the kit's profiles, the plain gear weapons and, aboard, the vehicle's */
+const weaponsOf = (F, c) => {
+  try {
+    const A = F.T.adapter, own = A.weaponList?.(actorOf(c)) ?? A.kitOf(actorOf(c))?.weapons ?? [];
+    const vid = (F.state.statuses?.[c.id] ?? []).find((s) => s.id === "inVehicle")?.data?.vehicle;
+    const aboard = vid ? A.vehicleWeapons?.(actorOf(F.combat.combatants.get(vid)), vid) ?? [] : [];
+    return [...own, ...aboard].filter((w) => w.state !== "off" && !w.reactOnly).map((w) => clean({ id: w.id, name: w.name, variant: w.tag ?? w.opt, damage: w.damage, range: w.range?.join?.("-"), stress: w.stress || undefined }));
+  } catch { return []; }
+};
 
 /* ------------------------------------------------------------------ reads */
 function stateData({ journal = 6 } = {}) {
@@ -56,12 +66,12 @@ function stateData({ journal = 6 } = {}) {
     prompt: p.id, kind: p.kind, title: word(`ITAC.${p.to === "gm" ? "card" : "prompt"}.${p.kind}`, p.kind),
     to: p.to === "gm" ? "gm" : (p.to?.users ?? []).map((u) => game.users.get(u)?.name ?? u).join(", "), about: nameOf(F, p.about), inst: p.inst,
     multi: p.multi ? `${p.min ?? 0}-${p.max ?? "?"}` : undefined, freeText: !!p.free,
-    options: (p.options ?? []).slice(0, 24).map((o) => clean({ id: o.id, label: word(o.label ?? `ITAC.opt.${o.id}`, o.label ?? o.id), disabled: o.disabled ? reasonText(o.disabled) || true : undefined, stress: o.stress })),
+    options: (p.options ?? []).slice(0, 24).map((o) => clean({ id: o.id, name: p.kind === "surprise" ? nameOf(F, o.id) : undefined, label: word(o.label ?? `ITAC.opt.${o.id}`, o.label ?? o.id), disabled: o.disabled ? reasonText(o.disabled) || true : undefined, stress: o.stress })),
     data: p.data && Object.keys(p.data).length ? cut(JSON.stringify(p.data), 300) : undefined,
   }));
   const actions = [...(desk.info ?? []), ...(desk.manual ?? []).map((m) => ({ ...m, status: "manual" }))].map((i) => clean({
     inst: i.inst, action: i.action, label: word(i.label ?? `ITAC.action.${i.action}`, i.action), actor: i.actorName, targets: i.targets?.map((x) => `${x.name} [${x.id}]`), step: i.step, status: i.status, text: i.text,
-    outcomes: i.outcomes?.map((o) => clean({ target: o.name, hit: o.hit, net: o.net })),
+    outcomes: i.outcomes?.map((o) => clean({ target: o.name, result: o.hit ? "hit" : "miss", net: o.net })),
     rolls: (i.rolls ?? []).map((r) => clean({ roll: r.key, who: r.whoName, state: r.state, dice: r.dice, sixes: r.sixes, pushed: r.pushed || undefined, messageId: r.messageId })),
   }));
   const orderList = T.order().map((o) => clean({ slot: o.slot, card: o.card, members: o.members.map((m) => nameOf(F, m)), state: o.state, current: o.current }));
@@ -81,7 +91,7 @@ function barOf(F, c) {
 }
 const labelOfRow = (a) => a.name || word(a.label, a.id);
 const preview = async (F, actor, decl, extra) => (await F.T.request({ op: "preview", actor, decl, ...extra }))?.preview ?? null;
-const perTarget = (F, row) => Object.fromEntries(Object.entries(row ?? {}).map(([id, r]) => [nameOf(F, id), clean({ id, legal: r.ok, reason: reasonText(r.reason), dice: r.dice, hit: r.hit })]));
+const perTarget = (F, row) => Object.fromEntries(Object.entries(row ?? {}).map(([id, r]) => [nameOf(F, id), { legal: r.ok === true, ...clean({ id, reason: reasonText(r.reason), dice: r.dice, hit: r.hit }) }]));
 
 async function optionsData({ combatant, action, targets, weapon } = {}) {
   const F = fight(), c = who(F, combatant), bar = barOf(F, c);
@@ -94,7 +104,7 @@ async function optionsData({ combatant, action, targets, weapon } = {}) {
     weapons: weaponsOf(F, c),
     holdOff: bar.holdOff?.targets?.map((x) => clean({ slot: x.slot, card: x.card, members: x.names })),
   };
-  if (action === "move") out.moves = (F.T.movement.options(c.id) ?? []).filter((m) => !m.disabled).slice(0, 40).map((m) => clean({ to: m.to, mode: m.mode, cost: m.cost, stress: m.stress || undefined, distance: m.d }));
+  if (action === "move") out.moves = (F.T.movement.options(c.id) ?? []).filter((m) => !m.disabled).slice(0, 40).map((m) => clean({ to: m.to, mode: m.mode, cost: m.cost, stress: m.stress || undefined, distance: m.d, force: !!m.force, wreck: !!m.wreck, barriers: m.barriers?.length || undefined, needsGm: !!m.gm }));
   if (action && action !== "move") {
     const of = (targets?.length ? targets.map((x) => who(F, x)) : combatants(F).filter((x) => x.id !== c.id)).map((x) => x.id);
     const p = await preview(F, c.id, clean({ action, weapon }), { of });
@@ -160,18 +170,24 @@ function answerOf(args) {
   const p = F.state.prompts?.[args.prompt];
   if (!p || p.answered) no("Nie ma takiego otwartego pytania (tactics.state).", "No such open prompt (tactics.state).");
   const known = (id) => (p.options ?? []).some((o) => o.id === id);
-  const label = (id) => { const o = p.options?.find((x) => x.id === id); return o ? word(o.label ?? `ITAC.opt.${o.id}`, o.label ?? o.id) : id; };
+  const label = (id) => { if (p.kind === "surprise") return nameOf(F, id); const o = p.options?.find((x) => x.id === id); return o ? word(o.label ?? `ITAC.opt.${o.id}`, o.label ?? o.id) : id; };
+  /* the round driver's own prompts (triggers, surprise, cards) take other shapes than the action engine's */
+  const round = P1_PROMPTS.has(p.kind);
   let value;
   if (p.multi) {
     if (!args.choices) no("To pytanie przyjmuje listę „choices”.", "This prompt takes a list of \"choices\".");
     value = args.choices;
+    if (round) {
+      if (!value.every(known)) no(`Opcje: ${(p.options ?? []).map((o) => o.id).join(", ")}`, `Options: ${(p.options ?? []).map((o) => o.id).join(", ")}`);
+      value = { order: args.choices, skip: (p.options ?? []).map((o) => o.id).filter((id) => !args.choices.includes(id)) };
+    }
   } else {
     if (args.choice == null && args.text == null) no("Podaj „choice” albo „text”.", "Give \"choice\" or \"text\".");
     if (args.choice != null && !known(args.choice)) no(`Opcje: ${(p.options ?? []).map((o) => o.id).join(", ")}`, `Options: ${(p.options ?? []).map((o) => o.id).join(", ")}`);
     const extra = clean({ text: args.text, n: args.n, dice: args.dice, tokens: args.tokens });
-    value = args.choice == null ? args.text : Object.keys(extra).length ? { id: args.choice, ...extra } : args.choice;
+    value = args.choice == null ? args.text : !round && Object.keys(extra).length ? { id: args.choice, ...extra } : args.choice;
   }
-  const picked = p.multi ? value.map(label).join(", ") : [args.choice != null ? label(args.choice) : null, args.text ? `„${cut(args.text, 120)}”` : null].filter(Boolean).join(" ");
+  const picked = p.multi ? args.choices.map(label).join(", ") : [args.choice != null ? label(args.choice) : null, args.text ? `„${cut(args.text, 120)}”` : null].filter(Boolean).join(" ");
   return { F, value, summary: `${word(`ITAC.${p.to === "gm" ? "card" : "prompt"}.${p.kind}`, p.kind)}${p.about ? ` (${nameOf(F, p.about)})` : ""}: ${picked || say("nic", "nothing")}` };
 }
 
@@ -255,7 +271,7 @@ export function actions() {
         "Declares a combatant's action under the combat engine's rules. The Gamemaster's dice are thrown by themselves; then poll tactics.state (reactions, pushes)."),
       obj({ combatant, action: str("Action id from tactics.options", 60), targets: list("Targets"), weapon: str("Weapon id from tactics.options"), attr: str("Attribute, when the action lets you choose", 12),
         to: str("Destination of a move, from tactics.options", 60), opt: str("Choice an action asks for"), text: str("Description, for free actions", 300), mode: str("Way of moving / action mode", 40), power: str("Power"), zone: str("Zone", 40),
-        special: { enum: ["charge", "grapple", "grappleAttack"] }, stress: { type: "boolean", description: "Pay stress (stressed move)" }, fullAuto: { type: "boolean" }, area: { type: "boolean" }, wreck: { type: "boolean" }, noPush: { type: "boolean" },
+        special: { enum: ["charge", "grapple", "grappleAttack"] }, stress: { type: "boolean", description: "Pay stress (stressed move)" }, fullAuto: { type: "boolean" }, area: { type: "boolean" }, wreck: { type: "boolean" }, force: { type: "boolean", description: "A move that forces its barriers (as the option says)" }, noPush: { type: "boolean" },
         mod: { type: "integer", minimum: -12, maximum: 12, description: "Gamemaster's bonus or penalty dice" }, pulled: { type: "integer", minimum: 0, maximum: 99, description: "Pulled damage" } }, ["combatant", "action"]),
       declaration, (p) => send(() => p.F.T.request({ op: "declare", actor: p.c.id, decl: p.decl }))),
     write("tactics.answer", say("Walka taktyczna: odpowiedz", "Tactical fight: answer"),

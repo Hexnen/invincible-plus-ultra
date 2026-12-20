@@ -86,6 +86,23 @@ eq(sent.pop(), { op: "undo", tx: "tx1" }, "confirmed anew, it runs");
 T.desk = desk;
 ok((await A["tactics.gm"].run({ op: "set_outcome", inst: "i1" })).ok === false, "gm: a missing field is named");
 
+/* the round driver's lists (triggers, surprise) are not the action engine's arrays */
+state.prompts.p2 = { id: "p2", kind: "triggerQueue", to: "gm", multi: 1, options: [{ id: "a" }, { id: "b" }] };
+await A["tactics.answer"].run({ prompt: "p2", choices: ["b"] });
+eq(sent.pop(), { op: "answer", prompt: "p2", value: { order: ["b"], skip: ["a"] } }, "answer: a trigger queue");
+ok((await A["tactics.answer"].run({ prompt: "p2", choices: ["zz"] })).ok === false && !sent.length, "answer: an unknown trigger does not skip them all");
+state.prompts.p3 = { id: "p3", kind: "stunts", to: "gm", multi: true, options: [{ id: "x" }] };
+await A["tactics.answer"].run({ prompt: "p3", choices: ["x"] });
+eq(sent.pop(), { op: "answer", prompt: "p3", value: ["x"] }, "answer: the action engine's multi choice");
+delete state.prompts.p2; delete state.prompts.p3;
+/* gear weapons and a vehicle's, as the dock offers them */
+T.adapter.weaponList = () => [{ id: "g1", name: "Gun", damage: 2, range: [0, 2] }, { id: "o1", name: "Off", state: "off" }];
+T.adapter.vehicleWeapons = () => [{ id: "veh~V~i", name: "Cannon", damage: 4 }];
+state.statuses = { H1: [{ id: "inVehicle", data: { vehicle: "N1" } }] };
+eq((await A["tactics.options"].run({ combatant: "H1" })).data.weapons.map((w) => w.id), ["g1", "veh~V~i"], "options: the weapons");
+ok((await A["tactics.declare"].plan({ combatant: "H1", action: "slugfest", targets: ["N1"], weapon: "veh~V~i" })).summary, "declare: a vehicle weapon");
+state.statuses = {}; delete T.adapter.weaponList; delete T.adapter.vehicleWeapons;
+
 running = false;
 eq((await A["tactics.state"].run({})).data, { running: false, enabled: true }, "no fight");
 ok((await A["tactics.options"].run({ combatant: "H1" })).ok === false, "options without a fight");
