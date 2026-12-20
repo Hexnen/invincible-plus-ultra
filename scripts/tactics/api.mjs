@@ -55,6 +55,8 @@ function prompts(combat) {
 }
 /* everything the player surface / the GM desk draws (desk-pure.mjs); the ready requests in them go to request() */
 const player = (combat) => { const c = pick(combat); return Desk.playerModel(state(c), Engine.viewer(game.user, c), { ...Engine.context(c), P1: Eco }); };
+/* one combatant's action bar as staff see it (mcp.mjs: what can be declared now); a player's own bars are player().bars */
+const bar = (combatantId, combat) => { const c = pick(combat); return running && c && Store.isStaff(game.user) && Store.stateOf(c) ? Desk.barModel(state(c), combatantId, { ...Engine.context(c), P1: Eco }) : null; };
 const desk = (combat) => { const c = pick(combat); if (!running || !c || !Store.isStaff(game.user)) return null; const r = Store.read(c); return Desk.deskModel(r.state, r.log, Engine.context(c)); };
 
 /* the trailing combat: a Combat document, undefined, or (after at least one other argument) a string that is the id of a world Combat */
@@ -95,7 +97,7 @@ export const tacticsApi = {
   isWaiting: (combat) => running && Src.waiting(pick(combat)),
   budget: (combatantId, combat) => O.budgetOf(state(combat), combatantId),
   options: (combatantId, combat) => O.optionsOf(state(combat), combatantId, { resolve: resolveOf(combat, combatantId) }),
-  prompts, player, desk,
+  prompts, player, desk, bar,
   history: (combatantId, scope, tag, combat) => { const L = state(combat)?.ledger?.[combatantId]; return L ? Lg.history(L, scope, tag) : null; },
   triggers: (combat) => state(combat)?.triggers ?? [],
   journal: (combat) => (running ? Engine.journal(game.user, pick(combat)) : []),

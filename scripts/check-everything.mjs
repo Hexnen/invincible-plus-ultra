@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const SUITES = [
-  "tactics/check-all.mjs", "rules/check-all.mjs", "rules/check-parity-live.mjs",
+  "tactics/check-all.mjs", "check-mcp.mjs", "rules/check-all.mjs", "rules/check-parity-live.mjs",
   "base/check-base.mjs", "base/check-ev.mjs", "base/check-up.mjs", "base/check-lang.mjs",
   "chargen/check-rules.mjs", "chargen/check-lang.mjs", "chargen/apply-check-lang.mjs", "chargen/tables-check-lang.mjs",
   "log/check-log.mjs", "log/check-lang.mjs",

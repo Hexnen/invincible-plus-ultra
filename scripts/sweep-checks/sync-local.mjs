@@ -150,10 +150,10 @@ ck("settings.get: no game.settings at all -> fallback", settings.get(`${MOD}.a`,
 
 /* loader.mjs */
 {
-  const want = ["./i18n/system-texts.mjs", "./i18n/item-names.mjs", "./splash/main.mjs", "./challenges/main.mjs", "./hotpan-quiet.mjs", "./combat/main.mjs", "./kit.mjs", "./rolldialog.mjs", "./fontoption.mjs", "./tokenhalo/main.mjs", "./tokenreact/main.mjs", "./tokenanim/main.mjs", "./gore/main.mjs", "./gore/splatter.mjs", "./sheet-splatter.mjs", "./sheet-sounds.mjs", "./table/main.mjs", "./party/main.mjs", "./turn/main.mjs", "./diceeffects/main.mjs", "./slash/main.mjs", "./chargen/tables.mjs", "./chargen/apply.mjs", "./chargen/main.mjs", "./base/main.mjs", "./log/main.mjs", "./session/main.mjs", "./tactics/main.mjs", "./stats/main.mjs"];
+  const want = ["./i18n/system-texts.mjs", "./i18n/item-names.mjs", "./splash/main.mjs", "./challenges/main.mjs", "./hotpan-quiet.mjs", "./combat/main.mjs", "./kit.mjs", "./rolldialog.mjs", "./fontoption.mjs", "./tokenhalo/main.mjs", "./tokenreact/main.mjs", "./tokenanim/main.mjs", "./gore/main.mjs", "./gore/splatter.mjs", "./sheet-splatter.mjs", "./sheet-sounds.mjs", "./table/main.mjs", "./party/main.mjs", "./turn/main.mjs", "./diceeffects/main.mjs", "./slash/main.mjs", "./chargen/tables.mjs", "./chargen/apply.mjs", "./chargen/main.mjs", "./base/main.mjs", "./log/main.mjs", "./session/main.mjs", "./tactics/main.mjs", "./stats/main.mjs", "./mcp.mjs"];
   ck("loader: the areas in module.js's old order", eqj(AREAS.map((a) => a.path), want));
   const plain = AREAS.filter((a) => !a.phases).map((a) => `${a.path}:${a.call}`);
-  ck("loader: init for the two language areas, start() without phases for the kit, the roll dialog and the two chargen data files", eqj(plain, ["./i18n/system-texts.mjs:init", "./i18n/item-names.mjs:init", "./kit.mjs:start", "./rolldialog.mjs:start", "./chargen/tables.mjs:start", "./chargen/apply.mjs:start"]));
+  ck("loader: init for the two language areas, start() without phases for the kit, the roll dialog and the two chargen data files", eqj(plain, ["./i18n/system-texts.mjs:init", "./i18n/item-names.mjs:init", "./kit.mjs:start", "./rolldialog.mjs:start", "./chargen/tables.mjs:start", "./chargen/apply.mjs:start", "./mcp.mjs:start"]));
   const { existsSync } = await import("node:fs");
   ck("loader: every area's file exists", AREAS.every((a) => existsSync(new URL(`../${a.path.slice(2)}`, import.meta.url))));
   const asked = [], calls = [], warned = [];
