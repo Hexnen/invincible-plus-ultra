@@ -11,7 +11,7 @@
    reaches (zones-adapter.pick; shown to this client only); a token dragged into another zone lands in the same panel with that zone
    chosen (movement.setDragSurface), so the price is confirmed in one place. The move itself is a request like any other.
    Everything is in try / catch: a failure here must not break the tracker. */
-import { scope } from "../../sync-local.mjs";
+import { scope, page } from "../../sync-local.mjs";
 import * as Store from "../store.mjs";
 import * as Sys from "../system-adapter.mjs";
 import * as Engine from "../engine.mjs";
@@ -35,6 +35,7 @@ import * as Feedback from "./feedback.mjs";
 import * as Camera from "./camera.mjs";
 import * as Lay from "./layout-pure.mjs";
 import * as AutoSkip from "./autoskip-pure.mjs";      // ANSA (UXC-1): the initiative bar's auto-skip tick
+import * as AutoAnswer from "./autoanswer-pure.mjs";      // TEMPO-3, TEMPO-5: the questions this user lets the game answer
 import * as Tip from "./tip.mjs";
 import { visibleRect } from "./dom.mjs";
 import { setVar } from "./vars.mjs";
@@ -177,6 +178,8 @@ function wayOf(cb) { try { const a = Sys.actorOf(cb), f = a ? Sys.actorFacts(a) 
 function factsOf(combat) {
   const staff = Store.isStaff(game.user), view = Api.state(combat), ctx = Engine.context(combat);
   return {
+    autoAccept: !!layout.autoAccept, autoDraw: !!layout.autoDraw,      // TEMPO-3, TEMPO-5
+    veteran: (id) => { try { const a = Sys.actorOf(combat.combatants.get(id)); return !!a && (staff || a.isOwner) && Sys.actorFacts(a)?.veteran === true; } catch { return false; } },
     view, me: game.user.id, staff, autoSkip: AutoSkip.get(),      // ANSA (UXC-1): the tick on the initiative bar
     c: (id) => { const cb = combat.combatants.get(id), base = cb ? ctx.c(id) : null; return base ? { name: base.name, npc: base.npc, team: base.team ?? null, kind: base.kind ?? null, img: portrait(cb), summonOf: cb.flags?.[Store.MOD]?.tactics?.summonOf ?? null,
       way: view?.kind === "chase" ? wayOf(cb) : null } : null; },      // CHASE2: on foot or in the air, as the chase panel draws a unit (a power of flight is seen by all)
@@ -318,6 +321,17 @@ async function rollAct(act) {
     refresh();
   } catch (e) { console.warn(LOG, "roll action failed", e); notify("warn", t("ITAC.warn.rollDialog")); }
 }
+/* TEMPO-3, TEMPO-5: the answers this user switched on in the dock, given by the way a click would go, once each, by the user's acting page */
+const autoDone = new Set(), autoOff = new Set();
+function autoAnswers(combat, model, facts, held) {
+  const draws = AutoAnswer.drawDue(facts.view, facts, layout.autoDraw).filter((id) => !autoOff.has(id));
+  const hits = held ? [] : AutoAnswer.acceptDue(model?.rolls, facts, layout.autoAccept, autoDone);
+  if (autoDone.size > 300) autoDone.clear();
+  const mine = (f) => page.acting().then((yes) => (yes ? f() : null)).catch((e) => console.warn(LOG, "auto answer failed", e));
+  for (const r of hits) { autoDone.add(r.messageId); mine(() => rollAct({ do: "accept", inst: r.inst, key: r.key })); }
+  for (const id of draws) if (!autoDone.has(id)) { autoDone.add(id); mine(() => Api.answer(id, "draw", combat).then((env) => { if (env?.ok === false) { autoOff.add(id); schedule(); } })); }
+  return draws;      // their cards are not shown
+}
 /* the dock's model for staff: the bar of whoever has the turn (or of the combatant the GM chose), from the full state */
 function staffModel(combat, desk) {
   const state = Api.state(combat), cid = st.dock.sel && state?.ledger?.[st.dock.sel] ? st.dock.sel : state?.init?.curMember ?? null;
@@ -348,6 +362,7 @@ function refresh() {
     newsWin = NewsP.newsWindow(newsWin, { combat: combat.id, fight: NewsP.fightNow(facts.view), round: facts.view?.round ?? null, member: NewsP.memberOf(facts.view), newest: NewsP.newest(facts.view?.news) });      // BH4-1 / BH4-2: the fight's tag, the round; FXN: a concealed turn counts
     st.dock.newsFrom = newsWin.from;
     const desk = staff ? Api.desk(combat) : null;
+    if (desk?.cards && layout.autoDraw) { const ids = AutoAnswer.drawDue(facts.view, facts, true).filter((id) => !autoOff.has(id)); if (ids.length) desk.cards = desk.cards.filter((c) => !ids.includes(c.id)); }      // TEMPO-5
     const diceNow = Wait.diceHolds(diceBusy(), diceSince(), Date.now()).on;      // ANSC: do the 3D dice of a roll hold this client's surfaces now; FXB2: timed by the run in the air
     let deskD = null;
     if (staff) {
@@ -362,6 +377,9 @@ function refresh() {
       deskD = Model.deskData(desk, st.desk, facts, t);
     } else { cardsWere = null; Desk.render({ show: false }); }
     const model = staff ? staffModel(combat, desk) : Api.player(combat);
+    const autoIds = autoAnswers(combat, model, facts, diceNow);
+    if (layout.autoAccept && diceNow) diceThen();      // the hit is accepted when its dice have landed
+    if (autoIds.length && model?.prompts) model.prompts = model.prompts.filter((p) => !autoIds.includes(p.id));
     st.dock.picks = Model.carryPicks(st.dock.picks, dockCardsWere, model?.prompts ?? []); dockCardsWere = model?.prompts ?? [];      // FXV (FXF-11)
     const data = Model.dockData(model, st.dock, facts, t);
     /* CHASE (U169 / U170): while the chase panel stands, the dock's line and cards do not say the chase again */
@@ -521,6 +539,7 @@ function patchDock(patch) {
 }
 function setDock(patch) {
   if (patch && "camera" in patch) { Board.setCamera(patch.camera); patch = Object.fromEntries(Object.entries(patch).filter(([k]) => k !== "camera")); }      // W1 (U42): the map keeps this user's choice
+  for (const k of ["autoAccept", "autoDraw"]) if (patch && k in patch) { remember({ [k]: patch[k] === true }); const { [k]: _, ...rest } = patch; patch = rest; }      // TEMPO-3, TEMPO-5: kept in the user's layout
   if (patch && "hotbar" in patch) { remember({ hotbar: !!patch.hotbar }); try { globalThis.localStorage?.setItem(HOTBAR_KEY, patch.hotbar ? "1" : "0"); } catch { /* private window */ } }
   patchDock(patch); refresh();
 }

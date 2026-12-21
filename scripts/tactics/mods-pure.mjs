@@ -90,6 +90,16 @@ export const STATUS_IDS = Object.freeze(["broken", "unconscious", "dying", "dead
    friendly stands with the heroes, engine.mjs), else by `npc`. The rules of an NPC (its wounds [B2771], who pushes, secret numbers) still read `npc`. */
 export const teamOf = (f) => (f?.team === "heroes" || f?.team === "gm" ? f.team : f?.npc ? "gm" : "heroes");
 export const sameTeam = (a, b) => teamOf(a) === teamOf(b);
+/** TEMPO-2 (the user, 2026-12-21): the GM's standing answers of the WHOLE FIGHT live beside the per-NPC ones, under this key of `state.npc`. */
+export const ALL_NPCS = "@all";
+/** The standing answers in force for one NPC: its own, and where it has none, the fight's (defence and the fate at 0 Health only). Not for a
+    major NPC nor for one that fights on the heroes' side: those ask as before. A group settled quickly keeps its own way of defending. */
+export function policyOf(state, c, cid) {
+  const own = state?.npc?.[cid] ?? {}, all = state?.npc?.[ALL_NPCS];
+  if (!all || !c?.npc || c.major === true || [true, "yes"].includes(own.major) || sameTeam(c, { npc: false })) return own;
+  const out = { ...(all.onBroken ? { onBroken: all.onBroken } : {}), ...(own.quick === true ? {} : { ...(all.block ? { block: all.block } : {}), ...(all.dodge ? { dodge: all.dodge } : {}) }), ...own };
+  return out;
+}
 export const statusesOf = (state, cid) => state.statuses?.[cid] ?? [];
 export const hasStatus = (state, cid, id) => statusesOf(state, cid).some((s) => s.id === id);
 export function statusAdd(state, cid, st) {

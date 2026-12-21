@@ -80,6 +80,7 @@ function rollView(state, r, viewer, meta) {
   const out = { key: r.key, who: r.who, sixes: r.sixes, ones: r.ones, pushed: r.pushed, pushable: r.pushable, messageId: r.messageId };
   if (r.forced != null) out.forced = { sixes: r.forced.sixes };
   if (!numbersHidden(state, r.who, meta, "stats")) { out.attr = r.attr; out.pool = r.pool; }      // spec 10: unrevealed NPC numbers leave the roll record
+  if (r.hit && r.req?.users?.includes(viewer.id)) out.hit = 1;                        // TEMPO-3: for the roller alone
   if (r.req) out.req = r.req.users?.includes(viewer.id) ? { rid: r.req.rid, users: r.req.users, dice: out.pool ? r.req.dice : undefined, maxPush: r.req.maxPush, label: r.req.label, mode: r.req.mode } : { users: r.req.users };
   return out;
 }

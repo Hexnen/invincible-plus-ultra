@@ -39,6 +39,8 @@ export function clean(raw, seed = null) {
     desk: r?.desk === "open" || r?.desk === "folded" ? r.desk : null,      // null: the desk opens or folds by the room the window has, until the GM chooses
     folds,
     autoSkip: r?.autoSkip === true,      // ANSA (UXC-1, FXP-6, FXN-1): the auto-skip tick (ui/autoskip-pure.mjs); anything but true is off
+    /* TEMPO-3, TEMPO-5 (2026-12-21): the dock's two switches (ui/autoanswer-pure.mjs); there only while on */
+    ...(r?.autoAccept === true ? { autoAccept: true } : {}), ...(r?.autoDraw === true ? { autoDraw: true } : {}),
   };
 }
 /** is part `id` of the Table tab folded? */
@@ -57,6 +59,8 @@ export function stored(layout) {
   if (l.desk) out.desk = l.desk;
   if (Object.keys(l.folds).length) out.folds = l.folds;
   if (l.autoSkip) out.autoSkip = true;
+  if (l.autoAccept) out.autoAccept = true;
+  if (l.autoDraw) out.autoDraw = true;
   return out;
 }
 /** U64: how the desk stands when the surfaces start: { collapsed, touched } from the layout, or null (by the room) */

@@ -3,6 +3,7 @@
    every import path stays as it was. Pure like model-pure.mjs (no Foundry or browser globals, node-tested in check-ui.mjs). */
 import { dice } from "../../rules/index.mjs";
 import { conditions } from "../mods-pure.mjs";
+import { losesFull } from "../economy-pure.mjs";
 import { whyOf } from "./feedback-pure.mjs";
 import { BANDS, bandOf } from "../flows/kit.mjs";
 import { isKey, has, cap, marks, labelOf, reasonText, costText, attrText, attrAccText, nameOf, pct, zoneText, bare, DEF_ATTR } from "./model-pure.mjs";
@@ -270,6 +271,8 @@ export function askData(p, o) {
   /* ANSH (ANSEL-3, U19-4): diving in to take the hit [B2115] needs a body free to move; a guardian held, snared or trapped AFTER the card
      came keeps the card, but its answer is greyed with the reason now, as the engine would refuse it (flows/kit.mjs reactionFit) */
   const bodyBound = kind === "reaction" && p.about && facts.view ? (() => { try { const k = conditions(facts.view, p.about); return k.held ? "held" : k.snared ? "snared" : k.trapped ? "trapped" : null; } catch { return null; } })() : null;
+  /* TEMPO-1 (2026-12-21): the quick action is gone, so an answer paid with one takes the full action of the turn still to come: said on the card */
+  const costly = p.about && facts.view && (p.options ?? []).some((x) => x.cost === "quick" && !x.disabled) ? (() => { try { return losesFull(facts.view, p.about); } catch { return false; } })() : false;
   const options = [...placeOpts, ...[...(p.options ?? []), ...(gx?.added ?? [])].filter((x) => !places.includes(x)).map((x0) => {
     const x = bodyBound && !x0.disabled && x0.data?.effect === "swapTarget" ? { ...x0, disabled: bodyBound } : x0;
     const mine =tkPicked.filter((id) => (x.data?.tokens ?? []).some((k) => k.id === id));
@@ -287,7 +290,7 @@ export function askData(p, o) {
       /* U83: a greyed answer keeps the size of the others: why it cannot be chosen and what to do about it (U54 / U68) stand in its
          tooltip, under what it does; U51: the answer shows its name, the tooltip says what is not on it. U93: an answer that shows
          its price as marks names them in its tooltip (the price line: each mark, then its name) */
-      tip: stTip || why || price ? tipOf(null, why && unit && !isFree(x.cost) ? tipCost(t, x.cost, x.stress, why) : null, why, [stTip], tipPrice(t, x.cost, x.stress, why, { out: kind === "reaction" })) : null, pv: pb && !x.disabled ? pvCost(pb, x.cost, x.stress) : null,
+      tip: stTip || why || price ? tipOf(null, why && unit && !isFree(x.cost) ? tipCost(t, x.cost, x.stress, why) : null, why, [stTip, costly && x.cost === "quick" && !x.disabled ? t("ITAC.ui.pv.losesFull") : null], tipPrice(t, x.cost, x.stress, why, { out: kind === "reaction" })) : null, pv: pb && !x.disabled ? pvCost(pb, x.cost, x.stress) : null,
       note: odds(x.id), disabled: why?.text ?? null, picked: picks.includes(x.id), pass: x.id === "pass", zones,
       req: x.disabled || p.multi ? null : value && x.req ? p.answerReq(value) : x.req,
       zoneReq: zones && !x.disabled ? (zone) => p.answerReq({ id: x.id, zone: String(zone) }) : null,      // an option that carries zones: the place picked on the map rides along [D]
@@ -324,6 +327,7 @@ export function askData(p, o) {
     options.length = 0; options.push(...rest.slice(0, at), ...rows, ...rest.slice(at));
   }
   const lines = linesOf(p, t, facts, { inst, desk });
+  if (costly) lines.push(t("ITAC.ui.line.losesFull"));
   /* U153: a card of many stunts (three sixes) is a wall of equal buttons: the stunts on the target stand in small groups of what they do
      (damage, control, another opponent, the own idea), each under its caption, the ones that cannot be taken now last in their group.
      The keys follow the order shown. A card of a few stunts stays as it was. */

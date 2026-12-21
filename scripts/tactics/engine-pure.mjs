@@ -139,7 +139,7 @@ export const dead = ([p]) => p[0] === "ledger" && !(p.length === 3 && CARRIED.in
    takes them away); an undo gives back what still exists, so the writes into those tables for one who is gone are left out, as the
    writes into the ledgers of a finished round are. (One whom the same undo brings back, a summoned group, is there again by then.) */
 const PER_COMBATANT = ["ledger", "statuses", "free", "npc", "revealed", "knowledge"];
-const goneOf = (X) => { let f = null; return ([p]) => PER_COMBATANT.includes(p[0]) && p.length >= 2 && !(f ??= X.host.facts()).c(p[1]); };
+const goneOf = (X) => { let f = null; return ([p]) => PER_COMBATANT.includes(p[0]) && p.length >= 2 && !(p[0] === "npc" && p[1] === M.ALL_NPCS) && !(f ??= X.host.facts()).c(p[1]); };
 export const liveOp = (X, op, round) => {
   if (op.t !== "state") return op;
   const old = round != null && round !== X.state.round, gone = goneOf(X), out = (w) => (old && dead(w)) || gone(w);

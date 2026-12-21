@@ -63,6 +63,14 @@ export function canPay(state, cid, cost, o = {}) {
   if (held) return { ok: false, reason: "crewOrder", pay: null, gmMayAllow: true };
   return { ok: false, reason: base.reason === "fullOnTurn" ? "notYourTurn" : base.reason, pay: null, gmMayAllow: !!base.gmMayAllow };
 }
+/** TEMPO-1 (the user, 2026-12-21): would a quick answer out of turn (a block, a dodge) take the FULL action [L3] [B2290-2291] of somebody who
+    still has a turn to spend it on this round? After its turn the full action is worth nothing more, so nothing is lost then. */
+export function losesFull(state, cid) {
+  const c = canPay(state, cid, "quick", { interrupt: true, defense: true });
+  if (!c.ok || !c.forfeitsFull) return false;
+  const slots = (state?.init?.slots ?? []).filter((s) => !s.extra && s.members.includes(cid));
+  return !slots.length || slots.some((s) => !s.done.includes(cid));
+}
 /** Write the ledger entry of a paid action. `grant` = the unit canPay named (null: the base pair). -> { ok, ledger, entryId, stress } */
 export function pay(state, cid, cost, o = {}, data = {}) {
   const L = ledgerOf(state, cid), req = request(state, cid, cost, o);

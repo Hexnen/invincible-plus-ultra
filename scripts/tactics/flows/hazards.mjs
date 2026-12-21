@@ -59,8 +59,8 @@ export const blast = {
         if (I.data.def[t] !== undefined) continue;
         if (!I.data.pk?.[key]) {
           if (!dodgeOf(v, t).ok || K.phased(v.state, t)) { I.data.def[t] = null; continue; }      // cannot dodge, or nothing to pay with: not asked (plan 5.2 step 4); Z2 [B1941]: nothing to dodge for one who is phased
-          const pol = v.state.npc?.[t]?.dodge, p = { key, kind: "hazardDodge", to: K.addressee(v, t), about: t, options: [{ id: "dodge", label: "ITAC.action.dodge", cost: "quick" }, { id: K.PASS, label: "ITAC.opt.pass" }], data: { hazard: hzOf(I).kind, dice: poolOf(hzOf(I)) } };
-          if (tf.npc && pol === "always") p.auto = { option: "dodge", reason: "npcDefault" }; else if (tf.npc && (pol === "never" || K.quickGroup(v, t))) p.auto = { option: K.PASS, reason: K.quickGroup(v, t) ? "quick" : "npcDefault" };      // U61
+          const pol = M.policyOf(v.state, tf, t).dodge, p = { key, kind: "hazardDodge", to: K.addressee(v, t), about: t, options: [{ id: "dodge", label: "ITAC.action.dodge", cost: "quick" }, { id: K.PASS, label: "ITAC.opt.pass" }], data: { hazard: hzOf(I).kind, dice: poolOf(hzOf(I)) } };
+          if (tf.npc && pol === "always" && !P1.losesFull(v.state, t)) p.auto = { option: "dodge", reason: "npcDefault" }; else if (tf.npc && (pol === "never" || K.quickGroup(v, t))) p.auto = { option: K.PASS, reason: K.quickGroup(v, t) ? "quick" : "npcDefault" };      // U61
           R.prompts.push(p); waiting = true; continue;
         }
         if (!K.isAnswered(v, I, key)) { waiting = true; continue; }

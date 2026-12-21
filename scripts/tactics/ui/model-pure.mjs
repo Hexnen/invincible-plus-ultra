@@ -242,7 +242,7 @@ function newsText(n, facts, t) {
        line cut at its place's end loses the stunts' names (they stand in the tooltip), never "broken" or the injury */
     const bits = [verdict, dealt, r.out > 0 ? t("ITAC.ui.news.out", { n: r.out }) : null, r.down ? t("ITAC.status.broken").toLowerCase() : null, r.crit && Number.isFinite(r.crit.n) ? t("ITAC.float.crit", { n: r.crit.n, name: t(`ITAC.crit.${r.crit.id}`, {}, "") }) : null, r.fate ? t(`ITAC.ui.news.fate.${r.fate}`, {}, "") : null,      /* FXA2 (U198): an injury that kills says so */
       r.land ? t("ITAC.ui.news.land", { zone: zoneText(facts, t, r.land) }) : null, r.seat ? t("ITAC.ui.news.thrownOut", { vehicle: nameOf(facts, r.seat, t) }) : null,      // FXP (U181) where a knockback landed
-      ...(r.stunts ?? []).filter((s) => !(s === "doubleDamage" && r.taken === 0)).map((s) => t(`ITAC.stunt.${s}`, {}, String(s)))].filter(Boolean);      // D127
+      ...(r.stunts ?? []).filter((s) => !(s === "doubleDamage" && r.taken === 0)).map((s) => { const n = t(`ITAC.stunt.${s}`, {}, String(s)); return r.taken === 0 && (s === "stun" || s === "suppressed") ? t("ITAC.ui.news.noEffect", { what: n }) : n; })].filter(Boolean);      // D127; 2026-12-21: these two need damage [B2436], [B2517]
     return `${nameOf(facts, r.target, t)}: ${bits.join(", ")}`;
   });
   /* a hazard that hurt nobody says so once, with the names after it (four "no damage" in a row is one fact) */

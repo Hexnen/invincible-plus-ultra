@@ -176,7 +176,7 @@ async function slain(answer, o = {}) {
   await H.req("p3", decl("E", "slugfest", ["N1"])); await pass(H); await H.roll("attack", 2);
   const sp = H.prompt("stunts"); if (sp) await H.req("p3", { op: "answer", prompt: sp.id, value: ["knockback@N1"] });
   const k2 = H.prompt("knockDir"); if (k2) await H.req("p3", { op: "answer", prompt: k2.id, value: "to:z1" });
-  ok(!!H.prompt("direction"), "U181: a hero's knockback still goes to the GM's confirmation card");
+  eq([H.prompt("direction"), H.spot("N1")], [null, "z1"], "TEMPO-4 (2026-12-21): a hero's plain knockback lands without the GM's card, as an NPC's does");
 }
 
 /* ================================================================== U182: no Warning Call against an attacker the warner cannot see */

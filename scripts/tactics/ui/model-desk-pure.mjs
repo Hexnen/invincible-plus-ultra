@@ -155,6 +155,8 @@ export function deskData(model, own, facts, t) {
       /* U61: a minion group can be settled quickly: one card per hit (how many fall, knocked out or killed), no defence, no pushed roll */
       ...(n.group ? [{ id: "quick", label: t("ITAC.ui.policy.quick"), tip: t("ITAC.ui.policy.quick.tip"), choices: [false, true].map((v) => ({ id: v ? "yes" : "no", label: t(`ITAC.ui.policy.${v ? "yes" : "no"}`), on: (n.policy.quick === true) === v, req: n.policyReq({ quick: v }) })) }] : [])],
     reveal: ["stats", "powers", "health"].map((k) => ({ id: k, label: t(`ITAC.ui.reveal.${k}`), on: !!n.revealed[k], req: n.revealReq({ [k]: !n.revealed[k] }) })) }));
+  const na = model.npcAll, npcAll = na ? { id: "all", name: t("ITAC.ui.table.allNpcs"), tip: t("ITAC.ui.table.allNpcs.tip"),      // TEMPO-2
+    policy: ["block", "dodge", "onBroken"].map((k) => ({ id: k, label: t(`ITAC.ui.policy.${k}`), choices: POL[k].map((v) => ({ id: v, label: t(`ITAC.ui.policy.${v}`), on: na.policy[k] === v, req: na.policyReq({ [k]: v }) })) })) } : null;
   const waiting = waitingData(model.waiting, facts, t);
   const count = cards.length + model.manual.length;
   /* the GM's own forced move (who, away from whom or straight up or down, how far, how hard) and fall, for what no action of the engine
@@ -206,7 +208,7 @@ export function deskData(model, own, facts, t) {
     turn: "",      // U52: the round and whose turn it is stand on the initiative bar (and the name, numbered, on the bar of the dock)
     turnNote: model.turn?.combatant && facts.c?.(model.turn.combatant)?.npc ? spent(model.turn.combatant) : null,
     stack: model.info.map((i) => instData(i, model, own, facts, t)).reverse(), manual: model.manual.map((m) => manualData(m, own, facts, t)),
-    cards, force, hazard, karma, empty: t("ITAC.ui.desk.empty"), journal: rounds, journalEmpty: t("ITAC.ui.journal.empty"), npcs, npcsEmpty: t("ITAC.ui.table.empty"), npcsTitle: t("ITAC.ui.table.npcs"),
+    cards, force, hazard, karma, empty: t("ITAC.ui.desk.empty"), journal: rounds, journalEmpty: t("ITAC.ui.journal.empty"), npcs, npcAll, npcsEmpty: t("ITAC.ui.table.empty"), npcsTitle: t("ITAC.ui.table.npcs"),
     mode: { label: t("ITAC.ui.mode"), choices: ["tactical", "free"].map((m) => ({ id: m, label: t(`ITAC.ui.mode.${m}`), on: model.mode === m, req: model.modeReq(m) })) },
     fight: fightCmds(own, t),
     labels: { override: t("ITAC.cmd.override"), set: t("ITAC.ui.set"), step: t("ITAC.ui.stepLabel"), queue: t("ITAC.ui.queue"), action: t("ITAC.ui.inProgress"), manual: t("ITAC.ui.manual"), collapse: t("ITAC.ui.desk.collapse"), expand: t("ITAC.ui.desk.expand", { n: count }),

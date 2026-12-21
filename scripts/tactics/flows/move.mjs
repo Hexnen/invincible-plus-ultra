@@ -385,9 +385,9 @@ export const forced = {
     /* spec 9.5 step 6: the GM confirms where a thrown character goes. [A7]: whether it then falls is the GM's word on the same card. */
     confirm(v, inst) {
       const I = K.draft(inst), R = K.result(I), mv = I.data.mv, can = mv.vertical ? mv.total > 0 : mv.zones.length > 1;
-      /* FXP (U181): the GM named the direction of an NPC's knockback on its card already; a path with nothing more to decide (the whole
+      /* FXP (U181): the direction of a knockback was named on its card already (TEMPO-4, 2026-12-21: by the hero's player too); a path with nothing more to decide (the whole
          distance on the map, no wall on it, ending on the ground: no fall to weigh [A7]) then goes without a second card. The edge of the
-         map, a wall, a drop, a vertical throw, and a hero's knockback (the GM's confirmation of the player's word, spec 9.5 step 6) still ask. */
+         map, a wall, a drop and a vertical throw still ask (spec 9.5 step 6). */
       const plain = can && I.data.forced?.gmDir === 1 && !mv.vertical && !mv.edge && !(mv.walls ?? []).length && !!mv.end && !mv.end.airborne && (mv.end.level == null || mv.end.level === "ground");
       if (plain && !I.data.pk?.dir) { mv.fall = 0; R.goto = "travel"; return R; }
       if (!I.data.pk?.dir) {

@@ -406,6 +406,8 @@ const CAM_ICON = { action: "fa-clapperboard", turn: "fa-video", off: "fa-video-s
 const cameraBtn = (d) => (d.camera ? h("button.itd-mini", { fk: "camera", tip: d.camera.tip, data: { cam: d.camera.follow }, attrs: { "aria-label": d.camera.tip }, on: { click: () => set({ camera: d.camera.next }) } }, icon(CAM_ICON[d.camera.follow] ?? "fa-video")) : null);
 /* U93: where a player looks a mark up: the legend of the marks, a card over the bar (the kit draws it) */
 const legendBtn = () => h("button.itd-mini", { fk: "legend", tip: markName("legend"), attrs: { "aria-pressed": String(!!last?.ui?.legend), "aria-label": markName("legend") }, on: { click: () => set({ legend: !last?.ui?.legend }) } }, icon("fa-shapes"));
+/* TEMPO-3, TEMPO-5: this user's own switches for the questions the game may answer by itself */
+const autoBtns = (d) => (d.autos ?? []).map((a) => h("button.itd-mini", { fk: a.id, tip: a.tip, attrs: { "aria-pressed": String(a.on), "aria-label": a.label }, on: { click: () => set({ [a.id]: !a.on }) } }, icon(a.icon)));
 const hotbarBtn = (d) => h("button.itd-mini", { fk: "hotbar", tip: d.hotbar.tip ?? d.hotbar.label, attrs: { "aria-pressed": String(d.hotbar.open), "aria-label": d.hotbar.label }, on: { click: () => set({ hotbar: !d.hotbar.open }) } }, icon("fa-keyboard"));
 /* ANSA (UXC-1, K1: «pytanie czy koniec»): END TURN ALWAYS ASKS. The first press opens a speech balloon over the button: "End the turn?",
    what is still unused (or that nothing is left), Yes [Space] / No [Esc]; the button stays pressed in while it stands and a second press
@@ -448,7 +450,7 @@ function bar(d) {
         h(`button.itd-ic.itd-ic-ghost${d.other.armed ? ".itd-armed" : ""}`, { fk: "other", tip: d.other.tip, attrs: { "aria-pressed": String(d.other.armed), "aria-label": d.other.label }, on: { click: () => set(d.other.armed ? { mode: null } : { mode: "other", armed: null, text: "", endArmed: false }) } }, actIcon("@other")),
         h(`button.itd-ic.itd-ic-ghost${d.holdOff.armed ? ".itd-armed" : ""}`, { fk: "hold", disabled: !!d.holdOff.disabled, tip: d.holdOff.tip, attrs: { "aria-pressed": String(d.holdOff.armed), "aria-label": d.holdOff.label }, on: { click: () => set(d.holdOff.armed ? { mode: null } : { mode: "holdOff", armed: null, endArmed: false }) } }, actIcon("@hold")),
         endBtn(e, d),
-        legendBtn(), cameraBtn(d), hotbarBtn(d),
+        autoBtns(d), legendBtn(), cameraBtn(d), hotbarBtn(d),
         d.rest ? h("button.itd-mini", { fk: "peek", tip: handlers.label?.("peek"), on: { click: () => set({ peek: true }) } }, icon("fa-chevron-up"))
           : d.canRest ? h("button.itd-mini", { fk: "peek", tip: handlers.label?.("cancel"), on: { click: () => set({ peek: false, armed: null, mode: null }) } }, icon("fa-chevron-down")) : null),
     ]);

@@ -244,7 +244,7 @@ for (const l of ["en", "pl"]) { // P5: the other actions (the list behind "More 
   eq([deskP({ hazard: { kind: "vacuum", where: "z:z1" } }).hazard.run.req, deskP({ hazard: { kind: "vacuum" } }).hazard.where.choices.length, deskP({ hazard: { kind: "disease", where: "c:H2", virulence: 2 } }).hazard.run.req], [null, 3, { op: "hazardRun", run: { type: "disease", virulence: 2, targets: ["H2"] }, subject: { combatant: "H2" } }], `${l} hazard tool: vacuum and disease are about one character`);
   eq((await T.gm(g.hazard.run.req)).ok, true, `${l} the explosion runs from the tool's request`);
   d = dock(T, "p1", ["H1"]);
-  eq([d.prompts.some((p) => p.kind === "hazardDodge" && p.lines.length === 1 && p.options.length === 2)], [true], `${l} the hero is asked whether to dodge, in words`);
+  eq([d.prompts.some((p) => p.kind === "hazardDodge" && p.lines.filter((x) => x !== t("ITAC.ui.line.losesFull")).length === 1 && p.options.length === 2)], [true], `${l} the hero is asked whether to dodge, in words`);
   noKeys(d, `${l} dock dodge`); noKeys(deskP({}), `${l} desk blast`);
   /* karma */
   g = deskP({ karma: { kind: "wreckedZone", who: "H1", note: " the bridge " } });

@@ -8,7 +8,7 @@ import * as C from "./catalog-pure.mjs";
 import { REVALIDATE_OPTIONS, FLOWS } from "./engine-pure.mjs";
 import * as Init from "./initiative-pure.mjs";
 import * as Lg from "./ledger-pure.mjs";
-import { standing, conditions as condsOf } from "./mods-pure.mjs";
+import { standing, conditions as condsOf, policyOf, ALL_NPCS } from "./mods-pure.mjs";
 import { crits } from "../rules/index.mjs";
 import { applies, attrChoices, bodyBound } from "./actions-pure.mjs";
 import { pubLine } from "./view-pure.mjs";
@@ -57,7 +57,7 @@ const instLine = (i, ctx, state = null) => ({ steps: (FLOWS[i.flow]?.STEPS ?? []
    message are only in the row of somebody the roll was asked of (view-pure.rollView) and in the GM's. */
 export const rollState = (r) => (r.forced != null ? "done" : r.sixes == null ? "owed" : r.pushable ? "push" : "done");
 const rollRow = (i, r, ctx) => ({ inst: i.id, key: r.key, who: r.who, whoName: nameOf(ctx, r.who), attr: r.attr ?? null, pool: r.pool ?? null /* U55: the parts of the pool, where the view holds them */, dice: r.req?.dice ?? null, sixes: r.forced?.sixes ?? r.sixes ?? null, pushed: r.pushed ?? 0,
-  state: rollState(r), waiting: r.sixes == null && r.forced == null, users: r.req?.users ?? [], rid: r.req?.rid ?? null, maxPush: r.req?.maxPush ?? null, label: r.req?.label ?? null, mode: r.req?.mode ?? null,
+  ...(r.hit ? { hit: 1 } : {}), state: rollState(r), waiting: r.sixes == null && r.forced == null, users: r.req?.users ?? [], rid: r.req?.rid ?? null, maxPush: r.req?.maxPush ?? null, label: r.req?.label ?? null, mode: r.req?.mode ?? null,
   messageId: r.messageId ?? null, action: i.action, actionLabel: i.data?.label ?? null, actor: i.actor ?? null });
 /** Everything the GM desk shows. `log` is the journal flag. */
 export function deskModel(state, log, ctx = {}) {
@@ -86,12 +86,14 @@ export function deskModel(state, log, ctx = {}) {
       force: { req: (drift) => ({ op: "undo", tx: t.id, force: true, ...(drift ? { drift } : {}) }), modes: ["restore", "difference", "leave"] } } : null })).reverse();
   /* spec 13.3 (standing reactions of an NPC) and spec 10 (what of an opponent the players have been shown) */
   const npcs = Object.keys(state.ledger ?? {}).filter((cid) => ctx.c?.(cid)?.npc).map((cid) => ({ id: cid, name: nameOf(ctx, cid), group: ctx.c?.(cid)?.kind === "minions",      // U61: a minion group can be settled quickly (policy.quick)
-    policy: { block: "ask", dodge: "ask", onBroken: "ask", push: "rules", major: "no", ...(state.npc?.[cid] ?? {}) }, revealed: { stats: !!state.revealed?.[cid]?.stats, powers: !!state.revealed?.[cid]?.powers, health: !!state.revealed?.[cid]?.health },
+    policy: { block: "ask", dodge: "ask", onBroken: "ask", push: "rules", major: "no", ...policyOf(state, ctx.c?.(cid), cid) }, revealed: { stats: !!state.revealed?.[cid]?.stats, powers: !!state.revealed?.[cid]?.powers, health: !!state.revealed?.[cid]?.health },
     policyReq: (patch) => policyReq(state, cid, patch),
     revealReq: (patch) => ({ op: "reveal", combatant: cid, ...Object.fromEntries(Object.entries({ ...(state.revealed?.[cid] ?? {}), ...patch }).filter(([, v]) => v).map(([k]) => [k, true])) }) }));
+  /* TEMPO-2 (2026-12-21): the same answers once for every ordinary NPC of the fight; an NPC's own answer goes before them */
+  const npcAll = npcs.length ? { policy: { block: "ask", dodge: "ask", onBroken: "ask", ...(state.npc?.[ALL_NPCS] ?? {}) }, policyReq: (patch) => policyReq(state, ALL_NPCS, patch) } : null;
   /* P5: the karma notes of the fight (spec 9.11) and the two requests of the hazard tool */
   const karma = (state.karma ?? []).map((k) => ({ id: k.id, who: k.who, whoName: nameOf(ctx, k.who), kind: k.kind, round: k.round ?? null, zone: k.zone ?? null, note: k.note ?? "", target: k.target ? nameOf(ctx, k.target) : null }));
-  return { cards, info, manual, journal, waiting: waitingOn(state, { ...ctx, nudge: true }), npcs, mode: state.mode ?? null, modeReq: (mode) => ({ op: "setMode", mode }), kitReq: (combatant, item, key, value) => ({ op: "kitFlag", combatant, item, key, value }), summonReq: (combatant, owner) => ({ op: "summonSet", combatant, owner: owner || null }), turn: turnOf(state, ctx), karma,
+  return { cards, info, manual, journal, waiting: waitingOn(state, { ...ctx, nudge: true }), npcs, npcAll, mode: state.mode ?? null, modeReq: (mode) => ({ op: "setMode", mode }), kitReq: (combatant, item, key, value) => ({ op: "kitFlag", combatant, item, key, value }), summonReq: (combatant, owner) => ({ op: "summonSet", combatant, owner: owner || null }), turn: turnOf(state, ctx), karma,
     karmaReq: (note) => ({ op: "karmaNote", note }), hazardReq: (run, subject) => ({ op: "hazardRun", run, subject }), fireReq: (intensity, targets, inZone = true) => ({ op: "hazard", hazard: { kind: "fire", intensity, inZone }, targets }),
     statuses: state.statuses ?? {} };
 }

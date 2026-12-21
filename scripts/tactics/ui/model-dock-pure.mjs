@@ -522,6 +522,9 @@ export function dockData(model, own, facts, t) {
     slots, vitals: vitalsOf(facts, bar.combatant, t), group: membersOf(facts, bar.combatant, t), extras: extrasOf(bar, t, facts), groups,
     out: bar.out ? { reason: bar.out.reason, text: t(bar.out.label) } : spent ? { reason: "spent", text: t(tick ? "ITAC.ui.out.spent" : "ITAC.ui.out.spentAsk") } : null,      /* ANSA (FXN-1): "passes by itself" only with the tick */      // U9: why nothing (or only getting up) is offered: said where the actions were; FXN (D133): also a turn that started with everything spent
     camera: cameraOf(facts, t),      // W1 (U42): how much the map's camera follows the fight, this user's own switch
+    /* TEMPO-3, TEMPO-5 (2026-12-21): what this user no longer wants to be asked: a hit accepts itself; a Combat Veteran always draws */
+    autos: [{ id: "autoAccept", icon: "fa-check-double", on: !!facts.autoAccept }, ...(facts.veteran?.(bar.combatant) ? [{ id: "autoDraw", icon: "fa-layer-group", on: !!facts.autoDraw }] : [])]
+      .map((x) => ({ ...x, label: t(`ITAC.ui.${x.id}`), tip: tipOf(t(`ITAC.ui.${x.id}`), null, null, [t(`ITAC.ui.${x.id}.${x.on ? "on" : "off"}`)]) })),
     hotbar: { open: !!own.hotbar, label: t(own.hotbar ? "ITAC.ui.hotbar.hide" : "ITAC.ui.hotbar.show"), tip: `${t(own.hotbar ? "ITAC.ui.hotbar.hide" : "ITAC.ui.hotbar.show")}. ${t(own.hotbar ? "ITAC.ui.keys.macros" : "ITAC.ui.keys")}` },      // U28: Foundry's macro bar is folded away while the dock is up; this brings it back
     other: { label: t("ITAC.action.other"), armed: own.mode === "other", tip: tipOf(t("ITAC.action.other"), null, null, [t("ITAC.ui.other.hint")]) },
     holdOff: { label: t("ITAC.ui.holdOff"), armed: own.mode === "holdOff", disabled: bar.holdOff?.disabled ? whyText(t, bar.holdOff.disabled, {}, { ctx: "holdOff", ask: false }) : null,

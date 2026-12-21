@@ -487,13 +487,13 @@ export const MINION_LOSS_MAX = 12;
 export const quickGroup = (v, cid) => v.facts.c(cid)?.kind === "minions" && v.state.npc?.[cid]?.quick === true;
 /** Does a hit on `t` go to the one card of a quickly settled group? Not when the GM already gave the fate as a standing answer (then
     nothing needs asking beyond the number the old card asks for). */
-export const quickCard = (v, t) => quickGroup(v, t) && !["ko", "kill"].includes(v.state.npc?.[t]?.onBroken);
+export const quickCard = (v, t) => quickGroup(v, t) && !["ko", "kill"].includes(M.policyOf(v.state, v.facts.c(t), t).onBroken);
 export function minionLoss(v, I, R, t, taken, { by = null } = {}) {
   const tf = v.facts.c(t), key = `ml:${t}`, members = Math.max(0, tf?.members ?? tf?.health ?? 0), top = Math.min(members, MINION_LOSS_MAX);
   /* U61 / U145: the number and the fate on ONE card (the number starts at what the damage says). Since U145 this is every group's card, not
      only a quickly settled one's: the GM answered two questions in a row for each group hit. The old number-only card is left for a group
      whose fate the GM already gave as a standing answer (NpcPolicy.onBroken), where the fate needs no asking. */
-  if (!["ko", "kill"].includes(v.state.npc?.[t]?.onBroken)) {
+  if (!["ko", "kill"].includes(M.policyOf(v.state, tf, t).onBroken)) {
     const qk = `mq:${t}`;
     if (!I.data.pk?.[qk]) { R.prompts.push({ key: qk, kind: "minionsQuick", to: "gm", about: t, options: [{ id: "none", label: "ITAC.opt.minionsNone", data: { n: 0 } }, ...["ko", "kill"].flatMap((f) => Array.from({ length: top }, (_, i) => ({ id: `${f}:${i + 1}`, label: `ITAC.opt.${f}`, data: { n: i + 1, fate: f } })))], data: { suggested: Math.min(top, taken), members, by } }); return { wait: true }; }
     if (!isAnswered(v, I, qk)) return { wait: true };
@@ -515,7 +515,7 @@ export function minionsFate(v, I, R, t, dm, { by = null } = {}) {
     return false;
   }
   if (!I.data.pk?.[key]) {
-    const pol = v.state.npc?.[t]?.onBroken, p = { key, kind: "minionsFate", to: "gm", about: t, options: [{ id: "ko", label: "ITAC.opt.ko" }, { id: "kill", label: "ITAC.opt.kill" }], data: { removed: dm.minions.removed, left: dm.minions.left } };
+    const pol = M.policyOf(v.state, tf, t).onBroken, p = { key, kind: "minionsFate", to: "gm", about: t, options: [{ id: "ko", label: "ITAC.opt.ko" }, { id: "kill", label: "ITAC.opt.kill" }], data: { removed: dm.minions.removed, left: dm.minions.left } };
     if (["ko", "kill"].includes(pol)) p.auto = { option: pol, reason: "npcDefault" };
     R.prompts.push(p); R.wait = true; return true;
   }
@@ -625,7 +625,7 @@ export function brokenAndCrit(v, I, R, t, dm, { deadlyHit = false, by = null } =
   if (cf.gmChoice) {                                                                           // [B2771]: an ordinary NPC needs no injury, the GM states the outcome
     const key = `npcBroken:${t}`;
     if (!I.data.pk?.[key]) {
-      const pol = v.state.npc?.[t]?.onBroken, p = { key, kind: "npcBroken", to: "gm", about: t, options: [{ id: "ko", label: "ITAC.opt.ko" }, { id: "kill", label: "ITAC.opt.kill" }, { id: "crit", label: "ITAC.opt.rollCrit" }] };
+      const pol = M.policyOf(v.state, tf, t).onBroken, p = { key, kind: "npcBroken", to: "gm", about: t, options: [{ id: "ko", label: "ITAC.opt.ko" }, { id: "kill", label: "ITAC.opt.kill" }, { id: "crit", label: "ITAC.opt.rollCrit" }] };
       if (["ko", "kill", "crit"].includes(pol)) p.auto = { option: pol, reason: "npcDefault" };       // spec 13.3 NpcPolicy.onBroken
       R.prompts.push(p); R.wait = true; return true;
     }

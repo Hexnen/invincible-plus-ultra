@@ -381,12 +381,28 @@ function defencePrompt(v, I, t) {
   if (bands) p.data.odds = bands;
   if (!live.length) p.auto = { option: K.PASS, reason: df.out ?? (conds.unaware ? "unaware" : "noOption") };                 // plan 5.2 step 4
   else if (tf?.npc) {                                                                                             // spec 13.3 NpcPolicy
-    const pol = v.state.npc?.[t] ?? {}, def = live.find((o) => ["block", "dodge", "block:warned", "dodge:warned"].includes(o.id));
-    if (def && pol[String(def.id).split(":")[0]] === "always") p.auto = { option: def.id, reason: "npcDefault" };
+    /* TEMPO-1 (2026-12-21): "always" spends the quick action only; a defence that would take the full action of a turn still to come is asked.
+       The defence taken is the one that says "always" (with block on "ask", an "always" dodge used to be passed over). */
+    const pol = M.policyOf(v.state, tf, t), def = live.find((o) => ["block", "dodge", "block:warned", "dodge:warned"].includes(o.id) && pol[String(o.id).split(":")[0]] === "always");
+    if (def && !(def.cost === "quick" && P1.losesFull(v.state, t))) p.auto = { option: def.id, reason: "npcDefault" };
     else if (K.quickGroup(v, t)) p.auto = { option: K.PASS, reason: "quick" };                                    // U61: a group settled quickly takes the hit
     else if (live.every((o) => pol[String(o.id).split(":")[0]] === "never")) p.auto = { option: K.PASS, reason: "npcDefault" };
   }
   return p;
+}
+/* what the dice on the table say, before any word of the GM: shared by the outcome and by "is this a hit already?" */
+const defSixes = (I, t) => (I.data.def?.[t]?.defence ? K.sixesOf(I, `def:${t}`) : 0);
+const areaSay = (I, sixes) => (I.data.multi ? attack.resolveAreaAttack({ attackSixes: sixes, targets: I.decl.targets.map((t) => ({ id: t, dodgeSixes: defSixes(I, t) })) }) : null);
+function diceSay(I, t, sixes, area) {
+  const df = I.data.def?.[t]?.defence ?? null, ar = area?.targets.find((x) => x.id === t);
+  return ar ? { hit: ar.hit, net: ar.net, stunts: ar.stuntsMax, counterattack: null, dodgeMove: df === "dodge" ? ar.dodgeMove : 0 }
+    : attack.resolveAttack({ attack: kindOf(I), attackSixes: sixes, defence: df, defenceSixes: defSixes(I, t) });
+}
+/** TEMPO-3: every target is hit as the dice lie. Never said when a defence was thrown for the GM alone, or when the GM's word decides a target. */
+function sureHit(I) {
+  const sixes = K.sixesOf(I, "attack"), area = areaSay(I, sixes), ts = I.decl.targets ?? [];
+  return ts.length > 0 && ts.every((t) => { const d = K.rollOf(I, `def:${t}`);
+    return !d?.secret && d?.req?.mode !== "gm" && !I.data.forced?.autoMiss?.[t] && I.data.forced?.outcome?.[t] === undefined && diceSay(I, t, sixes, area).hit === true; });
 }
 /** Apply one answered reaction of a window. Returns true when it pushed an interrupting action (the step must wait for it). */
 function applyReaction(v, I, R, cid, key, value, when) {
@@ -851,7 +867,11 @@ export const steps = {
       if (R.prompts.length) { R.wait = true; return R; }
     }
     if (runWindow(v, I, R, windowKeys(I, "w:afterRoll:"), "afterRoll") === "wait" || R.push) { R.wait = !R.push; return R; }
-    if (!K.rollFinal(I, "attack")) { R.wait = true; return R; }                                 // the push itself: the system's own buttons (spec 11)
+    if (!K.rollFinal(I, "attack")) {                                                            // the push itself: the system's own buttons (spec 11)
+      /* TEMPO-3 (2026-12-21): `hit` = as the dice lie, every target is hit; the roller's own client may then accept by itself (ui/autoanswer-pure.mjs) */
+      const { hit, ...rec } = I.rolls.attack; I.rolls.attack = sureHit(I) ? { ...rec, hit: 1 } : rec;
+      R.wait = true; return R;
+    }
     I.data.window = null;
     R.goto = "outcome";
     return R;
@@ -864,14 +884,11 @@ export const steps = {
     const atk = K.rollOf(I, "attack"), sixes = K.sixesOf(I, "attack");
     R.events.push({ type: "roll", key: "attack", who: I.actor, attr: atk?.attr, dice: atk?.pool?.total, sixes, ones: atk?.ones ?? 0, pushed: atk?.pushed ?? 0, messageId: atk?.messageId });
     I.data.out = {};
-    const dsix = (t) => (I.data.def?.[t]?.defence ? K.sixesOf(I, `def:${t}`) : 0);
-    const area = I.data.multi ? attack.resolveAreaAttack({ attackSixes: sixes, targets: I.decl.targets.map((t) => ({ id: t, dodgeSixes: dsix(t) })) }) : null;
+    const area = areaSay(I, sixes);
     if (area) I.data.budget = area.budget;
     for (const t of I.decl.targets) {
       const df = I.data.def?.[t]?.defence ?? null, forced = I.data.forced?.outcome?.[t], autoMiss = I.data.forced?.autoMiss?.[t];
-      const ar = area?.targets.find((x) => x.id === t);
-      let o = ar ? { hit: ar.hit, net: ar.net, stunts: ar.stuntsMax, counterattack: null, dodgeMove: df === "dodge" ? ar.dodgeMove : 0 }
-        : attack.resolveAttack({ attack: kind, attackSixes: sixes, defence: df, defenceSixes: dsix(t) });
+      let o = diceSay(I, t, sixes, area);
       if (autoMiss) o = { hit: false, net: 0, stunts: 0, counterattack: null, dodgeMove: 0, autoMiss };
       if (forced === true && !o.hit) o = { ...o, hit: true, net: 1, stunts: 0, counterattack: null, dodgeMove: 0, forced: 1 };
       if (forced === false && o.hit) o = { ...o, hit: false, net: 0, stunts: 0, forced: 1 };
@@ -1163,7 +1180,7 @@ export const steps = {
         if (!K.isAnswered(v, I, key)) { R.wait = true; return R; }
         K.setFlag(I, `kb:${t}`);
         const dir = K.answerId(v, I, key) ?? "away", n = stunts.knockbackDistance(str);
-        R.push = forcedChild(t, { ...(dir === "up" || dir === "down" ? { direction: dir } : dir.startsWith("to:") ? { toward: dir.slice(3) } : { awayFrom: I.actor }), distance: n, damage: n, decay: 1, armor: true, by: I.actor, kind: "knockback", ...(v.facts.c(I.actor)?.npc ? { gmDir: 1 } : {}) });      // FXP (U181): the GM named the direction already (an NPC's)
+        R.push = forcedChild(t, { ...(dir === "up" || dir === "down" ? { direction: dir } : dir.startsWith("to:") ? { toward: dir.slice(3) } : { awayFrom: I.actor }), distance: n, damage: n, decay: 1, armor: true, by: I.actor, kind: "knockback", gmDir: 1 });      // FXP (U181), TEMPO-4 (2026-12-21): the direction is named already, by the GM or by the hero's player: a plain path needs no second card
         return R;
       }
       if (p.stunt === "slam" && I.data.charge?.left > 0) {
