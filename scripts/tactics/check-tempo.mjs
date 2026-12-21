@@ -101,4 +101,6 @@ eq([Lay.stored(Lay.clean({ autoAccept: true, autoDraw: true })), Lay.stored(Lay.
 for (const k of ["ITAC.ui.autoAccept", "ITAC.ui.autoAccept.on", "ITAC.ui.autoAccept.off", "ITAC.ui.autoDraw", "ITAC.ui.autoDraw.on", "ITAC.ui.autoDraw.off", "ITAC.ui.table.allNpcs", "ITAC.ui.line.losesFull"]) ok(EN[k] && PL[k], `${k} in both languages`);
 const main = readFileSync(new URL("./ui/main.mjs", import.meta.url), "utf8");
 ok(/page\.acting\(\)\.then\(\(yes\) => \(yes \? f\(\) : null\)\)/.test(main) && /held \? \[\] : AutoAnswer\.acceptDue/.test(main), "main.mjs answers on the acting page only, a hit after its dice landed");
+const deskSrc = readFileSync(new URL("./ui/desk.mjs", import.meta.url), "utf8");
+ok(/foldSec\("npcs", d\.npcsTitle, d\.npcs\.length, \[d\.npcAll \? /.test(deskSrc), "desk: the fight's answers stand over the list of NPCs, not in its place (foldSec takes one body)");
 done("check-tempo");
