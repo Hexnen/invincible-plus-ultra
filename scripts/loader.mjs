@@ -101,6 +101,9 @@ export const AREAS = Object.freeze([
      controls (its tools: the statistics now, the players' and the GM's settings later) and the statistics of players and characters,
      counted from the tactical engine's events and the loose roll cards by the active GM's client into one hidden journal. */
   { path: "./stats/main.mjs", phases: true, warn: "statistics not loaded (everything else is unaffected)" },
+  /* CRITICAL INJURY KEYS (scripts/injury-keys.mjs, INJKEYS): with the Invincible system 2.2.0, the active GM's page rewrites the old keys of the
+     critical injuries' effects in the world (world option "injuryKeysFix"), and every page fixes an injury created with them. */
+  { path: "./injury-keys.mjs", phases: true, warn: "critical injury keys not checked (everything else is unaffected)" },
   /* MCP BRIDGE ACTIONS (scripts/mcp.mjs): tactical combat as actions of the Moinens MCP bridge (hook "moinensMcp.register"); without that
      module nothing calls the hook. */
   { path: "./mcp.mjs", warn: "MCP bridge actions not loaded (everything else is unaffected)" },
