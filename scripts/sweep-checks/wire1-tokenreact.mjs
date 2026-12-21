@@ -244,11 +244,15 @@ const reset = () => { user.isGM = true; reducedOS = false; toks.splice(0); };
       && restT === peakOf(planImpact(sp)).tick) stillOne++;
     const log = [];
     const g = safety(planImpact(sp), {}, { flashLog: log, now: 0, t0: 0 });
-    if (g.frames.filter((x) => x.full).length <= 2) guarded++;
+    /* ANIME (engine 1.9.43): the drawn cut goes from one full-view drawing straight to the next; a drawing that carries the same light on
+       (`carry`: directly after another full-view one, no dark between) is not a second flash. What is counted is each time the view turns bright:
+       still at most two. A carry with no full-view drawing right before it counts as a flash. */
+    const flashes = g.frames.filter((x, i) => x.full && !(x.carry && g.frames[i - 1]?.full)).length;
+    if (flashes <= 2) guarded++;
   }
   ck(`flashes off: every impact of the token reactions is the gentle variant, no full-field frame, no hold (${fullOff}/${specs.length})`, fullOff === specs.length);
   ck(`reduced motion: one still drawing (${stillOne}/${specs.length})`, stillOne === specs.length);
-  ck(`the guard on (default): at most two full-field frames per impact (${guarded}/${specs.length})`, guarded === specs.length);
+  ck(`the guard on (default): at most two full-field flashes per impact (${guarded}/${specs.length})`, guarded === specs.length);
 }
 
 /* ---- the source: L.impact is called (it was not before WIRE1) and never in a loop or on a timer of its own */
