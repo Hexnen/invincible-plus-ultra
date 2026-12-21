@@ -1338,7 +1338,7 @@ function impactShot(ctl, it, contact) {
          be seen) */
       const also = IP.alsoTargets(ctl.targets).map((id) => globalThis.canvas?.tokens?.get?.(id)).filter((t) => t && t !== tok && t !== s.from && t.document?.hidden !== true);
       if (also.length) s.also = also;
-      if (map) { s.space = 'world'; s.frames = IP.mapFrames(q.magnitude, LE?.impact, { figs: IP.hasFigures(ctl.targets, rollerShared(ctl)), rung: q.rung }); }
+      if (map) { s.space = 'world'; const mf = IP.mapFrames(q.magnitude, LE?.impact, { figs: IP.hasFigures(ctl.targets, rollerShared(ctl)), rung: q.rung }); if (mf) s.frames = mf; }      // ANIME: a critical = the engine's own ladder
       else if (Array.isArray(q.frames)) s.frames = q.frames.map((f) => ({ ...f }));      // a result that is no blow: the callers' own cut (impact-plan impactFor; CALLER6: a blow's is the engine's ladder)
       if (q.tone) s.tone = q.tone;
       if (q.hitstop === false) s.hitstop = false;

@@ -96,6 +96,10 @@ ck("F: ordinary roll + knock-down = the second beat", fold(ko, plan(ord).step) =
 const bf = RG.beatFrames(plan(ko).frames);
 ck("F: the second beat has no flash, the same length, figures on every drawing", planImpact({ ...ko, frames: bf, seed: "b" }).frames.filter(isFlash).length === 0
   && RG.ticksOf(bf) === plan(ko).ticks && bf.every((x) => x.fig));
+/* ANIME (engine 1.9.43): the drawn critical on a map layer is the engine's own ladder (the word kept by `keep`); an engine without it, and
+   every other rung, keeps the map's build. A beat of its drawings is movement only */
+ck("M: a map critical takes the engine's drawn cut", IP.mapFrames(1.6, { card: "none" }, { figs: true, rung: "crit" }) === null && Array.isArray(IP.mapFrames(1.6, {}, { figs: true, rung: "crit" })) && Array.isArray(IP.mapFrames(0.6, { card: "ready" }, { figs: true, rung: "strong" })));
+ck("F: the drawn frames of a second beat are jolts", RG.beatFrames(plan(crit).frames).filter((x) => x.type === "jolt").length >= 4 && !RG.beatFrames(plan(crit).frames).some((x) => ["crack", "flare", "hold", "nega"].includes(x.type)));
 ck("F: the drawn step counts the series' boost", P.drawnStep(sc, 3) >= P.drawnStep(sc, 0));
 
 /* ---- A: two tokens hurt unequally ---- */

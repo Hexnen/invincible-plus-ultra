@@ -160,7 +160,7 @@ export function growOf(plan) {
 export function leadMs(frames) {
   if (!Array.isArray(frames)) return 0;
   let a = 0;
-  for (const f of frames) { const t = typeof f === "string" ? f : f?.type; if (t !== "lines") break; a += Number(typeof f === "string" ? 1 : f.ticks) || 1; }
+  for (const f of frames) { const t = typeof f === "string" ? f : f?.type; if (t !== "lines" && t !== "wind") break; a += Number(typeof f === "string" ? 1 : f.ticks) || 1; }
   return Math.round(a * TICK);
 }
 /* On a map layer the words are drawn IN the scene, under the impact's overlay (ADVI 6: the black shadow frame hid HAYMAKER!, the slam's ink
@@ -174,7 +174,7 @@ export const MAP_FRAMES = [
   ["lines", { type: "window", ticks: 2, punch: 1 }, "chroma", { type: "lines", ticks: 2 }],
   ["lines", { type: "window", ticks: 2, punch: 1, stop: true }, { type: "chroma", ticks: 2 }, { type: "lines", ticks: 2 }]
 ];
-export const COVERS_WORD = ["pop", "splat", "ink", "slam", "shadow", "glare", "swap", "smear", "dots", "shatter", "rip", "tear", "fade", "ring"];
+export const COVERS_WORD = ["pop", "splat", "ink", "slam", "shadow", "glare", "swap", "smear", "dots", "shatter", "rip", "tear", "fade", "ring", "crack", "flare", "hold", "nega"];
 /* CALLERS2 (engine 1.9.18): the engine's four strengths come from the running engine (I = L.impact: tierOf, seriesBoost), no hand copy of
    its thresholds. A splash impact is no series (seriesBoost(0) = 0), so its tier is I.tierOf(magnitude) as the engine's plan reads it. An
    engine without tierOf (before 1.9.18) gets the lowest map build: drawings that leave the word clear, never more than the engine may give. */
@@ -206,6 +206,10 @@ export const mapFrames = (magnitude, I, o = {}) => {
   /* IMPCALL2: the ordinary and the strong result have their own map cuts (impact-rungs ROLL_MAP: the figures at the target; ROLL_MAP_BARE:
      lines and the colour split only), longer than the old tier 0-1 builds; the critical keeps the tiers below */
   if (o.rung === "ordinary" || o.rung === "strong") return RG.framesOf((o.figs ? RG.ROLL_MAP : RG.ROLL_MAP_BARE)[o.rung]);
+  /* ANIME (engine 1.9.43, the owner's ruling 2026-12-21: the critical is the drawn full-view cut everywhere): the engine's own ladder; the
+     word stays readable through it by `keep` (stage.mjs fireImpact always passes it on a map layer). Without an engine that has the cut:
+     the build below, as before */
+  if (o.rung === "crit" && I?.card !== undefined) return null;
   const tier = tierOfImpact(magnitude, I);
   const base = MAP_FRAMES[tier].map((f) => (typeof f === "string" ? f : { ...f }));
   const add = o.figs ? MAP_FIGS[tier] : null;

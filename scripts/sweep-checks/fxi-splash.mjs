@@ -202,7 +202,8 @@ for (const [name, e, full] of [["crit", R.crit, true], ["crit6", R.crit6, true],
   /* IMPCALL (engine 1.9.21 IMPACT4: the critical at 1.6 is step 4 of a longer ladder and gathers its lines for TWO ticks; 1.9.20 had one).
      The behaviour pinned stays: the build is the leading lines, and it comes before the impact's peak */
   { const cp = planImpact({ kind: "crit", magnitude: 1.6 });
-    eq(IP.leadMs(cp.frames), Math.round(2 * TICK), "T: the critical's build = its gathering lines (1.9.21: two ticks)");
+    /* ANIME (engine 1.9.43): the critical's build is the picture drawn in to the blow (`wind`), three ticks; still right before the peak */
+    eq(IP.leadMs(cp.frames), Math.round(3 * TICK), "T: the critical's build = its tension (1.9.43: three ticks)"); eq(IP.leadMs(cp.frames), Math.round(cp.peakMs), "T: ... and the peak follows it at once");
     ok(IP.leadMs(cp.frames) > 0 && IP.leadMs(cp.frames) <= cp.peakMs, `T: the build comes before the impact's peak (${IP.leadMs(cp.frames)} <= ${Math.round(cp.peakMs)} ms)`); }
   ok(IP.growOf({ timeline: SLAM() }) >= 1.7, `S: the slam's smear grows the word ${IP.growOf({ timeline: SLAM() }).toFixed(2)}x`);
 }

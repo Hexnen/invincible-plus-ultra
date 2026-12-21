@@ -24,7 +24,9 @@
    Tick = 1/24 s. The strength the caller passes keeps the engine's step (so its cut-in and size rules read the same rung). */
 export const TICK = 1000 / 24;
 const F = (type, ticks = 1, fig = "r", o = {}) => Object.freeze({ type, ticks, fig, ...o });
-const FLASH = new Set(["ink", "slam", "shadow", "window", "glare", "swap", "tear", "shatter"]);
+/* ANIME (engine 1.9.43): the drawn critical's full-view drawings; on a second beat they are the engine's `jolt` (the shove and the bent scene, no light) */
+const DRAWN = new Set(["crack", "flare", "hold", "nega"]);
+const FLASH = new Set(["ink", "slam", "shadow", "window", "glare", "swap", "tear", "shatter", ...DRAWN]);
 export const isFlashType = (t) => FLASH.has(t);
 
 /* ---- the roll (splash) of a result that is not a blow: ordinary success < strong < critical (the critical is the engine's own ladder,
@@ -94,7 +96,8 @@ export function beatFrames(frames) {
     if (f.kick < 0) o.kick = -1;
     if (f.fig) o.fig = f.fig;
     if (Number(f.z) > 1) o.z = f.z;
-    if (FLASH.has(f.type)) { o.type = "fig"; o.fig = f.fig && f.fig !== "o" ? f.fig : "i"; o.z = Math.max(o.z ?? 1, 1.25); }
+    if (DRAWN.has(f.type)) o.type = "jolt";
+    else if (FLASH.has(f.type)) { o.type = "fig"; o.fig = f.fig && f.fig !== "o" ? f.fig : "i"; o.z = Math.max(o.z ?? 1, 1.25); }
     if (!o.fig) o.fig = "r";
     return o;
   });
