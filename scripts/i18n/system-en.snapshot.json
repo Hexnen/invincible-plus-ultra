@@ -1,6 +1,6 @@
 {
  "system": "invincible",
- "version": "2.1.8",
+ "version": "2.2.0",
  "keys": {
   "INVINCIBLE.Ability.Str.long": "Strength",
   "INVINCIBLE.Ability.Str.abbr": "str",
@@ -224,7 +224,9 @@
   "INVINCIBLE.Roll.brokenByStress": "This actor is broken by stress. Do you want to proceed with the roll?",
   "INVINCIBLE.Chat.BoostRoll.Flavor": "{power} - Boost",
   "INVINCIBLE.Chat.DamageInfo.DamageTaken": "Damage Taken",
-  "INVINCIBLE.Chat.DamageInfo.DamageInfo": "<strong>{actor}</strong> took <strong>{damage}</strong> damage.",
+  "INVINCIBLE.Chat.DamageInfo.DamageInfo": "<strong>{actor}</strong> took <strong>{damage}</strong> damage (attack damage: {attackDamage} | armor: {armor}).",
+  "INVINCIBLE.Chat.DamageInfo.NoDamage": "Attacked, but no damage taken",
+  "INVINCIBLE.Chat.DamageInfo.NoDamageInfo": "<strong>{actor}</strong> was attacked, but got no damage (attack damage: {attackDamage} | armor: {armor}).",
   "INVINCIBLE.Chat.DamageInfo.CriticalInjury": "They also took <strong>{ciName}</strong> critical injury.",
   "INVINCIBLE.Stunts.DoubleDamage.label": "Double Damage",
   "INVINCIBLE.Stunts.DoubleDamage.stunt": "Double Damage",

@@ -21,7 +21,7 @@ import { cardTitle } from "./lang.mjs";
 import { MOD } from "../util.mjs";
 
 export const SYSTEM_ID = "invincible";
-export const SYSTEM_VERIFIED = "2.1.8";
+export const SYSTEM_VERIFIED = "2.2.0";
 const ROLL_DIALOG_PATH = "systems/invincible/system/applications/dialog/roll-dialog.mjs";
 const STUNT_DIALOG_PATH = "systems/invincible/system/applications/dialog/stunts.mjs";
 const INJURY_PACK = "invincible.critical-injuries";
@@ -224,7 +224,10 @@ export function sheetBonuses(actor, kit = null) {
   /* left out: the group's size (the attack flow counts it [B2827]) and the toggles of entries the engine applies itself (Sniper, Rapid Fire, Hard Hitter,
      Martial Arts, Bigger They Are: a dock variant or a rule of the engine), so a switched-on sheet effect and the dock never add up */
   /* the system names the group bonus with its LOCALIZED type label ("Minions" / "Sługusy"): every known rendering is skipped */
-  const skip = new Set([...labelVariants("TYPES.Actor.minions"), ...((kit ?? kitOf(actor)).sheetSkip ?? [])]);
+  /* a critical injury the engine resolves (actorFacts.crits) is applied by the engine as the worst penalty per attribute [B2709]: its own
+     effect (system 2.2.0 fixed the keys to "bonus.<attribute>", so the sheet now counts it) would take the dice a second time and add up */
+  const engineCrits = (actor?.items?.filter?.((i) => i.type === "criticalInjury" && injuryNumber(i) != null) ?? []).map((i) => String(i.name ?? ""));
+  const skip = new Set([...labelVariants("TYPES.Actor.minions"), ...((kit ?? kitOf(actor)).sheetSkip ?? []), ...engineCrits]);
   const b = actor?.system?.bonuses ?? {}, sum = (k) => Object.entries(b[k] ?? {}).reduce((a, [src, v]) => a + (skip.has(src) ? 0 : num(v)), 0), out = {};
   for (const k of [...ATTRS, "attack", "block", "dodge", "charge", "grapple"]) { const v = sum(k); if (v) out[k] = v; }
   const sl = num(actor?.system?.derived?.slugfest?.bonus) || sum("system.derived.slugfest.bonus") || sum("derived.slugfest.bonus");

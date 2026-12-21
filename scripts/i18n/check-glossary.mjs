@@ -1,5 +1,5 @@
 /* node scripts/i18n/check-glossary.mjs -- one Polish vocabulary (dev/glossary-pl.md), kept so by a test.
-   1) SYSTEM COVERAGE: every key of the Invincible system's en.json (the snapshot of 2.1.8 in system-en.snapshot.json, and the installed
+   1) SYSTEM COVERAGE: every key of the Invincible system's en.json (the snapshot of 2.2.0 in system-en.snapshot.json, and the installed
       system's own file when it is found) has a Polish text in lang/pl.json: non-empty exactly where the English is, the same {placeholders},
       the same HTML tags, the same trailing space. Keys the system uses but lacks, and the literal keys, are there too.
    2) BANNED VARIANTS: no Polish string of the module (lang tables, inline `pl:` tables, hardcoded Polish literals, lang/pl.json) uses a

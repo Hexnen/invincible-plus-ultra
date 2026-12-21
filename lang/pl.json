@@ -541,7 +541,9 @@
       },
       "DamageInfo": {
         "DamageTaken": "Otrzymane obrażenia",
-        "DamageInfo": "<strong>{actor}</strong>: otrzymane obrażenia: <strong>{damage}</strong>.",
+        "DamageInfo": "<strong>{actor}</strong>: otrzymane obrażenia: <strong>{damage}</strong> (obrażenia ataku: {attackDamage} | pancerz: {armor}).",
+        "NoDamage": "Atak bez obrażeń",
+        "NoDamageInfo": "<strong>{actor}</strong>: atak bez obrażeń (obrażenia ataku: {attackDamage} | pancerz: {armor}).",
         "CriticalInjury": "Do tego rana krytyczna: <strong>{ciName}</strong>."
       }
     },

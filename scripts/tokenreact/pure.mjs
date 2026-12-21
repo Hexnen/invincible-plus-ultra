@@ -996,7 +996,7 @@ export const choseStress = (roll) => { try { return !!roll && ((Number(roll.push
 /** May this seat read the character's numbers (the damage card's rule, scripts/module.js dmgMayRead)? who = { gm, type, playerHero, observer } */
 export const mayRead = (who) => !!who && (!!who.gm || who.type === "challenge" || (who.type === "superhero" && !!who.playerHero) || !!who.observer);
 
-/** The public damage line of the system's "Damage Taken" card: "<strong>Name</strong> took <strong>N</strong> damage." (+ a second
+/** The public damage line of the system's "Damage Taken" card: "<strong>Name</strong> took <strong>N</strong> damage." (2.2.0: "... damage (attack damage: X | armor: Y).", unbolded) (+ a second
     paragraph when a critical injury followed, i.e. Health went to 0). -> { taken, broken } or null */
 export function damageLine(html) {
   const s = String(html ?? "");

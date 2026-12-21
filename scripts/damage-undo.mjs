@@ -20,7 +20,8 @@ import { LEGACY_ID, msgFlag, reduced, stuntEsc, openablePortrait } from "./card-
    Rendering (renderChatMessageHTML -> damageCard) builds the card from the flags. Missing pieces (old messages, macros, another
    client) simply leave their part out; nothing here may throw. The system's own sentence stays in the DOM, visually hidden, with a
    one-sentence summary after it: that is what a screen reader reads (the visible parts are aria-hidden).
-   Armor: the system posts only the final damage, so no "reduced by armor" is shown (it would be invented). */
+   Armor: up to system 2.1.8 the sentence held only the final damage; since 2.2.0 it ends "(attack damage: X | armor: Y)". The card reads only the
+   last bold number (the damage) and keeps the whole sentence in the screen-reader text; the armor is not shown as its own part of the card. */
 const DMG_HEALTH_AT = 8000;    // ms: a Health change counts for a card created within this time
 const DMG_CLICK_AT = 20000;    // ms: an Apply damage click counts for cards created within this time (the injury table may be slow to load)
 const DMG_FRESH = 15000;       // ms: a card without captured data may show the actor's current Health as "after" while it is this young
