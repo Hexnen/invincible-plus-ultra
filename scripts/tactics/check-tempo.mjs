@@ -103,4 +103,6 @@ const main = readFileSync(new URL("./ui/main.mjs", import.meta.url), "utf8");
 ok(/page\.acting\(\)\.then\(\(yes\) => \(yes \? f\(\) : null\)\)/.test(main) && /held \? \[\] : AutoAnswer\.acceptDue/.test(main), "main.mjs answers on the acting page only, a hit after its dice landed");
 const deskSrc = readFileSync(new URL("./ui/desk.mjs", import.meta.url), "utf8");
 ok(/foldSec\("npcs", d\.npcsTitle, d\.npcs\.length, \[d\.npcAll \? /.test(deskSrc), "desk: the fight's answers stand over the list of NPCs, not in its place (foldSec takes one body)");
+const mainSrc = readFileSync(new URL("./ui/main.mjs", import.meta.url), "utf8");
+ok(/veteran: \(id\) => \{ try \{ if \(view\?\.opts\?\.redraw === "firstRoundOnly"\) return false;/.test(mainSrc), "no switch for the Veteran's question where the cards are dealt once: it is never asked there");
 done("check-tempo");

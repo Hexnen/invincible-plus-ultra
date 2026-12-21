@@ -179,7 +179,7 @@ function factsOf(combat) {
   const staff = Store.isStaff(game.user), view = Api.state(combat), ctx = Engine.context(combat);
   return {
     autoAccept: !!layout.autoAccept, autoDraw: !!layout.autoDraw,      // TEMPO-3, TEMPO-5
-    veteran: (id) => { try { const a = Sys.actorOf(combat.combatants.get(id)); return !!a && (staff || a.isOwner) && Sys.actorFacts(a)?.veteran === true; } catch { return false; } },
+    veteran: (id) => { try { if (view?.opts?.redraw === "firstRoundOnly") return false; const a = Sys.actorOf(combat.combatants.get(id)); return !!a && (staff || a.isOwner) && Sys.actorFacts(a)?.veteran === true; } catch { return false; } },
     view, me: game.user.id, staff, autoSkip: AutoSkip.get(),      // ANSA (UXC-1): the tick on the initiative bar
     c: (id) => { const cb = combat.combatants.get(id), base = cb ? ctx.c(id) : null; return base ? { name: base.name, npc: base.npc, team: base.team ?? null, kind: base.kind ?? null, img: portrait(cb), summonOf: cb.flags?.[Store.MOD]?.tactics?.summonOf ?? null,
       way: view?.kind === "chase" ? wayOf(cb) : null } : null; },      // CHASE2: on foot or in the air, as the chase panel draws a unit (a power of flight is seen by all)

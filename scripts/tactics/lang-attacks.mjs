@@ -105,7 +105,7 @@ export const EN_ATTACKS = {
 
   "ITAC.ui.line.minionLoss": "{by} hits the group {name} ({members} left). The damage says {n}. How many go down?",
   "ITAC.ui.line.minionsFate": "{name} loses {n}, {left} left. Knocked out or killed?",
-  "ITAC.ui.line.knockDir": "{target} flies {n} {n|zone|zones}. Choose the direction; the GM confirms the path.",
+  "ITAC.ui.line.knockDir": "{target} flies {n} {n|zone|zones}. Choose the direction.",
   "ITAC.ui.line.disarm": "You take the item from {target}'s hands.",
   "ITAC.ui.line.disarmKeep": "{by} keeps the item. Name it in the note.",
   "ITAC.ui.line.disarmDrop": "The item leaves the target's hands. Name it in the note.",
@@ -243,7 +243,7 @@ export const PL_ATTACKS = {
 
   "ITAC.ui.line.minionLoss": "{by} trafia grupę {name} (zostało {members}). Z obrażeń wychodzi {n}. Ilu pada?",
   "ITAC.ui.line.minionsFate": "{name} traci {n}, zostaje {left}. Nieprzytomni czy zabici?",
-  "ITAC.ui.line.knockDir": "{target} leci o {n} {n|strefę|strefy|stref}. Wybierz kierunek; MG zatwierdza tor.",
+  "ITAC.ui.line.knockDir": "{target} leci o {n} {n|strefę|strefy|stref}. Wybierz kierunek.",
   "ITAC.ui.line.disarm": "Wyrywasz przedmiot z rąk postaci {target}.",
   "ITAC.ui.line.disarmKeep": "{by} zatrzymuje przedmiot. Nazwij go w notatce.",
   "ITAC.ui.line.disarmDrop": "Przedmiot wypada celowi z rąk. Nazwij go w notatce.",
