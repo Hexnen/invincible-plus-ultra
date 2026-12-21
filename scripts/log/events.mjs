@@ -65,6 +65,7 @@ def("effect.remove", "hero", "effects", 1, "fa-atom", ["id", "name"]);
 def("effect.edit", "hero", "effects", 0, "fa-atom", ["id", "name", "changes"]);
 def("damage.taken", "hero", "damage", 2, "fa-burst", ["amount", "from", "to"], { vis: "PG", ...NC });
 def("damage.undone", "hero", "damage", 1, "fa-rotate-left", ["from", "to"], { vis: "PG", ...NC });
+def("damage.blocked", "hero", "damage", 1, "fa-shield-halved", ["atk", "armor"], { vis: "PG", ...NC });   // system 2.2.0: a hit the Armor stopped whole
 def("roll.made", "hero", "rolls", 1, "fa-dice-d6", ["name", "mode", "s", "b"], { vis: "PG", ...NC });
 def("combat.join", "hero", "combat", 1, "fa-swords", ["combatId"]);
 def("combat.leave", "hero", "combat", 1, "fa-person-walking-arrow-right", ["combatId"]);

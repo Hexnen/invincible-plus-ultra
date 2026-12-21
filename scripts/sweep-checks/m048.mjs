@@ -21,6 +21,6 @@ ck("SWEEPM-13: a player's hero with no rights: shown", may({ ...actor("NONE", "s
 ck("SWEEPM-13: a hero without a player owner: hidden", may({ ...actor("NONE", "superhero"), hasPlayerOwner: false }) === false);
 ck("SWEEPM-13: an NPC a player owns stays by rights (no rights: hidden)", may({ ...actor("NONE", "npc"), hasPlayerOwner: true }) === false);
 const card = src.slice(src.indexOf("function damageCard("), src.indexOf("// ---- top row"));
-ck("damageCard clears the numbers for a viewer who may not read them", /if \(!dmgMayRead\(actor\)\) \{ from = null; to = null; max = null; \}/.test(card) && card.indexOf("dmgMayRead(actor)") < card.indexOf("const broken = to === 0;"));
+ck("damageCard clears the numbers for a viewer who may not read them", /const readable = dmgMayRead\(actor\);\s*if \(!readable \|\| none\) \{ from = null; to = null; max = null; \}/.test(card) && card.indexOf("dmgMayRead(actor)") < card.indexOf("const broken = to === 0;"));
 console.log(`sweep m048: ${n} checks, ${f} failed`);
 process.exit(f ? 1 : 0);

@@ -2,7 +2,8 @@
    unchanged from module.js (cleanup C7, IPU-25). The declarations load with the file; the hooks and listeners register only when
    module.js calls installDamageCard() and installDamageUndo() at the places this code used to stand, so their order among the
    module's other hooks (the card polish before, the GM portraits between) is the same as before the split. */
-import { isLabel } from "./i18n/sys-labels.mjs";
+import { isLabel, damageCardKind } from "./i18n/sys-labels.mjs";
+import { attackArmor } from "./log/capture-pure.mjs";
 import { MOD as MODULE_ID } from "./util.mjs";
 import { docWrite } from "./sync-local.mjs";
 import { LEGACY_ID, msgFlag, reduced, stuntEsc, openablePortrait } from "./card-common.mjs";
@@ -20,8 +21,12 @@ import { LEGACY_ID, msgFlag, reduced, stuntEsc, openablePortrait } from "./card-
    Rendering (renderChatMessageHTML -> damageCard) builds the card from the flags. Missing pieces (old messages, macros, another
    client) simply leave their part out; nothing here may throw. The system's own sentence stays in the DOM, visually hidden, with a
    one-sentence summary after it: that is what a screen reader reads (the visible parts are aria-hidden).
-   Armor: up to system 2.1.8 the sentence held only the final damage; since 2.2.0 it ends "(attack damage: X | armor: Y)". The card reads only the
-   last bold number (the damage) and keeps the whole sentence in the screen-reader text; the armor is not shown as its own part of the card. */
+   Armor: up to system 2.1.8 the sentence held only the final damage; since 2.2.0 it ends "(attack damage: X | armor: Y)" (unbolded). The card
+   reads the damage from the last bold number and, when the ending is there, shows a third panel "Attack damage X | Armor Y" (.isp-dmg-calc).
+   The Armor number follows the Health rule (dmgMayRead): a viewer who may not read the character sees "?" (an NPC's Armor is never told,
+   as in tactics); the system's own sentence, kept for screen readers and in the message, still holds it (it is the system's public text).
+   The 2.2.0 "Attacked, but no damage taken" card (flavor NoDamage, one bare sentence, no <p>, the name its only bold part) gets the same card
+   in its "no damage" form (li.isp-dmg-none): a "0" hit with a shield on the seam, the attacker, the attack damage | Armor panel, no Health. */
 const DMG_HEALTH_AT = 8000;    // ms: a Health change counts for a card created within this time
 const DMG_CLICK_AT = 20000;    // ms: an Apply damage click counts for cards created within this time (the injury table may be slow to load)
 const DMG_FRESH = 15000;       // ms: a card without captured data may show the actor's current Health as "after" while it is this young
@@ -30,12 +35,12 @@ let APPLY_SEEN = null;         // { name, img, id, t } of the last Apply damage 
 
 const DMG_TXT = {
   en: {
-    damage: "Damage", attacker: "Attacker", health: "Health", broken: "Broken",
+    damage: "Damage", attacker: "Attacker", health: "Health", broken: "Broken", attack: "Attack damage", armor: "Armor",
     hp: (from, to, max) => `Health ${from === null ? "now" : `from ${from} to`} ${to}${max ? ` of ${max}` : ""}.`,
     brokenSr: "Broken.", by: (name) => `Attacker: ${name}.`
   },
   pl: {
-    damage: "Obrażenia", attacker: "Atakujący", health: "Zdrowie", broken: "Złamany",
+    damage: "Obrażenia", attacker: "Atakujący", health: "Zdrowie", broken: "Złamany", attack: "Obrażenia ataku", armor: "Pancerz",
     hp: (from, to, max) => `Zdrowie: ${from === null ? "teraz" : `z ${from} do`} ${to}${max ? ` z ${max}` : ""}.`,
     brokenSr: "Złamany.", by: (name) => `Atakujący: ${name}.`
   }
@@ -103,14 +108,22 @@ function dmgMayRead(actor, user = game.user) {
   try { return actor.type === "challenge" || (actor.type === "superhero" && actor.hasPlayerOwner === true) || !!actor.testUserPermission?.(user, "OBSERVER"); } catch { return false; }
 }
 function damageCard(message, html) {
-  if (!message?.flavor || !isLabel(message.flavor, DMG_FLAVOR_KEY)) return;
+  const kind = damageCardKind(message?.flavor);
+  if (!kind) return;
   const li = html.matches?.(".chat-message") ? html : html.querySelector?.(".chat-message");
   const content = html.querySelector?.(".message-content");
   if (!li || !content || content.querySelector(".isp-dmg")) return;
+  const none = kind === "none";
+  if (none && !content.querySelector(":scope > p")) {   // the no-damage sentence is posted bare: wrap it so both cards keep one shape
+    const p = document.createElement("p");
+    p.append(...content.childNodes);
+    content.append(p);
+  }
   const paras = [...content.querySelectorAll(":scope > p")];
   const sentence = paras[0];
-  const damage = parseInt(sentence?.querySelector("strong:last-of-type")?.textContent ?? "", 10);
+  const damage = none ? 0 : parseInt(sentence?.querySelector("strong:last-of-type")?.textContent ?? "", 10);
   if (!sentence || !Number.isFinite(damage)) return;
+  const calc = attackArmor(sentence.outerHTML);   // null on a 2.1.8 card
 
   const make = (tag, cls, text) => {
     const el = document.createElement(tag);
@@ -130,7 +143,8 @@ function damageCard(message, html) {
   if (max !== null && max <= 0) max = null;
   // sweep S048: Health numbers (and the bar / BROKEN stamp built from them) only for a viewer who may read that character, the combat bar's rule
   // (GM, owner or observer; a challenge's Health is public through the Challenges HUD). Everyone else keeps the system's own "took N damage".
-  if (!dmgMayRead(actor)) { from = null; to = null; max = null; }
+  const readable = dmgMayRead(actor);
+  if (!readable || none) { from = null; to = null; max = null; }   // a hit with no damage changed no Health: no panel
   const attName = typeof flag.attacker?.name === "string" ? flag.attacker.name.trim() : "";
   const broken = to === 0;
   const healthKey = "INVINCIBLE.Actor.base.FIELDS.derived.health.value.label";
@@ -141,12 +155,12 @@ function damageCard(message, html) {
   const root = make("div", "isp-dmg");
   const top = make("div", "isp-dmg-top");
   const hit = hide(make("div", "isp-dmg-hit"));
-  const numText = `-${damage}`;
+  const numText = none ? "0" : `-${damage}`;
   hit.dataset.len = String(numText.length);
   hit.append(make("span", "isp-dmg-cap", t.damage), make("b", "isp-dmg-n", numText));
   top.append(hit);
   if (attName) {
-    const seam = hide(make("i", "isp-dmg-seam"));
+    const seam = hide(make("i", none ? "isp-dmg-seam isp-dmg-shield" : "isp-dmg-seam"));
     const by = hide(make("div", "isp-dmg-from"));
     const attId = typeof flag.attacker?.id === "string" ? flag.attacker.id : "";
     const initial = () => openablePortrait(make("span", "isp-dmg-av isp-dmg-ini", [...attName][0]?.toUpperCase() ?? "?"), attId, attName);
@@ -163,6 +177,14 @@ function damageCard(message, html) {
     top.append(seam, by);
   }
   root.append(top);
+
+  // ---- system 2.2.0: attack damage | Armor (the Armor as "?" for a viewer who may not read the character) ----
+  if (calc) {
+    const row = hide(make("div", "isp-dmg-calc"));
+    const cell = (cls, label, value) => { const c = make("span", `isp-dmg-cc ${cls}`); c.append(make("span", "isp-dmg-cl", label), make("b", "isp-dmg-cv", value)); return c; };
+    row.append(cell("isp-dmg-catk", t.attack, String(calc.atk)), make("i", "isp-dmg-csep"), cell("isp-dmg-carm", t.armor, readable ? String(calc.armor) : "?"));
+    root.append(row);
+  }
 
   // ---- Health: before -> after / max, and a continuous bar (kept part solid, lost part hatched red) ----
   let hpAnim = null;
@@ -211,6 +233,7 @@ function damageCard(message, html) {
   root.append(sr);
   content.prepend(root);
   li.classList.add("isp-dmgcard");
+  if (none) li.classList.add("isp-dmg-none");
   if (broken) li.classList.add("isp-dmg-brk");
   if (hpAnim) dmgPlay(message, hpAnim.hp, hpAnim.toEl, from, to);
 
@@ -680,11 +703,12 @@ export function installDamageCard() {
 
   Hooks.on("preCreateChatMessage", (message) => {
     try {
-      if (!message?.flavor || !isLabel(message.flavor, DMG_FLAVOR_KEY)) return;
+      const kind = damageCardKind(message?.flavor);
+      if (!kind) return;
       const now = Date.now();
       const dmg = {};
       const actor = message.speakerActor;
-      const seen = actor ? (HEALTH_SEEN.get(actor.uuid) ?? HEALTH_SEEN.get(`id:${actor.id}`)) : null;
+      const seen = actor && kind === "hit" ? (HEALTH_SEEN.get(actor.uuid) ?? HEALTH_SEEN.get(`id:${actor.id}`)) : null;   // no damage: no Health change to explain
       if (seen && now - seen.t <= DMG_HEALTH_AT) {
         dmg.from = seen.from; dmg.to = seen.to;
         if (seen.max !== null) dmg.max = seen.max;

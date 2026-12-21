@@ -10,6 +10,7 @@
 const A = "INVINCIBLE.Actor.base.FIELDS.";
 export const MATCH_LABELS = Object.freeze({
   "INVINCIBLE.Chat.DamageInfo.DamageTaken": ["Damage Taken", "Otrzymane obrażenia"],
+  "INVINCIBLE.Chat.DamageInfo.NoDamage": ["Attacked, but no damage taken", "Atak bez obrażeń"],   // system 2.2.0: the card of a hit the Armor stopped
   "INVINCIBLE.Stunts.DoubleDamage.stunt": ["Double Damage", "Podwójne obrażenia"],
   // the stunt names, matched against the head of a stunt tag in roll.options.stuntsList (stunt-words.mjs)
   "INVINCIBLE.Stunts.DoubleDamage.label": ["Double Damage", "Podwójne obrażenia"],
@@ -54,6 +55,8 @@ export function labelVariants(key) {
 }
 /** Is this stored text the label of `key`, in any language we know? (case and surrounding space do not matter) */
 export const isLabel = (text, key) => { const t = fold(text); return !!t && labelVariants(key).some((v) => fold(v) === t); };
+/** The system's damage cards by their flavor (any language): "hit" = "Damage Taken", "none" = "Attacked, but no damage taken" (2.2.0), else null */
+export const damageCardKind = (flavor) => (!flavor ? null : isLabel(flavor, "INVINCIBLE.Chat.DamageInfo.DamageTaken") ? "hit" : isLabel(flavor, "INVINCIBLE.Chat.DamageInfo.NoDamage") ? "none" : null);
 /** Does the text contain the label as a whole word (not a substring: "Roadblock" is not "Block")? */
 export function hasLabelWord(text, key) {
   const f = fold(text);

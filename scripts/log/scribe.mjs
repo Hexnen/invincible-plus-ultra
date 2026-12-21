@@ -11,7 +11,7 @@ import * as D from "./diff.mjs";
 import * as CO from "./coalesce.mjs";
 import * as C from "./capture-pure.mjs";
 import * as Store from "./store.mjs";
-import { isLabel } from "../i18n/sys-labels.mjs";
+import { damageCardKind } from "../i18n/sys-labels.mjs";
 import { slicer } from "../util.mjs";
 
 const MOD = E.MOD_ID;
@@ -470,7 +470,8 @@ const onFxDelete = guard("deleteActiveEffect", (e, o, u) => effectEvent("delete"
 /* ---- chat: rolls, damage taken, undo */
 const speakerActor = (m) => { try { return m.speakerActor ?? game.actors.get(m.speaker?.actor) ?? null; } catch { return null; } };
 /* the flavor is stored text in the language of whoever applied the damage: matched in every language (scripts/i18n/sys-labels.mjs) */
-const isDamageCard = (m) => !!m?.flavor && isLabel(m.flavor, "INVINCIBLE.Chat.DamageInfo.DamageTaken");
+const isDamageCard = (m) => damageCardKind(m?.flavor) === "hit";
+const isNoDamageCard = (m) => damageCardKind(m?.flavor) === "none";       // system 2.2.0: "Attacked, but no damage taken"
 /** Time of a chat message: the server stamp (_stats.createdTime), never the author's `timestamp`; an implausible stamp is replaced by the scribe's clock. */
 function chatTime(message) {
   const now = nowT(), ct = Number(message._stats?.createdTime);
@@ -510,6 +511,7 @@ const onCreateMessage = guard("createChatMessage", (message, options, userId) =>
   if (!mayLogFor(actor, userId)) { S.counts.refused++; return; }
   const t = chatTime(message);
   if (isDamageCard(message)) return damageTaken(actor, message, mode, t, userId);
+  if (isNoDamageCard(message)) return damageBlocked(actor, message, mode, t, userId);
   if (!message.rolls?.length) return;
   const roll = message.rolls[0], info = C.rollInfo(roll);
   const name = M.clampText(message.flavor || roll.options?.splash?.attribute || "", 80);
@@ -547,6 +549,7 @@ function damageTaken(actor, message, mode, t, userId) {
   const dmg = message.flags?.[MOD]?.dmg ?? {};
   const d = { msgId: message.id, amount: f.amount, from: Number.isFinite(dmg.from) ? dmg.from : null, to: Number.isFinite(dmg.to) ? dmg.to : null };
   if (Number.isFinite(dmg.max)) d.max = dmg.max;
+  if (Number.isFinite(f.atk)) { d.atk = f.atk; d.armor = f.armor; }          // system 2.2.0 cards only
   if (dmg.attacker?.name) d.attacker = { name: M.clampText(dmg.attacker.name, 80), ...(dmg.attacker.id ? { uuid: String(dmg.attacker.id) } : {}) };
   if (f.injury) { d.broken = true; d.injury = { name: M.clampText(f.injury, 80) }; }
   const dr = { actorId: actor.id, k: "damage.taken", path: message.id, u: userId ?? "", t, d, ua: 1, ...(ctxOf(actor) ? { c: ctxOf(actor) } : {}), ...(mode !== "public" ? { v: 1 } : {}) };
@@ -556,6 +559,15 @@ function damageTaken(actor, message, mode, t, userId) {
     try { const l = game.modules.get(MOD)?.api?.ledgerFor?.(message.id); if (l?.attack?.id) dr.d.atkMsgId = l.attack.id; } catch { /* optional */ }
     if (S.on) { emit(actor, dr); }
   }, 1400);
+}
+/* system 2.2.0: a hit the Armor stopped whole has its own card; it changes no Health, so it is a fact of its own (damage.blocked), never undone */
+function damageBlocked(actor, message, mode, t, userId) {
+  const f = C.damageFacts(message.content);
+  if (!Number.isFinite(f.atk)) return;
+  const dmg = message.flags?.[MOD]?.dmg ?? {};
+  const d = { msgId: message.id, atk: f.atk, armor: f.armor };
+  if (dmg.attacker?.name) d.attacker = { name: M.clampText(dmg.attacker.name, 80), ...(dmg.attacker.id ? { uuid: String(dmg.attacker.id) } : {}) };
+  emit(actor, { actorId: actor.id, k: "damage.blocked", path: message.id, u: userId ?? "", t, d, ua: 1, ...(ctxOf(actor) ? { c: ctxOf(actor) } : {}), ...(mode !== "public" ? { v: 1 } : {}) });
 }
 S.dmg = new Map();
 const onDeleteMessage = guard("deleteChatMessage", (message, options, userId) => {

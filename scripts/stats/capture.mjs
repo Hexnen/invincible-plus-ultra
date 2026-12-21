@@ -12,13 +12,12 @@
    (store hw = the newest message already taken). A "self" roll never reaches the GM and is never counted. */
 import * as P from "./pure.mjs";
 import * as Store from "./store.mjs";
-import { isLabel } from "../i18n/sys-labels.mjs";
+import { damageCardKind } from "../i18n/sys-labels.mjs";
 import { damageFacts, rollModeOf } from "../log/capture-pure.mjs";
 
 const MOD = P.MOD;
 const HOOK = `${MOD}.tactics`, HOOK_GM = `${MOD}.tacticsGm`;
 const LOG = `${MOD} | stats`;
-const DMG_KEY = "INVINCIBLE.Chat.DamageInfo.DamageTaken";
 const pend = [], pub = new Set(), deleted = [];
 const lastState = new Map();      // FXQ2 (ADVS-D5): combat id -> the tactical state as it stood last (the Stop clears it before the record is closed)
 const early = new Map();          // FXQ2 (ADVS-D10): fight key -> a record nobody is named in yet (kept in memory, written with its first participant)
@@ -123,7 +122,7 @@ function onUpdateCombat(combat, changes) {
 function onPreDeleteCombat(combat) { try { endFights(combat, Store_state(combat) ?? lastState.get(combat.id) ?? null); lastState.delete(combat.id); } catch (e) { console.warn(LOG, e); } }
 
 /* ------------------------------------------------------------------ loose */
-const isDamageCard = (m) => !!m?.flavor && isLabel(m.flavor, DMG_KEY);
+const isDamageCard = (m) => damageCardKind(m?.flavor) === "hit";   // the undo deletes only these; the no-damage card (2.2.0) is counted below too
 /* Foundry's Combat#rollInitiative marks its card (flags.core.initiativeRoll); its flavour is COMBAT.RollsInitiative with the name */
 function isInitiative(m) {
   try {
@@ -140,12 +139,13 @@ function looseOf(message) {
   const mode = rollModeOf({ whisper: message.whisper, blind: message.blind, author }, gmIds);
   if (mode === "self") return null;
   const time = Number(message.timestamp) || Date.now();
-  if (isDamageCard(message)) {
+  const dk = damageCardKind(message.flavor);
+  if (dk) {
     const target = worldActorId(message.speaker?.actor), d = damageFacts(message.content), dmg = message.flags?.[MOD]?.dmg ?? {};
     if (!target) return null;
     const attackerId = worldActorId(dmg.attacker?.id);
     seeActor(target); if (attackerId) seeActor(attackerId);
-    return { facts: P.factsOfDamageCard({ id: message.id, actorId: target, attackerId, amount: d.amount, from: dmg.from, to: dmg.to, broken: !!d.injury, time, mode }) };
+    return { facts: P.factsOfDamageCard({ id: message.id, actorId: target, attackerId, amount: dk === "none" ? 0 : d.amount, atk: d.atk, armor: d.armor, none: dk === "none", from: dmg.from, to: dmg.to, broken: !!d.injury, time, mode }) };
   }
   if (isInitiative(message)) return null;                                                      // FXQ2 (ADVS-D7): an initiative roll of a Foundry combat is no check
   const roll = message.rolls?.[0];

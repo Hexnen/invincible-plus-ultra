@@ -152,7 +152,10 @@ export function factOfRoll(msg) {
 export function factsOfDamageCard(card) {
   if (!isObj(card) || !card.id || !card.actorId) return [];
   const vis = card.mode === "public" || !card.mode ? {} : { v: 1 }, a = card.attackerId && card.attackerId !== card.actorId ? { a: card.attackerId } : {};
-  const out = [{ id: safe(`dc_${card.id}`), k: "dmg", m: "l", t: int(card.time, 0), ...a, o: card.actorId, tk: pos(card.amount), ...vis }];
+  /* system 2.2.0 cards name the attack damage and the Armor: what the Armor stopped is the attack damage minus the damage taken (at most the
+     Armor); a "no damage" card (none) is a hit the Armor stopped whole: nd */
+  const tk = card.none === true ? 0 : pos(card.amount), ar = Number.isFinite(card.atk) ? Math.max(0, Math.min(pos(card.armor), pos(card.atk) - tk)) : 0;
+  const out = [{ id: safe(`dc_${card.id}`), k: "dmg", m: "l", t: int(card.time, 0), ...a, o: card.actorId, tk, ...(ar ? { ar } : {}), ...(card.none === true ? { nd: 1 } : {}), ...vis }];
   const broke = card.broken === true || (Number.isFinite(card.to) && card.to <= 0 && Number.isFinite(card.from) && card.from > 0);
   if (broke) out.push({ id: safe(`dx_${card.id}`), k: "down", m: "l", t: int(card.time, 0), ...a, o: card.actorId, fate: "broken", n: 1, ...vis });
   return out;
@@ -181,7 +184,7 @@ export function inPeriod(facts, period) {
 
 /* ------------------------------------------------------------------ the sums */
 export const blank = () => ({ rolls: 0, dice: 0, sixes: 0, okRolls: 0, pushes: 0, ones: 0, attacks: 0, hits: 0, misses: 0,
-  acts: 0, rx: 0, stunts: 0, counters: 0, dealt: 0, taken: 0, armor: 0, blocked: 0, dodged: 0, missedMe: 0, hitMe: 0, stressIn: 0, stressOut: 0,
+  acts: 0, rx: 0, stunts: 0, counters: 0, dealt: 0, taken: 0, armor: 0, noDmg: 0, blocked: 0, dodged: 0, missedMe: 0, hitMe: 0, stressIn: 0, stressOut: 0,
   kills: 0, minions: 0, deaths: 0, assists: 0, critsDealt: 0, critsTaken: 0, chalSixes: 0, chalWon: 0, fights: 0, attrs: {}, actions: {}, stuntsBy: {} });
 const bump = (o, k, n = 1) => { o[k] = (o[k] ?? 0) + n; };
 /** One defeat counts once per action and target; on top of that, one target is counted ONCE per fight (the first defeat of it in that fight
@@ -221,7 +224,7 @@ export function tally(factsIn, { viewer = { gm: true }, sides = () => null, figh
       }
       case "dmg": {
         if (x.a && x.a !== x.o) M(x.a, x.m).dealt += pos(x.tk);
-        if (x.o) { const s = M(x.o, x.m); if (x.ts) s.stressIn += pos(x.tk); else s.taken += pos(x.tk); s.armor += pos(x.ar); }
+        if (x.o) { const s = M(x.o, x.m); if (x.ts) s.stressIn += pos(x.tk); else s.taken += pos(x.tk); s.armor += pos(x.ar); if (x.nd || (!x.ts && pos(x.tk) === 0 && pos(x.ar) > 0)) s.noDmg++; }
         break;
       }
       case "str": { if (x.o) { const s = M(x.o, x.m); if (x.own) s.stressOut += pos(x.n); else s.stressIn += pos(x.n); } break; }

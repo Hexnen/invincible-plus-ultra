@@ -25,7 +25,7 @@ const T0 = 1761350400000; // fixed 2025-10-25T00:00:00Z
 /* ================================================================= 1. registry */
 const SPEC_IDS = [
   "stat.attr", "stat.vital", "stat.track", "stat.text", "actor.rename", "actor.img", "item.add", "item.remove", "item.edit", "item.toggle", "effect.add", "effect.remove", "effect.edit",
-  "damage.taken", "damage.undone", "roll.made", "combat.join", "combat.leave", "combat.turn", "combat.action", "combat.init", "combat.end", "chargen.apply", "chargen.undo",
+  "damage.taken", "damage.undone", "damage.blocked", "roll.made", "combat.join", "combat.leave", "combat.turn", "combat.action", "combat.init", "combat.end", "chargen.apply", "chargen.undo",
   "team.join", "team.leave", "team.sync", "access.owner", "access.default", "note.add", "note.gm", "actor.created", "actor.deleted", "bulk.change", "log.start", "log.gap", "log.prune", "log.redact", "log.import",
   "card.edit", "card.roll", "card.rename", "card.img", "card.occupied", "member.add", "member.remove", "upgrade.add", "upgrade.buy", "upgrade.status", "upgrade.count", "upgrade.remove", "upgrade.note",
   "event.rolled", "event.reroll", "event.resolved", "event.applied", "event.note", "crate.add", "crate.remove", "crate.qty", "crate.give", "vehicle.add", "vehicle.remove", "vehicle.primary",

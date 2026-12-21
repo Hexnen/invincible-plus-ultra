@@ -14,7 +14,7 @@ const TP = (key, enOne, enOther, plOne, plFew, plMany) => {
 
 /** Sentence variants chosen by the row renderer (entry data -> suffix). Listed here so check-lang can prove every variant string exists. */
 export const VARIANTS = Object.freeze({
-  "stat.vital": ["up", "down"], "stat.text": ["bio"], "actor.img": ["portrait", "token"], "item.toggle": ["on", "off"], "damage.taken": ["att"],
+  "stat.vital": ["up", "down"], "stat.text": ["bio"], "actor.img": ["portrait", "token"], "item.toggle": ["on", "off"], "damage.taken": ["att"], "damage.blocked": ["att"],
   "combat.action": ["on", "off"], "actor.created": ["dup"], "card.occupied": ["on", "off"], "event.reroll": ["named"], "event.resolved": ["named"], "event.applied": ["named"], "event.note": ["named"], "event.dismissed": ["named"], "event.undone": ["named"], "upgrade.add": ["starting", "granted", "bought"], "team.join": [], "roll.made": []
 });
 /** Dynamic key families, checked against the registries by check-lang.mjs. */
@@ -78,7 +78,7 @@ const TYPE_NAMES = [
   ["stat.text", "Text edit", "Edycja tekstu"], ["actor.rename", "Rename", "Zmiana nazwy"], ["actor.img", "Image change", "Zmiana obrazu"],
   ["item.add", "Item added", "Dodano przedmiot"], ["item.remove", "Item removed", "Usunięto przedmiot"], ["item.edit", "Item edited", "Edycja przedmiotu"], ["item.toggle", "Item switched", "Przełączenie przedmiotu"],
   ["effect.add", "Effect added", "Dodano efekt"], ["effect.remove", "Effect removed", "Usunięto efekt"], ["effect.edit", "Effect edited", "Edycja efektu"],
-  ["damage.taken", "Damage taken", "Otrzymane obrażenia"], ["damage.undone", "Damage undone", "Cofnięte obrażenia"], ["roll.made", "Roll", "Rzut"],
+  ["damage.taken", "Damage taken", "Otrzymane obrażenia"], ["damage.undone", "Damage undone", "Cofnięte obrażenia"], ["damage.blocked", "Attacked, no damage", "Atak bez obrażeń"], ["roll.made", "Roll", "Rzut"],
   ["combat.join", "Joined combat", "Dołączenie do walki"], ["combat.leave", "Left combat", "Opuszczenie walki"], ["combat.turn", "Turn started", "Początek tury"],
   ["combat.action", "Action mark", "Znacznik akcji"], ["combat.init", "Initiative", "Inicjatywa"], ["combat.end", "Combat ended", "Koniec walki"],
   ["session.start", "End-of-session review", "Przegląd końca sesji"], ["session.award", "Karma awarded", "Przyznano karmę"], ["session.answers", "Karma review answers", "Odpowiedzi z przeglądu"], ["session.undo", "Karma award undone", "Cofnięto przyznanie karmy"],
@@ -128,6 +128,8 @@ const SUM = [
   ["damage.taken", "{who} applied {amount} damage", "{who}: obrażenia: {amount}"],
   ["damage.taken.att", "{who} applied {amount} damage from {attacker}", "{who}: obrażenia: {amount} (atakujący: {attacker})"],
   ["damage.undone", "{who} undid damage: Health back from {from} to {to}", "{who}: cofnięto obrażenia, Zdrowie z {from} na {to}"],
+  ["damage.blocked", "{who} applied an attack the Armor stopped ({atk} against Armor {armor})", "{who}: atak bez obrażeń ({atk} na Pancerz {armor})"],
+  ["damage.blocked.att", "{who} applied an attack from {attacker} the Armor stopped ({atk} against Armor {armor})", "{who}: atak bez obrażeń ({atk} na Pancerz {armor}, atakujący: {attacker})"],
   ["roll.made", "{who} rolled {name}: {result}", "{who}: rzut {name}: {result}"],
   ["combat.join", "{who} added the hero to a combat", "{who}: dodano bohatera do walki"],
   ["combat.leave", "{who} removed the hero from a combat", "{who}: usunięto bohatera z walki"],

@@ -45,7 +45,7 @@ export function variantOf(e) {
     case "stat.text": return d.key === "biography" ? "bio" : "";
     case "actor.img": return d.what === "token" ? "token" : "portrait";
     case "item.toggle": return d.on ? "on" : "off";
-    case "damage.taken": return d.attacker && d.attacker.name ? "att" : "";
+    case "damage.taken": case "damage.blocked": return d.attacker && d.attacker.name ? "att" : "";
     case "combat.action": return d.on ? "on" : "off";
     case "actor.created": return d.dupOf ? "dup" : "";
     case "card.occupied": return d.on ? "on" : "off";
@@ -122,6 +122,7 @@ export function paramsOf(e, ctx, dom = false, opts = {}) {
       break;
     }
     case "damage.taken": p.amount = d.amount ?? 0; p.attacker = d.attacker && d.attacker.name ? d.attacker.name : ""; break;
+    case "damage.blocked": p.atk = d.atk ?? "?"; p.armor = d.armor ?? "?"; p.attacker = d.attacker && d.attacker.name ? d.attacker.name : ""; break;
     case "combat.action": p.status = actionLabel(d.status); break;
     case "combat.turn": p.round = d.round ?? "?"; break;
     case "combat.end": p.roundsTxt = tn("IPL.Plural.Rounds", d.rounds ?? 0); break;

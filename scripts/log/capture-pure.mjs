@@ -128,11 +128,20 @@ export function rollInfo(roll) {
   if (Number.isFinite(Number(roll.attackDamage)) && Number(roll.attackDamage) > 0) out.dmg = Number(roll.attackDamage);
   return out;
 }
-/** Damage taken from the card's HTML: [actorName, amount, injuryName?]. */
+/** The system 2.2.0 ending of its damage sentences, "(attack damage: X | armor: Y)" in any language (the words differ, the shape does not):
+    -> { atk, armor } or null (a 2.1.8 card, which has no such ending). Read from the FIRST paragraph only. */
+export function attackArmor(content) {
+  const s = String(content || ""), first = (s.match(/<p\b[^>]*>[\s\S]*?<\/p>/i) ?? [s])[0].replace(/<[^>]*>/g, "");
+  const m = /\(\s*[^()|:]*:\s*(\d+)\s*\|\s*[^()|:]*:\s*(\d+)\s*\)/.exec(first);
+  return m ? { atk: Number(m[1]), armor: Number(m[2]) } : null;
+}
+/** Damage taken from the card's HTML: [actorName, amount, injuryName?] (+ atk, armor from a 2.2.0 card). The no-damage card (2.2.0) has the
+    name bolded only: amount 0. */
 export function damageFacts(content) {
   const strongs = [...String(content || "").matchAll(/<strong>([\s\S]*?)<\/strong>/g)].map((m) => m[1].replace(/<[^>]*>/g, "").trim());
   const amount = Number(strongs[1]);
-  return { name: strongs[0] || "", amount: Number.isFinite(amount) ? amount : 0, injury: strongs[2] || "" };
+  const aa = attackArmor(content);
+  return { name: strongs[0] || "", amount: Number.isFinite(amount) ? amount : 0, injury: strongs[2] || "", ...(aa ?? {}) };
 }
 
 /* ------------------------------------------------------------------ snapshot persistence (flag keys must not contain dots) */

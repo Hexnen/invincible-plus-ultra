@@ -1524,6 +1524,39 @@ li.chat-message.message .message-content .isp-dmg .isp-dmg-top:not(:has(> .isp-d
 }
 li.chat-message.message .message-content .isp-dmg .isp-dmg-top:not(:has(> .isp-dmg-from)) .isp-dmg-n { flex: none; display: block; padding: 0; align-self: center; font-size: 1.9rem; }
 
+/* ---- system 2.2.0: "Attack damage X | Armor Y" (div.isp-dmg-calc > span.isp-dmg-cc x2 with i.isp-dmg-csep between). An info panel of the
+   same family as the Health panel (row field, 2px ink frame sharing one line, no shadow): label small caps in the label blue, value in Titles.
+   The Armor value is "?" for a viewer who may not read the character (module: damage-undo.mjs, dmgMayRead).
+   Contrast: label #27508a on row 7.0 | ink on row 15+ ---- */
+li.chat-message.message .message-content .isp-dmg .isp-dmg-calc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: -2px;
+  padding: 6px 10px;
+  background: var(--isp-row);
+  border: 2px solid var(--isp-ink);
+}
+li.chat-message.message .message-content .isp-dmg .isp-dmg-cc { display: inline-flex; flex: 1 1 0; min-width: 0; align-items: baseline; justify-content: space-between; gap: 6px; }
+li.chat-message.message .message-content .isp-dmg .isp-dmg-cl {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 .68rem/1.1 Comic, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--isp-label);
+}
+li.chat-message.message .message-content .isp-dmg .isp-dmg-cv { flex: none; font: 400 1.3rem/1 Titles, Comic, sans-serif; font-variant-numeric: tabular-nums; color: var(--isp-ink); }
+li.chat-message.message .message-content .isp-dmg .isp-dmg-csep { flex: none; align-self: stretch; width: 2px; background: var(--isp-ink); transform: skewX(-15deg); }
+
+/* ---- the "no damage" form (li.isp-dmg-none, system 2.2.0 "Attacked, but no damage taken"): the hit tile turns blue (nothing got through:
+   no red), its numeral reads 0, the seam tile carries a shield instead of the fist. White on blue 5.94. ---- */
+li.chat-message.message.isp-dmg-none .message-content .isp-dmg .isp-dmg-hit { background: var(--isp-blue); }
+li.chat-message.message.isp-dmg-none .message-content .isp-dmg .isp-dmg-cap::before,
+li.chat-message.message .message-content .isp-dmg .isp-dmg-seam.isp-dmg-shield::before { content: "\f3ed"; }   /* shield-halved */
+
 /* ---- Health panel: label (+ BROKEN) left, before -> after / max right, the bar under it ---- */
 li.chat-message.message .message-content .isp-dmg .isp-dmg-hp {
   margin-top: -2px;   /* panels share one 2px line */

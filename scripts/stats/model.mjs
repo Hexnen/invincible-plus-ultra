@@ -9,13 +9,13 @@ import * as TP from "./titles-pure.mjs";
 import { ATTRS } from "../i18n/terms.mjs";
 
 export const TABS = Object.freeze(["chars", "players", "fights"]);
-const LOOSE_NA = new Set(["acts", "rx", "stunts", "counters", "armor", "blocked", "dodged", "missedMe", "minions", "assists", "crits", "chal", "fights"]);
+const LOOSE_NA = new Set(["acts", "rx", "stunts", "counters", "blocked", "dodged", "missedMe", "minions", "assists", "crits", "chal", "fights"]);
 const CORE = new Set(["rolls", "attacks", "dealt", "taken", "kills", "deaths"]);
 /* the groups and their rows: id -> how a cell reads a sum */
 const GROUPS = [
   ["rolls", [["rolls", (s) => s.rolls], ["sixes", (s) => s.sixes, (s) => (s.dice ? `${s.sixes}/${s.dice}` : "0")], ["okRolls", (s) => s.okRolls, (s) => (s.rolls ? `${s.okRolls} · ${P.pct(s.okRolls, s.rolls)}%` : "0")], ["pushes", (s) => s.pushes]]],
   ["combat", [["attacks", (s) => s.attacks, (s) => (s.attacks ? `${s.hits}/${s.attacks}` : "0")], ["misses", (s) => s.misses], ["acts", (s) => s.acts], ["rx", (s) => s.rx], ["stunts", (s) => s.stunts], ["counters", (s) => s.counters]]],
-  ["damage", [["dealt", (s) => s.dealt], ["taken", (s) => s.taken], ["armor", (s) => s.armor], ["blocked", (s) => s.blocked], ["dodged", (s) => s.dodged], ["missedMe", (s) => s.missedMe], ["stressIn", (s) => s.stressIn], ["stressOut", (s) => s.stressOut]]],
+  ["damage", [["dealt", (s) => s.dealt], ["taken", (s) => s.taken], ["armor", (s) => s.armor], ["noDmg", (s) => s.noDmg], ["blocked", (s) => s.blocked], ["dodged", (s) => s.dodged], ["missedMe", (s) => s.missedMe], ["stressIn", (s) => s.stressIn], ["stressOut", (s) => s.stressOut]]],
   ["out", [["kills", (s) => s.kills], ["minions", (s) => s.minions], ["deaths", (s) => s.deaths], ["assists", (s) => s.assists], ["crits", (s) => s.critsDealt + s.critsTaken, (s) => `${s.critsDealt}/${s.critsTaken}`], ["chal", (s) => s.chalSixes + s.chalWon, (s) => (s.chalWon ? `${s.chalSixes} (${s.chalWon})` : String(s.chalSixes))], ["fights", (s) => s.fights]]]
 ];
 
