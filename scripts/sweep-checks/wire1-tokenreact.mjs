@@ -188,8 +188,11 @@ const reset = () => { user.isGM = true; reducedOS = false; toks.splice(0); };
   ck(`... and going down after them is the strongest frame (${down?.kind} ${down && effective(down)})`, down?.kind === "ko" && effective(down) >= 1.35 && effective(down) > Math.max(...mags));
   let top = 0;
   /* ALIGN: with the engine's series on top of the ladder (pure withSeries), the strength DRAWN is what must stay under the whole set */
-  for (const kind of ["hit", "heavy", "stress", "out"]) for (let s = 0; s <= 4; s++) for (const amt of [0, 0.5, 1]) for (const doubled of [false, true]) { const sp = P.impactOf({ kind, amt }, s, { doubled }); top = Math.max(top, sp ? effective(P.withSeries(sp, s)) : 0); }
+  for (const kind of ["hit", "heavy", "stress"]) for (let s = 0; s <= 4; s++) for (const amt of [0, 0.5, 1]) for (const doubled of [false, true]) { const sp = P.impactOf({ kind, amt }, s, { doubled }); top = Math.max(top, sp ? effective(P.withSeries(sp, s)) : 0); }
   ck(`no blow but going down reaches the whole set, whatever the series (${top})`, top < 1.35);
+  /* 1.9.44: stressed out is no blow (the engine's "stress": the negative and waves, nothing struck): its own next step up, never the last one */
+  { let o = 0; for (let s = 0; s <= 4; s++) for (const amt of [0, 0.5, 1]) { const sp = P.impactOf({ kind: "out", amt }, s); if (sp.kind !== "stress") o = 9; o = Math.max(o, effective(P.withSeries(sp, s))); }
+    ck(`stressed out is over every stress and under the engine's last step, whatever the series (${o})`, o > top && o < 1.7); }
   /* an NPC hand-edited to 0 with nothing announced: the table only saw a blow, so the impact does not say "down" (it would reveal Health) */
   const npc = mk("S2", "npc", 8, 6, { x: 900, y: 400 });
   Hooks.callAll("canvasReady");
@@ -244,11 +247,15 @@ const reset = () => { user.isGM = true; reducedOS = false; toks.splice(0); };
       && restT === peakOf(planImpact(sp)).tick) stillOne++;
     const log = [];
     const g = safety(planImpact(sp), {}, { flashLog: log, now: 0, t0: 0 });
-    if (g.frames.filter((x) => x.full).length <= 2) guarded++;
+    /* ANIME (engine 1.9.43): the drawn cut goes from one full-view drawing straight to the next; a drawing that carries the same light on
+       (`carry`: directly after another full-view one, no dark between) is not a second flash. What is counted is each time the view turns bright:
+       still at most two. A carry with no full-view drawing right before it counts as a flash. */
+    const flashes = g.frames.filter((x, i) => x.full && !(x.carry && g.frames[i - 1]?.full)).length;
+    if (flashes <= 2) guarded++;
   }
   ck(`flashes off: every impact of the token reactions is the gentle variant, no full-field frame, no hold (${fullOff}/${specs.length})`, fullOff === specs.length);
   ck(`reduced motion: one still drawing (${stillOne}/${specs.length})`, stillOne === specs.length);
-  ck(`the guard on (default): at most two full-field frames per impact (${guarded}/${specs.length})`, guarded === specs.length);
+  ck(`the guard on (default): at most two full-field flashes per impact (${guarded}/${specs.length})`, guarded === specs.length);
 }
 
 /* ---- the source: L.impact is called (it was not before WIRE1) and never in a loop or on a timer of its own */

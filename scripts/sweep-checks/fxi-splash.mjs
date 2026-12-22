@@ -202,20 +202,20 @@ for (const [name, e, full] of [["crit", R.crit, true], ["crit6", R.crit6, true],
   /* IMPCALL (engine 1.9.21 IMPACT4: the critical at 1.6 is step 4 of a longer ladder and gathers its lines for TWO ticks; 1.9.20 had one).
      The behaviour pinned stays: the build is the leading lines, and it comes before the impact's peak */
   { const cp = planImpact({ kind: "crit", magnitude: 1.6 });
-    eq(IP.leadMs(cp.frames), Math.round(2 * TICK), "T: the critical's build = its gathering lines (1.9.21: two ticks)");
+    /* ANIME (engine 1.9.43): the critical's build is the picture drawn in to the blow (`wind`), three ticks; still right before the peak */
+    eq(IP.leadMs(cp.frames), Math.round(3 * TICK), "T: the critical's build = its tension (1.9.43: three ticks)"); eq(IP.leadMs(cp.frames), Math.round(cp.peakMs), "T: ... and the peak follows it at once");
     ok(IP.leadMs(cp.frames) > 0 && IP.leadMs(cp.frames) <= cp.peakMs, `T: the build comes before the impact's peak (${IP.leadMs(cp.frames)} <= ${Math.round(cp.peakMs)} ms)`); }
   ok(IP.growOf({ timeline: SLAM() }) >= 1.7, `S: the slam's smear grows the word ${IP.growOf({ timeline: SLAM() }).toFixed(2)}x`);
 }
 
 /* ================================================================== M: map layer */
 {
-  const covers = (spec) => planImpact(spec).frames.filter((f) => IP.COVERS_WORD.includes(f.type)).map((f) => f.type);
-  for (const m of [0.3, 0.5, 0.84, 1.1, 1.6, 2]) eq(covers({ kind: "crit", magnitude: m, frames: IP.mapFrames(m, IAPI) }), [], `M: map frames at strength ${m} leave the word's spot clear (ADVI 6: the shadow frame hid it, the slam's star blacked it)`);
-  ok(IP.mapFrames(0.5, IAPI).length < IP.mapFrames(1.6, IAPI).length && IP.mapFrames(1.6, IAPI).some((f) => f.type === "window"), "M: the map impact still builds: more for the rarer result, the torn window for a critical");
+  /* ANIME (engine 1.9.44, the owner 2026-12-21 on the comic frames: ugly, «chodziło mi takie jak z anime»; the roll-out approved): the map's own cuts (drawings that
+     leave the word's spot clear) are gone: the engine draws the kept word on top of its drawing (`keep`, below) */
   const hero = tok("HERO", 650, 380);   // CRITPEAK: on the view (was 1200, 900: under a 1600 x 900 window's bottom edge)
   const s = await seat({ layer: "overlay", e: R.crit, name: "m1", hero, full: false });
   const im = s.impacts[0], w = wordCall(s);
-  ok(im && im.space === "world" && Array.isArray(im.frames) && covers(im).length === 0 && Math.abs(im.subject.x + im.subject.w / 2 - w.o.at.x) < 1, `M: on the map the impact is in scene space round the word, with drawings that keep it readable (${JSON.stringify(im?.frames)})`);
+  ok(im && im.space === "world" && !im.frames && Math.abs(im.subject.x + im.subject.w / 2 - w.o.at.x) < 1, `M: on the map the impact is in scene space round the word, the engine's own ladder (${im?.kind} ${im?.magnitude})`);
   /* ALIGN (engine 1.9.1 keep): on the map the word is IN the scene under the impact: the impact keeps that very word readable; on the screen
      layer the word is above the impact and nothing is kept */
   ok(im && im.keep === w.h, "M: the map impact keeps its result word readable (keep: the word's handle)");

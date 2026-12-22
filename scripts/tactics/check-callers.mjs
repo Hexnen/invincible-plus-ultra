@@ -48,12 +48,9 @@ const src = (p) => readSource(new URL(p, import.meta.url));
   eq(P.withSeries(spec, 3), before, "I: the engine's own table again: the same series");
   const m = src("../tokenreact/main.mjs");
   ok(/P\.useImpactTable\(L\.impact\)/.test(m) && (m.match(/await runningEngine\(\)/g) ?? []).length >= 2 && !/engine = await letters\(\)|engine \?\? \(engine = await letters\(\)\)/.test(m), "I: every way token reactions get the engine hands its impact table to pure.mjs");
-  /* the splash's map build reads the engine's tier: the same tier the engine's plan gives that impact */
-  for (const mg of [0, 0.34, 0.35, 0.6, 0.84, 0.85, 1.1, 1.34, 1.35, 1.6, 2]) eq(IP.tierOfImpact(mg, api), IPL.planImpact({ kind: "crit", magnitude: mg }).tier, `I: the splash's map build at strength ${mg} is the engine plan's tier`);
-  eq(IP.tierOfImpact(1.6, { tierOf: () => 1, seriesBoost: () => 0 }), 1, "I: another engine's tiers are read, not baked in");
-  eq(IP.mapFrames(1.6, null), IP.MAP_FRAMES[0], "I: an engine without tierOf gets the lowest map build (drawings that leave the word clear)");
-  /* IMPCALL: mapFrames takes a third options argument ({ figs }), the engine is still handed as the second */
-  ok(/IP\.mapFrames\(q\.magnitude, LE\?\.impact(\)|, \{)/.test(src("../splash/stage.mjs")), "I: the splash hands the running engine's L.impact to its map build");
+  /* ANIME (engine 1.9.44, the owner 2026-12-21 on the comic frames: ugly, «chodziło mi takie jak z anime»; the roll-out approved): the splash builds nothing of its own for
+     a map layer (tierOfImpact / mapFrames are gone): the engine's ladder reads the engine's tiers by itself */
+  ok(IP.mapFrames === undefined && !/s\.frames = /.test(src("../splash/stage.mjs")), "I: the splash hands the engine kind and strength only, no frames of its own");
 }
 
 /* ---------- K: one clock ---------- */

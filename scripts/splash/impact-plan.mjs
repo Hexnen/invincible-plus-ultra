@@ -7,7 +7,7 @@
      impactFor(ev, { fx }) -> null | { kind, magnitude (0..2, the engine's), tone?, hitstop? } */
 export const CRIT_P = 0.7;      // the critical: about 1 in 60 or rarer (powerOf; the default `fullFrom` of the full-screen moment)
 export const STRONG_P = 0.46;   // a strong result: about 1 in 18 or rarer ("UNLIKELY HERO!" and up); below it no impact frame
-export const STRONG_MAX = 0.84; // a strong result stays under the engine's full-field strengths (its tier 1: the scene hard black and white for a tick)
+export const STRONG_MAX = 0.84; // a strong result stays under the engine's full-field strengths (its step 2: the short critical, one flash)
 /* the kind of a strong result by what the roll does: a blow lands (hit), a charge or a hold crushes (heavy), a shot zaps (shock); what is
    not a blow (a dodge, a block, a clever idea, a presence) only gets the accent behind its word */
 export const ACTION_KIND = { slugfest: "hit", generic: "hit", charge: "heavy", grapple: "heavy", shooting: "shock" };
@@ -17,15 +17,12 @@ const r2 = (v) => Math.round(v * 100) / 100;
 
 /* IMPCALL2 (ADVI2 1; the owner: «Jeden rzut i animacja na kilka minut»): every SUCCESS gets its moment. A failure stays without an impact
    (nothing landed). The ladder of a roll, one length per rung:
-     ordinary (under STRONG_P)   ORD_MAG, the engine's step 1:  8 ticks, no flash
-     strong                      STRONG_MIN..STRONG_MAX, step 2: 10 ticks, the local black-and-white panel
-     critical                    1.1..2, steps 3-5:             11-24 ticks, the full set
-   CALLER6 (engine 1.9.24: its steps 0 / 1 / 2 last 6 / 8 / 10 ticks): a BLOW's ordinary and strong result (ACTION_KIND: hit / heavy / shock)
-   are the engine's own steps 1 and 2 of that kind (the blow's star and splash, the crushing blow's cracks, the shot's colour split), no
-   `frames`; before, both were one caller cut (7 / 9 ticks) whatever the action. A result that is not a blow (the engine's tone-only kind
-   "word": 2-3 ticks there) keeps the callers' cut of the same length (impact-rungs ROLL). A strong result always reads the engine's step 2
-   (STRONG_MIN = its bound; it began at ORD_MAG, where the engine's ladder would have drawn the ordinary result's cut). `rung` names the
-   rung, `frames` the screen cut when the callers hand one in (the map layer has its own, mapFrames).
+     ordinary (under STRONG_P)   ORD_MAG, the engine's step 1:   5 ticks, one drawing and the recoil (it comes often)
+     strong                      STRONG_MIN..STRONG_MAX, step 2: 7-8 ticks, the short critical, one flash
+     critical                    1.1..2, steps 3-5:              17-23 ticks, the whole cut
+   ANIME (engine 1.9.44): every rung is the engine's ladder of its kind (hit / heavy / shock for a blow by what it does, "word" for a result that
+   hits nobody), on every layer; nothing is handed in as `frames` any more. A strong result always reads the engine's step 2 (STRONG_MIN = its
+   bound). `rung` names the rung.
    Effects "reduced" ("Gentle: no flash or particles"; IMPACT5-3: it got a SHORTER critical than the table, 750 instead of 1000 ms, and no
    ordinary moment): the table's impact, the same length and instant, handed to the engine as `gentle` (its local variant: no full frame, no
    hit-stop, no inverted scene, the guard as always) and without the hold of the scene. A seat that cannot show it clean shows it calmer,
@@ -39,7 +36,6 @@ export function impactFor(ev, o = {}) {
   const P = ev.power;
   if (P < STRONG_P) {
     const out = { kind: ACTION_KIND[ev.action] ?? "word", magnitude: ORD_MAG, rung: "ordinary" };
-    if (out.kind === "word") out.frames = RG.framesOf(RG.ROLL.ordinary);      // not a blow: the callers' cut (the engine's "word" kind is 3 ticks)
     if (ev.npc) out.tone = "void";
     if (fx < 1) { out.gentle = true; out.hitstop = false; }
     return out;
@@ -56,7 +52,6 @@ export function impactFor(ev, o = {}) {
     magnitude = Math.min(STRONG_MAX, STRONG_MIN + (STRONG_MAX - STRONG_MIN) * clamp((P - STRONG_P) / (CRIT_P - STRONG_P)) + (ev.wreck ? 0.15 : 0));
   }
   const out = { kind, magnitude: r2(clamp(magnitude, 0, 2)), rung: P >= CRIT_P ? "crit" : "strong" };
-  if (P < CRIT_P && kind === "word") out.frames = RG.framesOf(RG.ROLL.strong);      // not a blow: the callers' 10-tick cut; a blow: the engine's step 2
   if (ev.npc) out.tone = "void";      // a villain's roll: violet and cyan, not the hero's yellow and blue
   if (fx < 1) { out.gentle = true; out.hitstop = false; }      // IMPCALL2: Effects "reduced": the table's impact, gentle (was one strength lower: a shorter cut)
   return out;
@@ -160,55 +155,8 @@ export function growOf(plan) {
 export function leadMs(frames) {
   if (!Array.isArray(frames)) return 0;
   let a = 0;
-  for (const f of frames) { const t = typeof f === "string" ? f : f?.type; if (t !== "lines") break; a += Number(typeof f === "string" ? 1 : f.ticks) || 1; }
+  for (const f of frames) { const t = typeof f === "string" ? f : f?.type; if (t !== "lines" && t !== "wind") break; a += Number(typeof f === "string" ? 1 : f.ticks) || 1; }
   return Math.round(a * TICK);
 }
-/* On a map layer the words are drawn IN the scene, under the impact's overlay (ADVI 6: the black shadow frame hid HAYMAKER!, the slam's ink
-   star blacked it out). There the impact keeps the word readable: only drawings that leave the word's own spot clear (focus lines that
-   start outside it, a torn window around it on the scene's negative, the colour split of the whole scene). It still builds: lines
-   gather, the peak lands on the contact, the lines carry it away; the rarer the result, the more of it. The shock ring is not used
-   there: seen live (FXI-SPLASH strip after-5) its halftone disc sat over the word's letters for two ticks. */
-export const MAP_FRAMES = [
-  ["lines", "lines"],
-  ["lines", { type: "chroma", ticks: 1, punch: 0.5 }, { type: "lines", ticks: 2 }],
-  ["lines", { type: "window", ticks: 2, punch: 1 }, "chroma", { type: "lines", ticks: 2 }],
-  ["lines", { type: "window", ticks: 2, punch: 1, stop: true }, { type: "chroma", ticks: 2 }, { type: "lines", ticks: 2 }]
-];
-export const COVERS_WORD = ["pop", "splat", "ink", "slam", "shadow", "glare", "swap", "smear", "dots", "shatter", "rip", "tear", "fade", "ring"];
-/* CALLERS2 (engine 1.9.18): the engine's four strengths come from the running engine (I = L.impact: tierOf, seriesBoost), no hand copy of
-   its thresholds. A splash impact is no series (seriesBoost(0) = 0), so its tier is I.tierOf(magnitude) as the engine's plan reads it. An
-   engine without tierOf (before 1.9.18) gets the lowest map build: drawings that leave the word clear, never more than the engine may give. */
-export function tierOfImpact(magnitude, I) {
-  const m = Math.min(2, (Number(magnitude) || 0) + (typeof I?.seriesBoost === "function" ? I.seriesBoost(0) : 0));
-  const t = typeof I?.tierOf === "function" ? Number(I.tierOf(m)) : 0;
-  return Number.isInteger(t) ? Math.max(0, Math.min(MAP_FRAMES.length - 1, t)) : 0;
-}
-/* IMPCALL (engine 1.9.20 / 1.9.21: the tokens take part, their colours turned at their own luminance, popped; the owner: «bardziej jak
-   sakuga MAD ... odwrócenia kolorów na tokenach, akcent na ich krawędziach, więcej efektów, dynamiczniej», and a roll is a rare table show):
-   a map critical WITH a target (the roll's shared targets: the same frames on every seat, whether or not this seat may draw the target) keeps
-   its build and peak and then holds on the struck figures: palette jumps on ones (hue negative, hue cycle, duotone, the negative / its held
-   twin), pops, a kick back, the figure back in its own colours. Every added drawing is the engine's `fig` type (the scene untouched, nothing
-   over the word's spot but a small star at the target) and comes AFTER the peak, so the peak, the word's lead-in and the moment's instant
-   are the same as without (fxi-splash M, impcall C). Rims before the peak (`r`), the figure in its own colours on the torn window (`o`). */
-export const MAP_FIGS = [
-  null,
-  null,
-  { lead: ["r", "o", "i", "n"], tail: [{ type: "fig", ticks: 2, fig: "h", z: 1.25 }, { type: "fig", ticks: 2, fig: "d", punch: 0.6, kick: -1 }, { type: "fig", ticks: 3, fig: "o" }] },
-  { lead: ["r", "o", "i", "n"], tail: [{ type: "fig", ticks: 1, fig: "h", z: 1.55, punch: 0.6, kick: -1 }, { type: "fig", ticks: 1, fig: "d", z: 1.25 }, { type: "fig", ticks: 2, fig: "i" }, { type: "fig", ticks: 2, fig: "n" }, { type: "fig", ticks: 3, fig: "o" }] }
-];
 /* CALLER5: the length of the TABLE's impact: impact-rungs.mjs tableImpactMs (shared with the token reactions) */
 export const tableImpactMs = RG.tableImpactMs;
-/* CALLER5 (engine 1.9.23: with no struck figure the attacker `from` is the cut-in's star): a map cut carries the figures' drawings when the
-   roll has a target OR its roller stands on the table (both shared data: the same drawings on every seat; the engine draws a figure only
-   where it may be seen) */
-export const hasFigures = (targets, roller) => (Array.isArray(targets) && targets.length > 0) || roller === true;
-export const mapFrames = (magnitude, I, o = {}) => {
-  /* IMPCALL2: the ordinary and the strong result have their own map cuts (impact-rungs ROLL_MAP: the figures at the target; ROLL_MAP_BARE:
-     lines and the colour split only), longer than the old tier 0-1 builds; the critical keeps the tiers below */
-  if (o.rung === "ordinary" || o.rung === "strong") return RG.framesOf((o.figs ? RG.ROLL_MAP : RG.ROLL_MAP_BARE)[o.rung]);
-  const tier = tierOfImpact(magnitude, I);
-  const base = MAP_FRAMES[tier].map((f) => (typeof f === "string" ? f : { ...f }));
-  const add = o.figs ? MAP_FIGS[tier] : null;
-  if (!add) return base;
-  return [...base.map((f, i) => ({ ...(typeof f === "string" ? { type: f, ticks: 1 } : f), fig: add.lead[Math.min(i, add.lead.length - 1)] })), ...add.tail.map((f) => ({ ...f }))];
-};

@@ -145,19 +145,10 @@ ck("B alsoTargets: the targets after the first (the subject), Foundry ids only, 
   ck("B the splash's impact passes the other targets as also", /IP\.alsoTargets\(ctl\.targets\)/.test(src) && /s\.also = also/.test(src));
   ck("B the splash's fallback end of an impact reads the engine's own longest impact (not 500 ms)", /impactMaxMs\(LE\?\.impact\)/.test(src) && !/IMPACT_MAX_MS = 500\b/.test(src)); }
 
-/* B: the map critical with a target holds on the struck figures after its peak (the same peak, the word's spot left clear, no new flash) */
-{ const { impactApi } = await import("../tokenreact/impact-node.mjs"); const I = impactApi();
-  for (const m of [0.5, 0.84, 1.1, 1.6, 2]) {
-    const a = planImpact({ kind: "crit", magnitude: m, seed: "s", frames: IP.mapFrames(m, I) }), b = planImpact({ kind: "crit", magnitude: m, seed: "s", frames: IP.mapFrames(m, I, { figs: true }) });
-    ck(`B map ${m}: the same peak with the figures' tail (${Math.round(a.peakMs)} / ${Math.round(b.peakMs)} ms)`, a.peakMs === b.peakMs);
-    ck(`B map ${m}: nothing added covers the word's spot`, b.frames.every((x) => !IP.COVERS_WORD.includes(x.type)));
-    const fl = (p) => p.frames.filter((x) => ["slam", "shadow", "glare", "swap", "window", "tear", "ink", "shatter"].includes(x.type)).length;
-    ck(`B map ${m}: no new scene-changing drawing (${fl(a)} / ${fl(b)})`, fl(a) === fl(b));
-    if (m >= 1.1) ck(`B map ${m}: a critical with a target is longer and turns the figures' colours (${Math.round(a.ms)} -> ${Math.round(b.ms)} ms, ${b.frames.map((x) => x.fig).join("")})`,
-      b.ms > a.ms + 200 && ["n", "h", "d"].every((c) => b.frames.some((x) => x.fig === c)) && b.ms <= LIMITS.maxTicks * 1000 / 24 + 1);
-    else ck(`B map ${m}: a strong (not critical) result stays as it was`, JSON.stringify(a.frames.map((x) => x.type)) === JSON.stringify(b.frames.map((x) => x.type)));
-  }
-  ck("B map: without a target the frames are the old ones", JSON.stringify(IP.mapFrames(1.6, I)) === JSON.stringify(IP.MAP_FRAMES[IP.tierOfImpact(1.6, I)])); }
+/* B: ANIME (engine 1.9.44, the owner 2026-12-21 on the comic frames: ugly, «chodziło mi takie jak z anime»; the roll-out approved): the map layer had its
+   own cut that left the word's spot clear (the figures' tail, stars and rings); now it is the engine's ladder, and the word in the scene is
+   kept by the engine (`keep`, checked in rolltarget / fxi-splash) */
+ck("B map: no cut of the splash's own", IP.mapFrames === undefined && IP.MAP_FRAMES === undefined);
 
 console.log(`sweep impcall: ${n} checks, ${f} failed`);
 process.exit(f ? 1 : 0);

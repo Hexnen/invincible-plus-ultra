@@ -1270,8 +1270,7 @@ function accentFx(stage, P, later, o, full, impact = false) {
    picture is the silhouette) with the blow coming from the roller; never on the roller (ADVI 7). Only a target THIS seat sees and has in
    view is handed in (ADVI 10: nothing marks a token a seat cannot see); otherwise, and for a roll with no target, the result word (its box).
    On the screen layers the word stays on top of the impact (its layer is one under ours / under the engine's ui and hud layers); on a map
-   layer the word is IN the scene under the impact, so only drawings that leave the word's spot clear play there (IP.MAP_FRAMES), and only
-   when the word is in this seat's view (a frame at the view's edge for a word nobody here sees would mark nothing).
+   layer the word is IN the scene under the impact: the engine draws it on top (`keep`); it plays there only when the word is in this seat's view (a frame at the view's edge for a word nobody here sees would mark nothing).
    Reduced motion is passed only as true (a false would override the OS switch); the photosensitivity guard is the engine's. */
 export const LEAD_MS = 90;   // ms: a lettering starts this far ahead of its call (its first picture and the impact's drawings are painted meanwhile)
 function wordInView(at) {
@@ -1292,11 +1291,6 @@ export function targetLook(id) {
     if (!p || p.x < 0 || p.y < 0 || p.x > Math.min(window.innerWidth, measureArea().w) || p.y > window.innerHeight) return 'off';
     return 'ok';
   } catch (e) { return 'gone'; }
-}
-/* CALLER5: the roller takes part in the cut as a figure on the table (shared data: his token is on this scene and the GM has not hidden it;
-   whether THIS seat may draw him is the engine's matter), so a map layer's cut is the same list of drawings on every seat */
-function rollerShared(ctl) {
-  try { const t = ctl.rollerId ? globalThis.canvas?.tokens?.get?.(ctl.rollerId) : null; return !!t && t.document?.hidden !== true; } catch (e) { return false; }
 }
 /* CALLER5 (engine 1.9.23 `I.warm`): the figures' art (cut-out, negative, hue) is worked out as soon as the moment is known, seconds before
    its blow (the dice still roll), never in a frame of the cut: the targets and the roller this seat sees */
@@ -1338,8 +1332,7 @@ function impactShot(ctl, it, contact) {
          be seen) */
       const also = IP.alsoTargets(ctl.targets).map((id) => globalThis.canvas?.tokens?.get?.(id)).filter((t) => t && t !== tok && t !== s.from && t.document?.hidden !== true);
       if (also.length) s.also = also;
-      if (map) { s.space = 'world'; s.frames = IP.mapFrames(q.magnitude, LE?.impact, { figs: IP.hasFigures(ctl.targets, rollerShared(ctl)), rung: q.rung }); }
-      else if (Array.isArray(q.frames)) s.frames = q.frames.map((f) => ({ ...f }));      // a result that is no blow: the callers' own cut (impact-plan impactFor; CALLER6: a blow's is the engine's ladder)
+      if (map) s.space = 'world';      // ANIME: the same drawn ladder on every layer; the word in the scene is kept readable by `keep` (fireImpact)
       if (q.tone) s.tone = q.tone;
       if (q.hitstop === false) s.hitstop = false;
       if (q.gentle === true) s.gentle = true;      // IMPCALL2: Effects reduced: the engine's gentle variant of the table's impact (only ever true: a false would raise nothing)
@@ -1442,8 +1435,7 @@ function fireImpact(ctl, shot, blowAt, word) {
   try {
     const spec = { ...shot.spec, blowAt };
     /* ALIGN (engine 1.9.1 `keep`): on a map layer the word is IN the scene under the impact's overlay: it stays readable through every
-       drawing (a hole cut round it, followed while it moves). The map's own frames (IP.MAP_FRAMES, drawings that leave its spot clear) stay
-       too: keep is the second guard, not a licence for the full kinds there (ALIGN-1). On the screen layers the word is above the impact. */
+       drawing (its own picture on top, followed while it moves). On the screen layers the word is above the impact. */
     if (shot.map && word && word.alive !== false) spec.keep = word;
     /* ROLLSTALL: the impact asked ahead for this moment (armEarly) IS this call when its spec and its blow's instant are the same; anything
        else (the clock corrected meanwhile, the target left this seat's view, the block moved) and it is stopped before its first drawing

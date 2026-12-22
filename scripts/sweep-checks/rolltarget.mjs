@@ -205,9 +205,7 @@ ok(R.crit.power >= IP.CRIT_P && R.strong.power >= IP.STRONG_P && R.strong.power 
   ok(s.ctl.seatRule === "ok", `L map: the seat looking at the roller shows the board block (rule ${s.ctl.seatRule})`);
   { const a = wordCall(s), b = wordCall(cutSeat); ok(a && b && Math.abs(a.o.startAt - b.o.startAt) < 50, `V map: a seat that plays the moment on its screen starts the word on the shared instant (${a?.o.startAt} / ${b?.o.startAt})`); }
   const im = s.impacts[0], w = wordCall(s);
-  ok(im && im.subject === T && im.space === "world" && Array.isArray(im.frames) && im.keep === w?.h, `L map: on the target, with the map's drawings, the result word kept readable (${s.logRows.at(-1)?.where} ${s.logRows.at(-1)?.why})`);
-  const covers = planImpact(im).frames.filter((f) => IP.COVERS_WORD.includes(f.type));
-  eq(covers.length, 0, "L map: still only drawings that leave a spot clear");
+  ok(im && im.subject === T && im.space === "world" && !im.frames && im.keep === w?.h, `L map: on the target, the engine's own ladder (1.9.44: no cut of the map's own any more), the result word kept readable (${s.logRows.at(-1)?.where} ${s.logRows.at(-1)?.why})`);
   /* the word off this seat's view but the target in it: the target still gets its impact */
   const onlyT = await seat({ layer: "overlay", e: R.crit, name: "map2", hero: tok(ID("hero2"), 200, 200), tokens: [tok(ID("t2"), 2900, 2300)], targets: [ID("t2")], pan: { x: -2600, y: -2000 } });
   ok(onlyT.impacts[0]?.subject?.id === ID("t2"), `L map: the target in this view gets its impact wherever the block stands (${onlyT.logRows.at(-1)?.where})`);
