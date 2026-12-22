@@ -188,8 +188,11 @@ const reset = () => { user.isGM = true; reducedOS = false; toks.splice(0); };
   ck(`... and going down after them is the strongest frame (${down?.kind} ${down && effective(down)})`, down?.kind === "ko" && effective(down) >= 1.35 && effective(down) > Math.max(...mags));
   let top = 0;
   /* ALIGN: with the engine's series on top of the ladder (pure withSeries), the strength DRAWN is what must stay under the whole set */
-  for (const kind of ["hit", "heavy", "stress", "out"]) for (let s = 0; s <= 4; s++) for (const amt of [0, 0.5, 1]) for (const doubled of [false, true]) { const sp = P.impactOf({ kind, amt }, s, { doubled }); top = Math.max(top, sp ? effective(P.withSeries(sp, s)) : 0); }
+  for (const kind of ["hit", "heavy", "stress"]) for (let s = 0; s <= 4; s++) for (const amt of [0, 0.5, 1]) for (const doubled of [false, true]) { const sp = P.impactOf({ kind, amt }, s, { doubled }); top = Math.max(top, sp ? effective(P.withSeries(sp, s)) : 0); }
   ck(`no blow but going down reaches the whole set, whatever the series (${top})`, top < 1.35);
+  /* 1.9.44: stressed out is no blow (the engine's "stress": the negative and waves, nothing struck): its own next step up, never the last one */
+  { let o = 0; for (let s = 0; s <= 4; s++) for (const amt of [0, 0.5, 1]) { const sp = P.impactOf({ kind: "out", amt }, s); if (sp.kind !== "stress") o = 9; o = Math.max(o, effective(P.withSeries(sp, s))); }
+    ck(`stressed out is over every stress and under the engine's last step, whatever the series (${o})`, o > top && o < 1.7); }
   /* an NPC hand-edited to 0 with nothing announced: the table only saw a blow, so the impact does not say "down" (it would reveal Health) */
   const npc = mk("S2", "npc", 8, 6, { x: 900, y: 400 });
   Hooks.callAll("canvasReady");

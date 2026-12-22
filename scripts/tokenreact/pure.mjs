@@ -944,8 +944,9 @@ export function foldOf(spec, n, struck) {
   const step = drawnStep(spec, n);
   return { how: RG.foldWith(step, Number.isFinite(struck?.step) ? struck.step : NaN), step };
 }
-/* item 10: which tokens of a moment join the host's cut as `also`: those within ALSO_GAP steps of it (shared data) -> bool */
-export const alsoJoins = (ownStep, hostStep) => RG.alsoFits(ownStep, hostStep);
+/* item 10: which tokens of a moment join the host's cut as `also`: those within ALSO_GAP steps of it (shared data) -> bool. ANIME (engine
+   1.9.44): a scratch (step 0: no drawing of its own) is never drawn as struck in a real blow's drawing, though the blow is now the next step */
+export const alsoJoins = (ownStep, hostStep) => RG.alsoFits(ownStep, hostStep) && (ownStep > 0 || hostStep === 0);
 
 /* ---------------------------------------------------------------- one instant for the word and its impact (FXI-TOKEN, ADVI 2 and 13)
    The impact frame came 0.17-0.2 s AFTER the word had reached full size (it was timed to the end of the word's whole entrance), and the GM's
