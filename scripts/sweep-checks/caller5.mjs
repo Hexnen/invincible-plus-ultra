@@ -65,7 +65,10 @@ for (const [grp, name, spec] of CHILD ? [] : ROWS) {
     if (!(r.mode === "static" && r.frames.filter((x) => x.type !== "rest").length === 1 && r.frames.every((x) => !x.punch && !x.stop))) still = false;
   }
   table.push({ grp, name, kind: s.kind, m: s.magnitude, step: stepOf(s.magnitude), own: !!s.frames, tMin, tMax, flMax, cuTop });
-  ck(`R ${name}: no blink (at least 6 ticks = 250 ms; ${tMin})`, tMin >= 6);
+  /* ANIME (engine 1.9.44, the owner 2026-12-21 on the comic frames: ugly, «chodziło mi takie jak z anime»; the roll-out approved):
+     was at least 6 ticks for everything. One full drawing and the recoil read in 5 (208 ms) and an ordinary moment must not tire; the
+     scratch alone is only the picture giving a little (3 ticks) */
+  ck(`R ${name}: no blink (at least ${name.startsWith("scratch") ? 3 : 5} ticks; ${tMin})`, tMin >= (name.startsWith("scratch") ? 3 : 5));
   ck(`R ${name}: inside the engine's limit (${tMax} <= ${LIMITS.maxTicks} ticks)`, tMax <= LIMITS.maxTicks);
   ck(`R ${name}: at most the guard's two flashes (${flMax})`, flMax <= LIMITS.fullPerImpact);
   ck(`R ${name}: the figures on every drawing`, allFig);
@@ -82,11 +85,13 @@ ck("R roll: ordinary < strong < critical (ticks, every seed)", up("ordinary succ
 /* CALLER6 (engine 1.9.24): the blow and the hard blow are the engine's step 2 (10 ticks), the heavy blow its step 3 (11): from the blow up
    a rung is never shorter than the one below (was strictly longer, with the callers' 8 / 9 tick cuts squeezed under step 3) and is told by
    its drawings (impcall2.mjs "each rung adds to the one below") */
+/* 1.9.44: told by the time a drawing fills the view (was: the number of flashing panels) */
+const drawnOf = (s) => plan(s, "w").frames.filter((x) => x.full).reduce((a, x) => a + x.ticks, 0);
 const upEq = (a, b) => row(a) && row(b) && row(a).tMax <= row(b).tMin;
 ck("R blow: scratch < blow <= hard blow <= heavy <= crushing < knock-down", up("scratch (-1 of 8)", "blow (-2 of 8)") && upEq("blow (-2 of 8)", "hard blow (-3 of 8)") && upEq("hard blow (-3 of 8)", "heavy (-5 of 8)")
-  && row("blow (-2 of 8)").flMax < row("hard blow (-3 of 8)").flMax
+  && drawnOf(blow("hit", 0.25)) < drawnOf(blow("heavy", 0.375)) && drawnOf(blow("heavy", 0.375)) < drawnOf(blow("heavy", 0.625))
   && row("heavy (-5 of 8)").tMax <= row("crushing (-7 of 8)").tMax && up("crushing (-7 of 8)", "knock-down"));
-ck("R the two lowest rungs never flash", row("ordinary success").flMax === 0 && row("scratch (-1 of 8)").flMax === 0);
+ck("R a scratch and the challenge's small step never flash, an ordinary success and a blow show one drawing", row("scratch (-1 of 8)").flMax === 0 && row("gain").flMax === 0 && row("ordinary success").flMax === 1 && row("blow (-2 of 8)").flMax === 1);
 ck("R the second beat: the knock-down's length, no flash", row("knock-down as the roll's 2nd beat").flMax === 0 && row("knock-down as the roll's 2nd beat").tMin === plan(ko, "b").ticks);
 ck("R the cut-in grows with the rung (ordinary < critical)", row("ordinary success").cuTop < row("critical top").cuTop && row("scratch (-1 of 8)").cuTop <= row("blow (-2 of 8)").cuTop);
 /* IMPACT5-3 (a): a seat whose Effects are reduced (the table's, or this seat's photosensitive mode: main.mjs fxLevel) plays the TABLE's impact
@@ -106,17 +111,13 @@ if (process.env.CALLER5_TABLE) {
 if (!CHILD) {
   /* the table's impact length, whatever this seat draws */
   const I = { limits: LIMITS };
-  const cut = RG.framesOf(RG.ROLL.strong), rollW = (pw) => IP.impactFor({ power: pw, action: "dodge" });      // CALLER6: the callers' own cut is the roll's that is no blow
+  const cut = RG.framesOf(RG.CHALLENGE.lapse);      // 1.9.44: the only cuts of the callers' own are the challenge's
   ck("S tableImpactMs: a full / gentle seat reads its plan", RG.tableImpactMs({ mode: "full", ms: 458 }, null, I) === 458 && RG.tableImpactMs({ mode: "local", ms: 375 }, cut, I) === 375);
   ck("S tableImpactMs: the table's impact off: 0 on every seat", RG.tableImpactMs({ mode: "off", ms: 0 }, cut, I) === 0);
-  ck("S tableImpactMs: a reduced seat with the caller's own cut counts the cut as the engine does", RG.tableImpactMs({ mode: "static", ms: 125 }, cut, I) === plan(rollW(0.55), "x").ms);
+  ck("S tableImpactMs: a reduced seat with the caller's own cut counts the cut as the engine does", RG.tableImpactMs({ mode: "static", ms: 125 }, cut, I) === plan({ kind: "ko", magnitude: 1.2, frames: cut }, "x").ms);
   ck("S tableImpactMs: no plan: none", RG.tableImpactMs(null, cut, I) === null);
-  ck("S hasFigures: a target, or the roller on the table", IP.hasFigures(["a"], false) && IP.hasFigures([], true) && !IP.hasFigures([], false) && !IP.hasFigures(null, false));
-  /* the map cut of an ordinary / strong result with the roller only: the figures' cut (as with a target), the same drawings on every seat */
-  for (const r of ["ordinary", "strong"]) ck(`S map ${r}: the roller on the table gives the figures' cut`, JSON.stringify(IP.mapFrames(0.5, null, { figs: IP.hasFigures([], true), rung: r })) === JSON.stringify(IP.mapFrames(0.5, null, { figs: true, rung: r })));
   const stage = readSource(new URL("../splash/stage.mjs", import.meta.url));
   ck("S wiring: the roller is passed as `from` also when no target token is the subject", /if \(ctl\.from && ctl\.from !== tok && seesToken\(ctl\.from\)\) s\.from = ctl\.from;/.test(stage) && !/if \(tok && ctl\.from &&/.test(stage));
-  ck("S wiring: the map cut's figures from shared data (targets, the roller's token on the table)", /figs: IP\.hasFigures\(ctl\.targets, rollerShared\(ctl\)\)/.test(stage) && /ctl\.rollerId = typeof o\.rollerId/.test(stage) && /rollerId: typeof mo\.o\.rollerId/.test(stage));
   ck("S wiring: the landing tells the table's impact length", /tableMs = IP\.tableImpactMs\(p, ts\.frames, I\)/.test(stage) && /tellLand\(ctl, at, Number\.isFinite\(ctl\.tableImpactMs\) && shot \? Math\.max\(0, ctl\.tableImpactMs - shot\.lead\)/.test(stage));
   ck("S wiring: the figures warmed when the moment is known", /warmFigures\(ctl\);/.test(stage) && /I\.warm\(list\)/.test(stage));
   const main = readSource(new URL("../tokenreact/main.mjs", import.meta.url));

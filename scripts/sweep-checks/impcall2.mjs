@@ -12,7 +12,7 @@ import { readSource } from "../check-src.mjs";      // IPU-0: the text of a code
 import * as P from "../tokenreact/pure.mjs";
 import * as RG from "../impact-rungs.mjs";
 import * as IP from "../splash/impact-plan.mjs";
-import { planImpact, isFlash, safety } from "../letters/impact/plan.mjs";
+import { planImpact, isFlash, safety, FRAMES } from "../letters/impact/plan.mjs";
 const fs = await import("node:fs");
 let n = 0, f = 0;
 const ck = (name, c) => { n++; if (!c) { f++; console.log("FAIL", name); } };
@@ -26,10 +26,12 @@ const ord = IP.impactFor({ power: 0.2, action: "slugfest" }), strong = IP.impact
 /* CALLER6 (engine 1.9.24): a blow's ordinary / strong result is the engine's own step 1 / 2 of its kind (no `frames`); a result that is not a
    blow keeps the callers' cut (the engine's "word" kind is 3 ticks there). Was: `Array.isArray(ord.frames)` (the callers' cut for every action) */
 const ordW = IP.impactFor({ power: 0.2, action: "dodge" }), strongW = IP.impactFor({ power: 0.55, action: "dodge" });
-ck("L roll: an ordinary success has a moment (was none)", !!ord && ord.rung === "ordinary" && plan(ord).ticks >= 6 && !!ordW && ordW.rung === "ordinary" && Array.isArray(ordW.frames));
-ck("L roll: a blow's low rungs are the engine's ladder, a result that is no blow the callers' cut", !ord.frames && !strong.frames && ordW.kind === "word" && Array.isArray(strongW.frames));
+ck("L roll: an ordinary success has a moment (was none)", !!ord && ord.rung === "ordinary" && plan(ord).ticks >= 5 && !!ordW && ordW.rung === "ordinary");
+/* ANIME (engine 1.9.44, the owner 2026-12-21 on the comic frames: ugly, «chodziło mi takie jak z anime»; the roll-out approved): a
+   result that is no blow is the engine's "word" ladder too (was the callers' cut) */
+ck("L roll: every low rung is the engine's ladder", !ord.frames && !strong.frames && ordW.kind === "word" && !ordW.frames && !strongW.frames);
 ck("L roll: one length per rung whatever the action (blow / shot / charge / no blow)", ["slugfest", "shooting", "charge", "dodge"].every((a) =>
-  plan(IP.impactFor({ power: 0.2, action: a })).ticks === plan(ord).ticks && plan(IP.impactFor({ power: 0.55, action: a })).ticks === plan(strong).ticks));
+  plan(IP.impactFor({ power: 0.2, action: a })).ticks === plan(ord).ticks && plan(IP.impactFor({ power: 0.55, action: a })).ticks - plan(strong).ticks <= 1));      // 1.9.44: a heavy blow holds a tick more
 ck("L roll: a failure still none", IP.impactFor({ power: 0.9, fail: true }) === null);
 ck("L roll: Effects off none", IP.impactFor({ power: 0.9 }, { fx: 0 }) === null && IP.impactFor({ power: 0.2 }, { fx: 0 }) === null);
 for (const pw of [0.2, 0.55, 0.8]) { const a = IP.impactFor({ power: pw }, { fx: 1 }), b = IP.impactFor({ power: pw }, { fx: 0.5 });
@@ -37,18 +39,11 @@ for (const pw of [0.2, 0.55, 0.8]) { const a = IP.impactFor({ power: pw }, { fx:
     && JSON.stringify(b.frames ?? null) === JSON.stringify(a.frames ?? null) && b.gentle === true && b.hitstop === false && a.gentle === undefined); }
 const tO = ticksOf(ord), tS = ticksOf(strong), tC = minOver(crit);
 ck(`L roll: ordinary ${tO} < strong ${tS} < critical ${tC} ticks`, tO < tS && tS < tC);
-ck("L roll: ordinary at least 6 ticks (250 ms), no flash", tO >= 6 && flashOf(ord) === 0);
-ck("L roll: strong at most one flash", flashOf(strong) <= 1 && flashOf(strongW) <= 1);
+ck("L roll: ordinary at least 5 ticks, one drawing for one tick (was 6 and no full view)", tO >= 5 && flashOf(ord) === 1 && plan(ord).frames.find(isFlash).ticks === 1);
+/* the light the guard counts: a white drawing after a full one goes on in its light (`carry`) */
+const lights = (spec) => plan(spec).frames.filter((x, i, a) => isFlash(x) && !(x.carry || FRAMES[x.type].carries && FRAMES[a[i - 1]?.type]?.full)).length;
+ck("L roll: strong at most one flash", lights(strong) <= 1 && lights(strongW) <= 1);
 ck("L roll: the strength keeps the engine's step (ordinary step 1, strong under step 3)", plan(ord).step === 1 && plan(strong).step < 3);
-for (const r of ["ordinary", "strong"]) {
-  const m = IP.mapFrames(r === "ordinary" ? IP.ORD_MAG : 0.6, null, { figs: true, rung: r }), b = IP.mapFrames(0.6, null, { figs: false, rung: r });
-  ck(`L map ${r}: leaves the word's spot clear`, [...m, ...b].every((x) => !IP.COVERS_WORD.includes(x.type)));
-  ck(`L map ${r}: no flash`, [...m, ...b].every((x) => !RG.isFlashType(x.type)));
-  ck(`L map ${r}: at least 6 ticks`, RG.ticksOf(m) >= 6 && RG.ticksOf(b) >= 6);
-  ck(`L map ${r} bare: no figure codes (no target)`, b.every((x) => x.fig === undefined));
-}
-ck("L map ordinary < strong", RG.ticksOf(IP.mapFrames(0.45, null, { figs: true, rung: "ordinary" })) < RG.ticksOf(IP.mapFrames(0.6, null, { figs: true, rung: "strong" })));
-
 /* ---- L: the blow's ladder ---- */
 const blowSpec = (amt, kind = "hit", o = {}) => P.impactOf({ kind, amt, known: true }, 0, o);
 const sc = blowSpec(0.1), bl = blowSpec(0.15 + 0.1), hb = blowSpec(0.3, "heavy"), hv = blowSpec(0.6, "heavy"), cr = blowSpec(0.9, "heavy");
@@ -59,22 +54,23 @@ const lad = [sc, bl, hb].map(ticksOf), heavyMin = Math.min(minOver(hv), minOver(
    callers' cuts were 8 / 9 ticks squeezed under that step 3: `lad[1] < lad[2] && lad[2] < heavyMin`) but by its drawings: no rung is
    shorter than the one below, every rung is longer than IMPCALL2's was, and each adds what the one below has not (the weight below) */
 const weight = (spec) => { let fl = 0, full = 0, stop = 0; for (let i = 0; i < 24; i++) { const p = plan(spec, `w${i}`); fl = Math.max(fl, p.frames.filter(isFlash).length);
-  full = Math.max(full, p.frames.filter((x) => x.full).length); stop = Math.max(stop, p.frames.filter((x) => x.stop).length); } return { fl, full, stop }; };
+  full = Math.max(full, p.frames.filter((x) => x.full).length); stop = Math.max(stop, p.frames.filter((x) => x.stop).length); } return { fl, full, stop, drawn: plan(spec, "w").frames.filter((x) => x.full).reduce((a, x) => a + x.ticks, 0) }; };
 const W = [sc, bl, hb, hv].map(weight);
 ck(`L blow: scratch ${lad[0]} < blow ${lad[1]} <= hard blow ${lad[2]} <= heavy ${heavyMin} ticks`, lad[0] < lad[1] && lad[1] <= lad[2] && lad[2] <= heavyMin);
-ck(`L blow: every low rung at least as long as IMPCALL2's own cut (6 / 8 / 9 ticks: ${lad.join(" / ")})`, lad[0] >= 6 && lad[1] >= 8 && lad[2] >= 9);
-ck("L blow: a scratch at least 6 ticks (was 2), no flash", lad[0] >= 6 && flashOf(sc) === 0);
-ck(`L blow: each rung adds to the one below: the panel (blow), the shatter (hard blow), full frames and a hit-stop (heavy): ${JSON.stringify(W)}`,
-  W[0].fl === 0 && W[1].fl === 1 && W[2].fl === 2 && W[1].full === 0 && W[2].full === 0 && W[1].stop === 0 && W[2].stop === 0 && W[3].full >= 1 && W[3].stop >= 1 && W[3].fl >= 2);
-ck("L blow: the low rungs never a full-field frame or a hit-stop, in any kind the ladder takes (blow, crushing, shot)", ["hit", "heavy", "shock"].every((k) =>
-  [sc, bl, hb].every((s) => { const w = weight({ ...s, kind: k }); return w.full === 0 && w.stop === 0 && w.fl <= 2; })));
+/* 1.9.44: the floors were 6 / 8 / 9 ticks of comic drawings; a drawn cut says it in less, and what comes often must be short */
+ck(`L blow: the low rungs are short and none a blink (${lad.join(" / ")})`, lad[0] >= 3 && lad[0] <= 4 && lad[1] >= 5 && lad[1] <= 6 && lad[2] >= 7 && lad[2] <= 9);
+ck("L blow: a scratch never flashes", flashOf(sc) === 0);
+ck(`L blow: each rung adds to the one below: nothing drawn, one drawing, the short cut, the held one: ${JSON.stringify(W)}`,
+  W[0].drawn === 0 && W[1].drawn === 1 && W[2].drawn > W[1].drawn && W[3].drawn > W[2].drawn && W[2].full > W[1].full);
+ck("L blow: the low rungs at most 0 / 1 / 3 ticks of full view, in any kind the ladder takes (blow, crushing, shot)", ["hit", "heavy", "shock"].every((k) =>
+  [sc, bl, hb].every((s, i) => weight({ ...s, kind: k }).drawn <= [0, 1, 3][i])));
 ck("L blow: an energy blow is the engine's shot ladder at the rung's strength, the rung's length", blowSpec(0.25, "hit", { dtype: "laser" }).kind === "shock"
-  && ticksOf(blowSpec(0.25, "hit", { dtype: "laser" })) === lad[1] && ticksOf(blowSpec(0.1, "hit", { dtype: "laser" })) === lad[0]);
+  && ticksOf(blowSpec(0.25, "hit", { dtype: "laser" })) === lad[1] && Math.abs(ticksOf(blowSpec(0.1, "hit", { dtype: "laser" })) - lad[0]) <= 1);
 ck("L blow: every rung the engine's own ladder", [sc, bl, hb, hv, cr].every((s) => !s.frames));
-for (const [name, list] of [["ROLL", Object.values(RG.ROLL)], ["ROLL_MAP", Object.values(RG.ROLL_MAP)], ["CHALLENGE", Object.values(RG.CHALLENGE)]])
+for (const [name, list] of [["CHALLENGE", Object.values(RG.CHALLENGE)]])
   for (const l of list) {
     ck(`L ${name}: every drawing carries the figures`, l.every((x) => typeof x.fig === "string" && x.fig));
-    ck(`L ${name}: at most one flash, at most the engine's max ticks`, RG.flashesOf(l) <= 1 && RG.ticksOf(l) <= 24);
+    ck(`L ${name}: at most one flash, at most the engine's max ticks`, (RG.flashesOf ? RG.flashesOf(l) : 0) <= 1 && RG.ticksOf(l) <= 24);
     ck(`L ${name}: a kick only with a punch`, l.every((x) => !x.kick || x.punch > 0));
   }
 /* reduced / gentle seats: the engine still owns the safety (its gentle variant of a caller cut changes no full scene) */
@@ -97,8 +93,7 @@ const bf = RG.beatFrames(plan(ko).frames);
 ck("F: the second beat has no flash, the same length, figures on every drawing", planImpact({ ...ko, frames: bf, seed: "b" }).frames.filter(isFlash).length === 0
   && RG.ticksOf(bf) === plan(ko).ticks && bf.every((x) => x.fig));
 /* ANIME (engine 1.9.43): the drawn critical on a map layer is the engine's own ladder (the word kept by `keep`); an engine without it, and
-   every other rung, keeps the map's build. A beat of its drawings is movement only */
-ck("M: a map critical takes the engine's drawn cut", IP.mapFrames(1.6, { card: "none" }, { figs: true, rung: "crit" }) === null && Array.isArray(IP.mapFrames(1.6, {}, { figs: true, rung: "crit" })) && Array.isArray(IP.mapFrames(0.6, { card: "ready" }, { figs: true, rung: "strong" })));
+   every other rung, kept the map's build until 1.9.44. A beat of its drawings is movement only */
 ck("F: the drawn frames of a second beat are jolts", RG.beatFrames(plan(crit).frames).filter((x) => x.type === "jolt").length >= 4 && !RG.beatFrames(plan(crit).frames).some((x) => ["crack", "flare", "hold", "nega"].includes(x.type)));
 ck("F: the drawn step counts the series' boost", P.drawnStep(sc, 3) >= P.drawnStep(sc, 0));
 
@@ -127,9 +122,9 @@ for (const k of P.CHALLENGE_KINDS) {
   ck(`C ${k}: no punch, no kick, no blow drawings`, s.frames.every((x) => !x.punch && !x.kick && !["cracks", "splat", "ink", "slam", "shatter", "pop"].includes(x.type)));
   ck(`C ${k}: lettered (a word kind, a motion, a palette)`, !!P.look({ kind: k, num: 2, amt: 0.5 }, null, "en", "s") && !!P.ANIM_KIND[k]);
 }
-ck("C: progress < overcome < failure in length; only the failure flashes", ticksOf(P.impactOf({ kind: "gain", amt: 0.5 }, 0)) < ticksOf(P.impactOf({ kind: "won", amt: 0.5 }, 0))
+ck("C: progress < overcome < failure in length; progress never flashes, the other two once (1.9.44: overcome is a drawing too)", ticksOf(P.impactOf({ kind: "gain", amt: 0.5 }, 0)) < ticksOf(P.impactOf({ kind: "won", amt: 0.5 }, 0))
   && ticksOf(P.impactOf({ kind: "won", amt: 0.5 }, 0)) < ticksOf(P.impactOf({ kind: "lapse", amt: 0.5 }, 0))
-  && flashOf(P.impactOf({ kind: "gain", amt: 0.5 }, 0)) === 0 && flashOf(P.impactOf({ kind: "won", amt: 0.5 }, 0)) === 0 && flashOf(P.impactOf({ kind: "lapse", amt: 0.5 }, 0)) === 1);
+  && flashOf(P.impactOf({ kind: "gain", amt: 0.5 }, 0)) === 0 && flashOf(P.impactOf({ kind: "won", amt: 0.5 }, 0)) === 1 && flashOf(P.impactOf({ kind: "lapse", amt: 0.5 }, 0)) === 1);
 ck("C: the rating's number in the good news' colour", P.look({ kind: "gain", num: 3, amt: 0.5 }, null, "en", "s").number.hand.id.includes("numRp"));
 
 /* ---- W: wiring ---- */
@@ -144,7 +139,7 @@ ck("W: the token moves as its nearest kind", /P\.ANIM_KIND\[it\.lk\.kind\]/.test
 ck("W: the splash tells targets and the TABLE's step on landing", /ctl\.tableStep = p\.step/.test(stage) && /targets: ctl\.targets\.slice\(\), step: ctl\.tableStep/.test(stage)
   && /I\.plan\?\.\(\{ \.\.\.ts, reduced: false \}\)/.test(stage));
 ck("W: the splash hands Effects reduced to the engine as gentle", /if \(q\.gentle === true\) s\.gentle = true/.test(stage));
-ck("W: the splash hands the rung to the map layer and the screen cut", /rung: q\.rung/.test(stage) && /Array\.isArray\(q\.frames\)/.test(stage));
+ck("W: the splash hands no cut of its own on any layer (1.9.44: the engine's ladder everywhere)", !/s\.frames = /.test(stage) && !/mapFrames/.test(stage));
 
 console.log(`sweep impcall2: ${n} checks, ${f} failed`);
 process.exit(f ? 1 : 0);

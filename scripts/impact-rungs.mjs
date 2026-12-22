@@ -1,74 +1,30 @@
 /* The callers' own cuts of the impact ladders (the roll splash and the token reactions). PURE, no imports.
-   The owner (2026-11-15): «Trzeba dopracować Impact frames żeby były bardziej jak sakuga mad ... więcej efektów. Dynamiczniej» and «te
-   błyski nie będą w grze jakoś bardzo powtarzane. Jeden rzut i animacja na kilka minut»: a moment comes every few minutes, so no rung may be
-   nothing or a blink.
-   CALLER6 (engine 1.9.24 ENG24): the engine's own ladders now last 6 / 8 / 10 ticks on steps 0 / 1 / 2 (were 2-6), each with a lead-in, the
-   blow, the figures held in their twins, rings, halftone and a settle, drawn per KIND (a blow, a crushing blow with cracks, a shot's colour
-   split). So a blow's low rungs (the token reactions' scratch / blow / hard blow, the roll's ordinary and strong result of a blow) are the
-   ENGINE's steps again: the callers pass kind and strength only (IMPCALL2 handed them in as their own 6-9 tick cuts, the stand-in for
-   REQUESTS IMPCALL2-E1). What stays here is what the engine has no ladder for:
-     - ROLL: a result that is NOT a blow (a dodge, a block, an idea: the engine's tone-only kind "word", still 2-3 ticks on steps 0-2);
-     - ROLL_MAP / ROLL_MAP_BARE: the result word drawn IN the scene under the impact (only drawings that leave its spot clear);
+   ANIME (engine 1.9.44, the owner 2026-12-21 on the comic frames: ugly, «chodziło mi takie jak z anime»; the whole family approved): every
+   result of a roll and every blow is the ENGINE's drawn ladder of its kind, on the screen and on a map layer alike (a word in the scene is
+   kept readable by the engine's `keep`): the callers pass kind and strength only. The cuts the callers used to keep for a result that is no
+   blow and for the map layer (stars, rings, halftone, turned colours) are gone. What stays here is what the engine has no ladder for:
      - CHALLENGE: a challenge token's moments (never a blow);
-     - beatFrames: one event's second beat.
-   They follow the engine's lengths (ordinary 8 ticks like its step 1, strong 10 like its step 2: one length per rung whatever the layer or
-   the action) and its rules:
-     - never a flash on the lowest rung (no drawing that changes the scene's brightness: no `ink`, `slam`, `shadow`, `window`, `glare`,
-       `swap`, `tear`, `shatter`), at most ONE (the local black-and-white panel `ink`) below the critical; the guard of the engine still
-       rations everything, nothing here can raise it;
-     - every drawing carries the figures (`fig`), so no splash or ring is ever drawn over the struck token without it (IMPACT5 lesson 3);
-     - the cut is one beat: a lead-in, the contact (the figure pops, its palette flips), the hold on the figures (palette jumps on ones,
-       the frame shaking), the release (ring, halftone, colour split), the settle (own colours, a rim dying out);
-     - each rung is LONGER and carries MORE than the one below it, and stays under the critical (the engine's step 3: 10-11 ticks with two
-       flashes).
-   Tick = 1/24 s. The strength the caller passes keeps the engine's step (so its cut-in and size rules read the same rung). */
+     - beatFrames: one event's second beat (movement only).
+   Tick = 1/24 s. */
 export const TICK = 1000 / 24;
 const F = (type, ticks = 1, fig = "r", o = {}) => Object.freeze({ type, ticks, fig, ...o });
-/* ANIME (engine 1.9.43): the drawn critical's full-view drawings; on a second beat they are the engine's `jolt` (the shove and the bent scene, no light) */
-const DRAWN = new Set(["crack", "flare", "hold", "nega"]);
+/* the drawn full-view drawings; on a second beat they are the engine's `jolt` (the shove and the bent scene, no light) */
+const DRAWN = new Set(["crack", "flare", "hold", "nega", "cut", "mind", "wave"]);
 const FLASH = new Set(["ink", "slam", "shadow", "window", "glare", "swap", "tear", "shatter", ...DRAWN]);
 export const isFlashType = (t) => FLASH.has(t);
-
-/* ---- the roll (splash) of a result that is not a blow: ordinary success < strong < critical (the critical is the engine's own ladder,
-   11-24 ticks). A blow's roll (hit / heavy / shock) takes the engine's steps 1 and 2 (impact-plan impactFor) ---- */
-export const ROLL = Object.freeze({
-  /* an ordinary success: the result lands: 8 ticks (333 ms), no flash */
-  ordinary: Object.freeze([F("lines", 1, "r"), F("pop", 1, "i", { z: 1.25, punch: 0.5 }), F("fig", 1, "n", { z: 1.25 }), F("ring", 1, "h"),
-    F("dots", 1, "d"), F("fig", 1, "o"), F("fade", 2, "r")]),
-  /* a strong result: a tick of lines, the local black-and-white panel with the figure popped, its negative, the shake back, the release:
-     10 ticks (417 ms), one flash, no hit-stop (the engine holds the scene only from its step 3 up; IMPCALL2's cut held one tick); under the
-     critical (the engine's step 3: 11 ticks, two flashes) */
-  strong: Object.freeze([F("lines", 1, "k"), F("ink", 1, "o", { z: 1.55, punch: 1 }), F("fig", 1, "i", { z: 1.55 }),
-    F("fig", 1, "p", { z: 1.25, punch: 0.7, kick: -1 }), F("chroma", 1, "h"), F("ring", 1, "d"), F("dots", 1, "n"), F("fig", 1, "o"), F("fade", 2, "r")])
-});
-/* on a MAP layer the result word is in the scene under the impact: only drawings that leave the word's spot clear (lines, colour split, the
-   figures at the target). figs = the roll has a target (its figures carry the cut); without one the lines and the colour split alone.
-   The same lengths as on the screen layers (8 / 10 ticks) */
-export const ROLL_MAP = Object.freeze({
-  ordinary: Object.freeze([F("lines", 1, "r"), F("fig", 1, "i", { z: 1.25, punch: 0.5 }), F("fig", 1, "n", { z: 1.25 }), F("lines", 1, "h"), F("fig", 1, "d"),
-    F("fig", 1, "h"), F("fig", 2, "o")]),
-  strong: Object.freeze([F("lines", 1, "k"), F("lines", 1, "n"), F("chroma", 1, "o", { punch: 0.5 }), F("fig", 1, "i", { z: 1.55 }),
-    F("fig", 1, "p", { z: 1.25, punch: 0.6, kick: -1 }), F("lines", 1, "h"), F("fig", 1, "d"), F("fig", 1, "n"), F("fig", 2, "o")])
-});
-export const ROLL_MAP_BARE = Object.freeze({
-  ordinary: Object.freeze([F("lines", 1, null), F("lines", 1, null), F("chroma", 1, null, { punch: 0.5 }), F("lines", 2, null), F("chroma", 1, null), F("lines", 2, null)]),
-  strong: Object.freeze([F("lines", 1, null), F("lines", 1, null), F("chroma", 1, null, { punch: 1 }), F("lines", 2, null), F("chroma", 1, null), F("lines", 2, null), F("lines", 2, null)])
-});
 
 /* ---- things that are not characters (IMPCALL2, item 4): a CHALLENGE token (the system's challenge actor: Health = its Challenge rating,
    Resolve = its Time limit [B2837-B2841]). A six on an objective takes one point of the rating: that is the heroes' PROGRESS, never a blow
    to the challenge; the rating at 0 = the challenge dealt with; the time limit running out first = the challenge FAILED. No punch, no
-   kick back, no splash, no cracks: progress gets a light focus (rings, the figure lit and turned), the overcome a bright release, the
-   failure a dark, held beat (the black frame with the torn window, the colour split). ---- */
+   streaks: the picture goes in waves round the token, which stands still in them; dealt with = the waves in ink on white, failed = in the
+   negative, held, and the waves run inward (`inward`, pure IMPACT.lapse). ---- */
 export const CHALLENGE = Object.freeze({
-  /* progress (a point of the rating or more): 8 ticks (333 ms), no flash */
-  gain: Object.freeze([F("lines", 1, "r"), F("ring", 1, "n", { z: 1.25 }), F("fig", 1, "h"), F("ring", 2, "d"), F("dots", 1, "o"), F("fade", 2, "r")]),
-  /* overcome (rating 0): 14 ticks (583 ms), no flash: rings out, the figure cycling its colours, a halftone release */
-  won: Object.freeze([F("lines", 1, "r"), F("lines", 1, "n"), F("ring", 1, "h", { z: 1.55 }), F("fig", 1, "d", { z: 1.25 }), F("ring", 2, "n"), F("fig", 1, "h"),
-    F("dots", 2, "d"), F("ring", 2, "o"), F("fade", 3, "r")]),
-  /* failed (time ran out with rating left): 16 ticks (667 ms), one flash held (the torn window), no punch along a blow (nobody struck it) */
-  lapse: Object.freeze([F("lines", 1, "k"), F("lines", 1, "n"), F("window", 2, "o", { stop: true }), F("fig", 1, "i", { stop: true }), F("chroma", 1, "d"),
-    F("fig", 1, "h"), F("ring", 2, "n"), F("dots", 2, "d"), F("fig", 2, "o"), F("fade", 3, "r")])
+  /* progress (a point of the rating or more): 5 ticks (208 ms), no drawing, no flash: it comes often */
+  gain: Object.freeze([F("ripple", 4, "o"), F("ripple", 1, "r")]),
+  /* overcome (rating 0): 10 ticks (417 ms), one flash */
+  won: Object.freeze([F("wind", 1, "r"), F("wave", 2, "o"), F("ripple", 4, "o"), F("ripple", 3, "r")]),
+  /* failed (time ran out with rating left): 13 ticks (542 ms), one flash, held */
+  lapse: Object.freeze([F("wind", 2, "r"), F("mind", 3, "o", { stop: true }), F("ripple", 4, "o"), F("ripple", 4, "r")])
 });
 
 /* a frames list ready for L.impact.play (fresh objects; `fig: null` dropped) */
@@ -96,7 +52,8 @@ export function beatFrames(frames) {
     if (f.kick < 0) o.kick = -1;
     if (f.fig) o.fig = f.fig;
     if (Number(f.z) > 1) o.z = f.z;
-    if (DRAWN.has(f.type)) o.type = "jolt";
+    if (f.type === "mind" || f.type === "wave") o.type = "ripple";
+    else if (DRAWN.has(f.type) || f.type === "recoil") o.type = "jolt";      // the recoil too: it would start from grey after a drawing that is not there
     else if (FLASH.has(f.type)) { o.type = "fig"; o.fig = f.fig && f.fig !== "o" ? f.fig : "i"; o.z = Math.max(o.z ?? 1, 1.25); }
     if (!o.fig) o.fig = "r";
     return o;

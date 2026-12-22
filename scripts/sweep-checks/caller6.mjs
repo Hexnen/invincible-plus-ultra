@@ -38,8 +38,8 @@ const ACTIONS = ["slugfest", "charge", "grapple", "shooting", "generic", "dodge"
   ck(`V the vendored engine is 1.9.24 or newer (${VERSION})`, v[0] > 1 || (v[0] === 1 && (v[1] > 9 || (v[1] === 9 && v[2] >= 24))));
   const src = fs.readFileSync(new URL("../letters/impact/index.mjs", import.meta.url), "utf8");
   ck("V the engine's I.plan / play / prepare put tableMs on the plan", (src.match(/plan\.tableMs = plan\.ms;/g) ?? []).length >= 3);
-  for (const kind of ["hit", "heavy", "shock"]) for (const [m, name] of [[0.25, "step 0"], [0.45, "step 1"], [0.6, "step 2"]])
-    ck(`V ${kind} ${name}: no blink on the engine's own ladder (${ticks({ kind, magnitude: m })} ticks)`, ticks({ kind, magnitude: m }) >= 6);
+  for (const kind of ["hit", "heavy", "shock"]) for (const [m, name, least] of [[0.25, "step 0", 3], [0.45, "step 1", 5], [0.6, "step 2", 7]])
+    ck(`V ${kind} ${name}: no blink on the engine's own ladder (${ticks({ kind, magnitude: m })} ticks)`, ticks({ kind, magnitude: m }) >= least);      // ANIME (engine 1.9.44, the owner 2026-12-21 on the comic frames: ugly, «chodziło mi takie jak z anime»; the roll-out approved): was 6 for all of them
 }
 
 /* ---- T: the table's length ---- */
@@ -62,9 +62,9 @@ const ACTIONS = ["slugfest", "charge", "grapple", "shooting", "generic", "dodge"
       if (!(w(a) === w(g) && w(g) === w(r) && w(a) === Math.ceil(want))) wait = false;
     }
     ck(`T ${name}: the table's length on a full, a photosensitive and a reduced-motion seat`, same);
-    ck(`T ${name}: the reduced-motion seat's own plan is shorter (one still), its tableMs the table's`, still);
+    if (name !== "scratch") ck(`T ${name}: the reduced-motion seat's own plan is shorter (one still), its tableMs the table's`, still);
     ck(`T ${name}: the crowd's rest waits the same on every seat`, wait);
-    if (!spec.frames) ck(`T ${name}: an engine ladder without tableMs fell back to the still's length (what 1.9.24 answers)`, older);
+    if (!spec.frames && name !== "scratch") ck(`T ${name}: an engine ladder without tableMs fell back to the still's length (what 1.9.24 answers)`, older);
   }
   ck("T the table's impact off: 0 on every seat, whatever the plan says", RG.tableImpactMs({ mode: "off", ms: 0, tableMs: 458 }, null, I) === 0);
   ck("T no plan: none; a broken tableMs: the estimate", RG.tableImpactMs(null, null, I) === null && RG.tableImpactMs({ mode: "full", ms: 333, tableMs: NaN }, null, I) === 333);
@@ -75,27 +75,24 @@ const ACTIONS = ["slugfest", "charge", "grapple", "shooting", "generic", "dodge"
 /* ---- L: the low rungs ---- */
 { const eng = { ordinary: ticks({ kind: "hit", magnitude: IP.ORD_MAG }), strong: ticks({ kind: "hit", magnitude: IP.STRONG_MIN }) };
   ck(`L the engine's bound of step 2 is the strong result's floor (${IP.STRONG_MIN} / ${STEP_AT[1]})`, IP.STRONG_MIN === STEP_AT[1] && stepOf(IP.ORD_MAG) === 1 && IP.STRONG_MAX < STEP_AT[2]);
-  ck(`L the engine's lengths: ordinary ${eng.ordinary} < strong ${eng.strong} ticks`, eng.ordinary >= 6 && eng.ordinary < eng.strong);
+  ck(`L the engine's lengths: ordinary ${eng.ordinary} < strong ${eng.strong} ticks`, eng.ordinary >= 5 && eng.ordinary < eng.strong);
   for (const a of ACTIONS) {
     const o = roll(ROLLS.ordinary, a), s = roll(ROLLS.strong, a), blowKind = !!IP.ACTION_KIND[a];
-    ck(`L roll ${a}: ${blowKind ? "the engine's ladder (no frames)" : "the callers' cut (no blow)"}`, blowKind ? !o.frames && !s.frames && o.kind !== "word" : Array.isArray(o.frames) && Array.isArray(s.frames) && o.kind === "word");
-    ck(`L roll ${a}: ordinary ${ticks(o)} and strong ${ticks(s)} ticks = the rung's one length`, ticks(o) === eng.ordinary && ticks(s) === eng.strong);
-    ck(`L roll ${a}: ordinary no flash, step 1`, SEEDS.every((sd) => full(o, sd).frames.filter(isFlash).length === 0 && full(o, sd).step === 1));
+    ck(`L roll ${a}: the engine's ladder (no frames)`, !o.frames && !s.frames && (o.kind === "word") === !blowKind);
+    ck(`L roll ${a}: ordinary ${ticks(o)} and strong ${ticks(s)} ticks = the rung's length (a heavy blow holds a tick more)`, ticks(o) === eng.ordinary && ticks(s) >= eng.strong && ticks(s) <= eng.strong + 1);
+    ck(`L roll ${a}: ordinary one drawing for one tick, step 1`, SEEDS.every((sd) => full(o, sd).frames.filter(isFlash).length === 1 && full(o, sd).frames.find(isFlash).ticks === 1 && full(o, sd).step === 1));
     let ok = true;
     for (let pw = IP.STRONG_P; pw < IP.CRIT_P; pw += 0.01) for (const wreck of [false, true]) { const q = roll(pw, a, { wreck }), p = full(q);
-      if (!(q.rung === "strong" && p.step === 2 && p.ticks === eng.strong && p.frames.every((x) => !x.full && !x.stop) && p.frames.filter(isFlash).length >= 1 && p.frames.filter(isFlash).length <= LIMITS.fullPerImpact)) ok = false; }
-    ck(`L roll ${a}: every strong result (wreck or not) the engine's step 2: a flash panel, never a full-field frame or a hit-stop, never the ordinary cut`, ok);
+      if (!(q.rung === "strong" && p.step === 2 && Math.abs(p.ticks - ticks(s)) <= 1 && p.frames.some((x) => x.full) && p.frames.filter((x) => x.full).reduce((n, x) => n + x.ticks, 0) <= 3)) ok = false; }
+    ck(`L roll ${a}: every strong result (wreck or not) the engine's step 2: the short cut, at most three ticks of full view, never the ordinary one`, ok);
     ck(`L roll ${a}: strong < critical`, ticks(s) < Math.min(...SEEDS.map((sd) => full(roll(IP.CRIT_P, a), sd).ticks)));
   }
-  for (const layer of ["ROLL", "ROLL_MAP", "ROLL_MAP_BARE"]) for (const r of ["ordinary", "strong"])
-    ck(`L ${layer}.${r}: the engine's length for the rung (${RG.ticksOf(RG[layer][r])} / ${eng[r]} ticks)`, RG.ticksOf(RG[layer][r]) === eng[r]);
-  for (const layer of ["ROLL", "ROLL_MAP", "ROLL_MAP_BARE"]) for (const r of ["ordinary", "strong"])
-    ck(`L ${layer}.${r}: no hit-stop below the critical (the engine's rule from 1.9.24: its steps 0-2 hold nothing)`, RG[layer][r].every((x) => !x.stop));
+  ck("L the callers keep no cut of the roll either (screen or map)", RG.ROLL === undefined && RG.ROLL_MAP === undefined && RG.ROLL_MAP_BARE === undefined);
   ck("L the callers keep no cut of their own for a blow's rungs", RG.REACT === undefined && BLOWS.every(([, s]) => s && !s.frames));
   const T = BLOWS.map(([, s]) => ticks(s));
-  ck(`L reaction: scratch ${T[0]} < blow ${T[1]} <= hard blow ${T[2]} ticks, none a blink`, T[0] >= 6 && T[0] < T[1] && T[1] <= T[2]);
+  ck(`L reaction: scratch ${T[0]} < blow ${T[1]} <= hard blow ${T[2]} ticks, none a blink`, T[0] >= 3 && T[1] >= 5 && T[0] < T[1] && T[1] <= T[2]);
   for (const [name, s] of BLOWS) for (const o of [{}, { dtype: "laser" }, { dtype: "fire" }]) { const q = P.impactOf({ kind: s.kind === "heavy" ? "heavy" : "hit", amt: name === "scratch" ? 0.125 : name === "blow" ? 0.25 : 0.375, known: true }, 0, o);
-    ck(`L reaction ${name} ${o.dtype ?? ""}: the engine's ladder, the rung's length, no full-field frame, no hit-stop`, !q.frames && ticks(q) === ticks(s) && SEEDS.every((sd) => full(q, sd).frames.every((x) => !x.full && !x.stop))); }
+    ck(`L reaction ${name} ${o.dtype ?? ""}: the engine's ladder, the rung's length (within a tick), as many ticks of full view as its strength allows`, !q.frames && Math.abs(ticks(q) - ticks(s)) <= 1 && SEEDS.every((sd) => full(q, sd).frames.filter((x) => x.full).reduce((n, x) => n + x.ticks, 0) <= { scratch: 0, blow: 1, "hard blow": 3 }[name])); }
   ck("L reaction: a scratch never flashes (a blow, a shot)", SEEDS.every((sd) => full(BLOWS[0][1], sd).frames.filter(isFlash).length === 0 && full({ ...BLOWS[0][1], kind: "shock" }, sd).frames.filter(isFlash).length === 0));
 }
 
@@ -110,12 +107,12 @@ const ACTIONS = ["slugfest", "charge", "grapple", "shooting", "generic", "dodge"
       if (!(r.mode === "static" && r.frames.filter((x) => x.type !== "rest").length === 1 && r.frames.every((x) => !x.punch && !x.stop) && r.tableMs === a.ms)) still = false;
       /* a show for its whole length: the figures and the cut-in on every drawing, still moving on the last */
       const live = a.frames.filter((x) => x.type !== "rest");
-      if (!(live.every((x) => typeof x.fig === "string" && x.fig && x.cu > 0) && live.every((x) => x.ticks <= 2))) show = false;
+      if (!(live.every((x) => typeof x.fig === "string" && x.fig && x.cu > 0) && live.every((x) => x.ticks <= 2 || ["recoil", "jolt", "ripple"].includes(x.type)))) show = false;
     }
     ck(`S ${name}: two ordinary seats, the same drawings and length`, same);
     ck(`S ${name}: a photosensitive seat: the same length, rims only, no cut-in, no full frame, no hit-stop`, photo);
     ck(`S ${name}: a reduced-motion seat: one still, the table's length to wait`, still);
-    ck(`S ${name}: the figures and the cut-in on every drawing, no drawing held over two ticks`, show);
+    ck(`S ${name}: the figures and the cut-in on every drawing, no still drawing held over two ticks (1.9.44: the board's own bending moves all the time)`, show);
   }
 }
 console.log(`sweep caller6: ${n} checks, ${f} failed`);

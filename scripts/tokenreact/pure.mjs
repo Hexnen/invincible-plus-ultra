@@ -677,37 +677,34 @@ export function edgeBox(g, cap, reach) {
    white like a -15, and the steps of a series 0.44 / 0.64 / 0.84 could not be told apart): a blow is one RUNG of a ladder whose rungs are
    different DRAWINGS with today's engine (impact/plan.mjs KINDS: a kind's tier changes at 0.35 / 0.85 / 1.35), not a strength that only
    moves inside one tier:
-     0 scratch   hit   0.25   two small local drawings (star, splash) round the token
-     1 blow      hit   0.6    the scene in hard black and white for a tick, star, halftone
-     2 hard blow heavy 0.75   the same with cracks running out (shatter) instead of the halftone
-     3 heavy     heavy 1.05   black frame with the struck figure's silhouette, the inverted slam, a hit-stop, cracks
-     4 crushing  crit  1.3    speed lines, the silhouette frame, a longer slam, the chromatic split (the strongest a blow that does not
-                              fell gets)
-   then going down: ko 1.45..2 (the whole set, the longest hold).
-   CALLER6 (engine 1.9.24: steps 0 / 1 / 2 last 6 / 8 / 10 ticks): the lengths as the engine plans them are 6 / 10 / 10 / 11 / 11 ticks, the
-   knock-down 17-24; from the blow up the rungs differ by their drawings and flashes (one local panel; the panel and the shatter; the full
-   silhouette frame and the slam with a hit-stop), not by their length (the engine's step 3 is pinned at 10-11 ticks: sweep-checks/caller6).
+     0 scratch   hit   0.25   no drawing: the picture gives a little (3 ticks)
+     1 blow      hit   0.5    one drawing, the white slash, and the recoil (5)
+     2 hard blow heavy 0.75   the short critical: tension, black, light, slash, recoil (8)
+     3 heavy     heavy 1.05   the same held longer, a stronger recoil (11)
+     4 crushing  crit  1.3    the critical's own cut at its lowest strength, with the negative (the strongest a blow that does not fell gets)
+   then going down: ko 1.45..2 (ends in a long negative). ANIME (engine 1.9.44): all of them the critical's drawings, fewer the weaker; a rung is
+   told from the next by how many drawings it has and how far the picture bends (before: stars, rings and halftone, 6 / 10 / 10 / 11 / 11).
    The rung of a blow is its size as the table knows it (a told number or a
    public track; a blow whose size nobody was told is a scratch: it cannot say more without telling hidden Health), plus ONE RUNG for each
    next blow of a series (STREAK), so -1, -1, -3 reads scratch, blow, crushing. A stunt's doubled damage [B2434] is one rung more in the
-   critical's frames; energy crackles (shock) on the rung's strength. Stress takes the same ladder in its own colour (void); stressed out is
-   a knock-out frame below the whole set. */
+   critical's frames; energy crackles (shock) on the rung's strength. Stress is no blow: the same strengths of the engine's "stress" (the
+   negative and waves, nothing struck); stressed out is its next step up, under every knock-down. */
 export const RUNGS = [
   { kind: "hit", magnitude: 0.25 },
-  { kind: "hit", magnitude: 0.6 },
+  { kind: "hit", magnitude: 0.5 },
   { kind: "heavy", magnitude: 0.75 },
   { kind: "heavy", magnitude: 1.05 },
   { kind: "crit", magnitude: 1.3, tone: "fire" }
 ];
 export const IMPACT = {
-  hit: { ladder: true }, heavy: { ladder: true }, stress: { ladder: true, tone: "void" },
-  out: { kind: "ko", base: 1.05, amt: 0.25, tone: "void" },
+  hit: { ladder: true }, heavy: { ladder: true }, stress: { ladder: true, kind: "stress", tone: "void" },
+  out: { kind: "stress", base: 1.36, amt: 0.08, top: 1.44, tone: "void" },
   down: { kind: "ko", base: 1.45, amt: 0.45 },
   /* IMPCALL2: a challenge's moments, never a blow (impact-rungs CHALLENGE): the engine's tone-only kind ("word") with the callers' own cut, at
      a strength in the engine's steps 1-2 (its cut-in reads a small / middle rung) */
   gain: { kind: "word", magnitude: 0.5, tone: "volt", frames: RG.CHALLENGE.gain },
   won: { kind: "word", magnitude: 0.8, tone: "hero", frames: RG.CHALLENGE.won },
-  lapse: { kind: "word", magnitude: 0.84, tone: "void", frames: RG.CHALLENGE.lapse }
+  lapse: { kind: "word", magnitude: 0.84, tone: "void", frames: RG.CHALLENGE.lapse, inward: true }
 };
 export const IMPACT_STEP = 1;        // rungs per next blow of one series
 /* the ceiling of every blow but going down: just under the engine's whole set (its last first-build tier, L.impact.tiers[2]; 1.35 -> 1.34) */
@@ -733,23 +730,20 @@ export function impactOf(pub, step = 0, o = {}) {
   const row = IMPACT[pub?.kind];
   if (!row || !STEP_AT) return null;   // CALLERS2: no impact frame without the running engine's impact table (an engine without L.impact draws none anyway)
   const amt = Math.max(0, Math.min(1, Number(pub.amt) || 0)), n = Math.max(0, Math.min(STREAK.max, Math.floor(Number(step) || 0)));
-  if (row.frames) return { kind: row.kind, magnitude: row.magnitude, tone: row.tone, frames: RG.framesOf(row.frames) };      // IMPCALL2: a challenge
+  if (row.frames) return { kind: row.kind, magnitude: row.magnitude, tone: row.tone, frames: RG.framesOf(row.frames), ...(row.inward ? { inward: true } : {}) };      // IMPCALL2: a challenge
   if (row.ladder) {
     const blow = pub.kind === "hit" || pub.kind === "heavy";
     let r = seriesRung(pub, n, o.cum ?? null);      // CROWD: a series climbs, but never past what its blows add up to
     if (blow && o.doubled) r = Math.min(RUNGS.length - 1, r + 1);      // a stunt doubled the damage [B2434]: one rung more, the critical's frames
     const R = RUNGS[r];
-    const kind = blow && o.doubled ? "crit" : blow && ENERGY.has(o.dtype) ? "shock" : R.kind;
-    /* CALLER6 (engine 1.9.24): every rung is the ENGINE's own ladder of its kind again (a scratch its step 0: 6 ticks, no flash; a blow and a
-       hard blow its step 2: 10 ticks with the black-and-white panel, the hard blow's with the shatter and cracks; a shot its colour split).
-       IMPCALL2 handed the three low rungs in as the callers' own 6 / 8 / 9 tick cuts while the engine drew them in 2-6 ticks */
+    const kind = blow && o.doubled ? "crit" : blow && ENERGY.has(o.dtype) ? "shock" : row.kind ?? R.kind;
     const out = { kind, magnitude: Math.min(impactTop(), R.magnitude), rung: r };
     const tone = row.tone ?? DTYPE_TONE[o.dtype] ?? (kind === "crit" && !o.doubled ? R.tone : null);
     if (tone) out.tone = tone;
     return out;
   }
   let m = row.base + row.amt * amt + 0.1 * n;
-  m = pub.kind === "down" ? Math.max(1.45, Math.min(2, m)) : Math.min(impactTop(), m);
+  m = pub.kind === "down" ? Math.max(1.45, Math.min(2, m)) : Math.min(row.top ?? impactTop(), m);
   const out = { kind: row.kind, magnitude: Math.round(m * 100) / 100 };
   const tone = row.tone ?? DTYPE_TONE[o.dtype];
   if (tone) out.tone = tone;
